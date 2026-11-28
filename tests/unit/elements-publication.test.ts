@@ -39,7 +39,7 @@ describe('component publication artifact boundary', () => {
   test('rejects consumer lifecycle scripts', () => { const files = fixture(); changeManifest(files, manifest => { manifest.scripts = { postinstall: 'run-private-code' } }); expect(() => inspectPayload(files)).toThrow('lifecycle scripts') })
   test('rejects archive members outside the package root', async () => {
     const input = Object.fromEntries([...fixture()].map(([path, value]) => [`package/${path}`, value])); input['outside.txt'] = new TextEncoder().encode('unexpected')
-    await expect(archivePayload(await new Bun.Archive(input, { compress: 'gzip' }).bytes())).rejects.toThrow('Unsafe archive path')
+    await expect(archivePayload(await new Bun.Archive(input, { compress: 'gzip' }).bytes())).rejects.toThrow('unsafe package path')
   })
 })
 describe('same-SHA successful main CI gate', () => {

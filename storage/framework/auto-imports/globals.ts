@@ -21,21 +21,26 @@ declare global {
   const createSupportAuth: typeof autoImports.createSupportAuth
   const createAutomations: typeof autoImports.createAutomations
   const createSupportConsole: typeof autoImports.createSupportConsole
+  const encodeCsv: typeof autoImports.encodeCsv
+  const downloadCsv: typeof autoImports.downloadCsv
   const createCustomerSatisfaction: typeof autoImports.createCustomerSatisfaction
   const createCustomerTyping: typeof autoImports.createCustomerTyping
   const createInboxLocale: typeof autoImports.createInboxLocale
   const createInboxPresence: typeof autoImports.createInboxPresence
   const createInboxReplay: typeof autoImports.createInboxReplay
   const createInbox: typeof autoImports.createInbox
+  const createIntercomImports: typeof autoImports.createIntercomImports
   const createKnowledge: typeof autoImports.createKnowledge
   const createSupport: typeof autoImports.createSupport
-  const supportLayoutCss: typeof autoImports.supportLayoutCss
   const support: typeof autoImports.support
+  const supportLayoutCss: typeof autoImports.supportLayoutCss
   const messengerLocale: typeof autoImports.messengerLocale
   const messengerText: typeof autoImports.messengerText
   const messengerDirection: typeof autoImports.messengerDirection
   const messengerDate: typeof autoImports.messengerDate
   const createPhone: typeof autoImports.createPhone
+  const totalCount: typeof autoImports.totalCount
+  const projectReportDownload: typeof autoImports.projectReportDownload
   const createReports: typeof autoImports.createReports
   const createSavedReplyList: typeof autoImports.createSavedReplyList
   const createSavedReplyEditor: typeof autoImports.createSavedReplyEditor

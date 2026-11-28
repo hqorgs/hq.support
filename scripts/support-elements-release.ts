@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, rm, copyFile, lstat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import { inspectInstalledLibraryPackage } from '@stacksjs/actions/library/installed'
 import { retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
 import { publishPreparedLibraryRelease } from '@stacksjs/actions/library/release-registry'
 import { launch, navigate, waitFor } from '@stacksjs/testing/browser'
-import { archivePayload, assertRealInstall, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload, widgetRevision } from './lib/support-elements-artifact'
+import { archivePayload, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload, widgetRevision } from './lib/support-elements-artifact'
 import type { Payload } from './lib/support-elements-artifact'
 import { assertAlphaTagCanAdvance, readPublishedElements } from './lib/support-elements-registry'
 
@@ -63,13 +64,15 @@ export async function verifyElementsConsumer(files: Payload, archive: string, ve
     await Bun.write(resolve(directory, 'package.json'), JSON.stringify({ name: 'plain-support-elements-consumer', private: true, type: 'module', dependencies: { [packageName]: registry ? version : `file:${archive}` } }))
     await Bun.write(resolve(directory, 'bunfig.toml'), '[install]\nregistry="https://registry.npmjs.org"\n')
     await command([process.execPath, '--no-env-file', 'install', '--ignore-scripts', '--no-cache'], directory, 120000, { BUN_OPTIONS: '', NPM_TOKEN: '', NODE_AUTH_TOKEN: '', BUN_AUTH_TOKEN: '' })
-    const installed = resolve(directory, 'node_modules/@stacksjs/support-elements'), actual = await assertRealInstall(installed)
-    inspectPayload(actual, version); assert.deepEqual(payloadHashes(actual), payloadHashes(files), 'Clean installed payload must equal the reviewed CI artifact')
+    const installed = resolve(directory, 'node_modules/@stacksjs/support-elements')
+    const actual = inspectInstalledLibraryPackage(installed, files, {
+      consumerRoot: directory, allowBunTag: true, maxEntries: 200, maxBytes: 20 * 1024 * 1024,
+    })
     const imports = elements.map((name, index) => `import type * as Bare${index} from '${packageName}/hq-support-${name}';\nimport type * as Explicit${index} from '${packageName}/hq-support-${name}.js';\n`).join('')
     await Bun.write(resolve(directory, 'consumer.ts'), `import type { Messenger, TicketForm, HelpSearch, Launcher, TicketStatus } from '${packageName}';\nimport { renderComponent } from '${packageName}/ssr';\n${imports}\nconst messenger: Messenger = document.createElement('hq-support-messenger');\nconst boot: Promise<void> = messenger.boot({url:'https://customer.example.test',project:'public-project',token:'customer-session'});\nconst form: TicketForm = document.createElement('hq-support-ticket-form');\nconst launcher: Launcher = document.createElement('hq-support-launcher');\nconst search: HelpSearch = document.createElement('hq-support-help-search');\nconst status: TicketStatus = document.createElement('hq-support-ticket-status');\nconst html: string = renderComponent('hq-support-launcher');\nvoid [boot,form,launcher,search,status,html];\n// @ts-expect-error Customer tokens cannot be numbers.\nmessenger.boot({token:123});\n`)
     await Bun.write(resolve(directory, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, skipLibCheck: false, module: 'esnext', moduleResolution: 'bundler', target: 'esnext', lib: ['esnext', 'dom'], types: [] }, files: ['consumer.ts'] }))
     await command([process.execPath, resolve(root, 'node_modules/.bin/tsc'), '-p', resolve(directory, 'tsconfig.json'), '--pretty', 'false'])
-    const result = inspectPayload(files, version), hashes: string[] = []
+    const result = inspectPayload(actual, version), hashes: string[] = []
     for (const component of result.classes) {
       const module = await import(resolve(installed, `dist/${component.tag}.js`))
       const styles = module[component.name]?.definition?.styles
@@ -82,7 +85,7 @@ export async function verifyElementsConsumer(files: Payload, archive: string, ve
       const path = new URL(request.url).pathname
       if (path === '/') return new Response('<!doctype html><html><head><meta charset="utf-8"><title>Npm consumer running</title></head><body><main id="checks"></main><script type="module" src="/proof.js"></script></body></html>', { headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src ${css}; base-uri 'none'` } })
       if (path === '/proof.js') return new Response(`const output=document.querySelector('#checks');try {const module=await import('/package/dist/${state.entry}'); const names=${JSON.stringify(state.selected)};for(const item of names){if(typeof module[item.name]!=='function'||customElements.get(item.tag)!==module[item.name])throw new Error('Export/registration mismatch: '+item.tag);const element=document.createElement(item.tag);document.body.append(element);await element.updateComplete;if(!element.shadowRoot)throw new Error('Missing native shadow root');if('sessionToken'in element){element.sessionToken='private-consumer-token';await element.updateComplete;if(element.outerHTML.includes('private-consumer-token'))throw new Error('Token reflected');}const row=document.createElement('p');row.textContent='PASS '+item.tag;output.append(row);}document.title='Published package consumer passed';}catch(error){output.textContent=String(error.stack||error);document.title='Published package consumer failed';throw error}`, { headers: { 'Content-Type': 'text/javascript' } })
-      if (path.startsWith('/package/')) { const file = files.get(path.slice('/package/'.length)); if (file) return new Response(new Uint8Array(file).buffer, { headers: { 'Content-Type': path.endsWith('.js') ? 'text/javascript' : 'text/plain' } }) }
+      if (path.startsWith('/package/')) { const file = actual.get(path.slice('/package/'.length)); if (file) return new Response(new Uint8Array(file).buffer, { headers: { 'Content-Type': path.endsWith('.js') ? 'text/javascript' : 'text/plain' } }) }
       if (path === '/favicon.ico') return new Response(null, { status: 204 })
       return new Response('Not found', { status: 404 })
     } })

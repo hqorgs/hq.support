@@ -68,3 +68,126 @@ test('refuses a filtered, noncontiguous or truncated sequence and reports missin
     token: 'controlled-key', directory: tmpdir(), transport: async () => new Response('private body', { status: 404 }),
   })).rejects.toThrow('Intercom conversations/12345 returned HTTP 404.')
 })
+
+test('opt-in capture downloads bounded regional files without credentials and reports failed positions privately', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'intercom-download-'))
+  try {
+    await writeFile(join(directory, 'local.txt'), 'retained')
+    const local = 'https://downloads.intercomcdn.eu/original.txt'
+    const downloaded = 'https://downloads.intercomcdn.eu/i/o/retained.txt?private=signed'
+    const redirect = 'https://tenant.intercom-attachments.eu/redirect.txt'
+    const mismatched = 'https://tenant.intercom-attachments.eu/changed-size.txt'
+    const expired = 'https://tenant.intercom-attachments.eu/expired.txt'
+    const foreign = 'https://downloads.intercomcdn.com/wrong-region.txt'
+    const oversized = 'https://tenant.intercom-attachments.eu/large.txt'
+    const extra = 'https://unapproved.example.test/asset.txt'
+    const calls: string[] = []
+    const { archive, summary } = await captureIntercomBundle({
+      region: 'eu', conversations: ['12345'],
+      files: [{ conversationId: '12345', index: 0, path: 'local.txt' }],
+    }, {
+      token: 'controlled-read-token', directory, downloadAttachments: true,
+      async transport(url, init) {
+        expect(url.origin).toBe('https://api.eu.intercom.io')
+        expect(new Headers(init.headers).get('authorization')).toBe('Bearer controlled-read-token')
+        const source = { attachments: [
+          { url: local, filesize: 8 },
+          { url: downloaded, filesize: 4 },
+          { url: redirect },
+          { url: mismatched, filesize: 3 },
+          { url: expired },
+          { url: foreign },
+          { url: oversized, filesize: 10_000_000 },
+          { url: extra },
+        ] }
+        const parts = [{ id: 'note-1', part_type: 'note', attachments: [
+          { url: downloaded, filesize: 4 }, { url: expired }, { url: 'ftp://file.example/private' }, {},
+        ] }]
+        return Response.json({ id: '12345', source, conversation_parts: { conversation_parts: parts, total_count: 1, pages: { page: 1, per_page: 100, total_pages: 1, next: null } } })
+      },
+      async fetchAttachment(url, init, options) {
+        calls.push(url)
+        expect(init?.method).toBe('GET')
+        expect(init?.credentials).toBe('omit')
+        expect(new Headers(init?.headers).has('authorization')).toBe(false)
+        expect(new Headers(init?.headers).has('cookie')).toBe(false)
+        expect(options?.maxRedirects).toBe(0)
+        expect(options?.timeoutMs).toBe(15_000)
+        expect(options?.maxBytes).toBeGreaterThan(0)
+        expect(options?.maxBytes).toBeLessThan(10_000_000)
+        if (url === downloaded) {
+          expect(options?.maxBytes).toBe(4)
+          return new Response('file')
+        }
+        if (url === redirect) return Response.redirect(foreign)
+        if (url === mismatched) return new Response('same')
+        if (url === expired) return new Response('private permission response', { status: 403 })
+        throw new Error('Unexpected attachment origin')
+      },
+    })
+    expect(calls).toEqual([downloaded, redirect, mismatched, expired])
+    expect(JSON.parse(archive).attachmentFiles).toEqual([
+      { url: local, data: Buffer.from('retained').toString('base64'), sha256: createHash('sha256').update('retained').digest('hex') },
+      { url: downloaded, data: Buffer.from('file').toString('base64'), sha256: createHash('sha256').update('file').digest('hex') },
+    ])
+    expect(summary.files).toBe(2)
+    expect(summary.attachmentFailures).toEqual([
+      { conversationId: '12345', partId: null, index: 2, reason: 'request_refused' },
+      { conversationId: '12345', partId: null, index: 3, reason: 'size_mismatch' },
+      { conversationId: '12345', partId: null, index: 4, reason: 'download_failed' },
+      { conversationId: '12345', partId: null, index: 5, reason: 'host_not_allowed' },
+      { conversationId: '12345', partId: null, index: 6, reason: 'capture_limit' },
+      { conversationId: '12345', partId: null, index: 7, reason: 'host_not_allowed' },
+      { conversationId: '12345', partId: 'note-1', index: 1, reason: 'download_failed' },
+      { conversationId: '12345', partId: 'note-1', index: 2, reason: 'host_not_allowed' },
+      { conversationId: '12345', partId: 'note-1', index: 3, reason: 'host_not_allowed' },
+    ])
+    expect(JSON.stringify(summary)).not.toContain('https://')
+    expect(archive).not.toContain('controlled-read-token')
+    expect(archive).not.toContain('private permission response')
+  }
+  finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('checks every size declaration that reuses a reviewed local file', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'intercom-shared-file-'))
+  try {
+    await writeFile(join(directory, 'local.txt'), 'retained')
+    const url = 'https://downloads.intercomcdn.com/private.txt'
+    await expect(captureIntercomBundle({
+      conversations: ['12345'], files: [{ conversationId: '12345', index: 0, path: 'local.txt' }],
+    }, {
+      token: 'test-token', directory, downloadAttachments: true,
+      async transport() {
+        const source = { attachments: [{ url, filesize: 8 }] }
+        const parts = [{ id: 'note-1', attachments: [{ url, filesize: 7 }] }]
+        return Response.json({ id: '12345', source, conversation_parts: { conversation_parts: parts, total_count: 1, pages: { page: 1, per_page: 100, total_pages: 1, next: null } } })
+      },
+      async fetchAttachment() { throw new Error('Reviewed bytes take precedence') },
+    })).rejects.toThrow('The reviewed file size disagrees with the source at position ["12345","note-1",0].')
+  }
+  finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('reserves transfer slots for every reference to retained bytes', async () => {
+  const reused = 'https://downloads.intercomcdn.com/reused.txt'
+  const overflow = 'https://downloads.intercomcdn.com/overflow.txt'
+  const calls: string[] = []
+  const { archive, summary } = await captureIntercomBundle({ conversations: ['12345'] }, {
+    token: 'test-token', directory: tmpdir(), downloadAttachments: true,
+    async transport() {
+      const source = { attachments: [{ url: reused }, { url: overflow }] }
+      const parts = Array.from({ length: 10 }, (_, index) => ({
+        id: String(index), attachments: Array.from({ length: index === 9 ? 9 : 10 }, () => ({ url: reused })),
+      }))
+      return Response.json({ id: '12345', source, conversation_parts: { conversation_parts: parts, total_count: 10, pages: { page: 1, per_page: 100, total_pages: 1, next: null } } })
+    },
+    async fetchAttachment(url) {
+      calls.push(url)
+      return new Response('file')
+    },
+  })
+  expect(calls).toEqual([reused])
+  expect(JSON.parse(archive).attachmentFiles).toHaveLength(1)
+  expect(summary.attachmentFailures).toEqual([{ conversationId: '12345', partId: null, index: 1, reason: 'capture_limit' }])
+})

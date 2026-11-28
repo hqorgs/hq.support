@@ -32,14 +32,28 @@ for the selected IDs and retains each unfiltered conversation page. Attachment
 positions use a zero-based index on the initial message or the part named by
 `partId`. Paths are relative to the plan directory. The command hashes the approved
 local files, associates them with the source URLs on the captured pages, and reports
-positions whose bytes are still missing. It makes no attachment URL requests. The
-archive is written with owner-only permissions to a new file.
+positions whose bytes are still missing. The archive is written with owner-only
+permissions to a new file.
 
-Run the capture with no `files` to inspect the private source material first. After
-obtaining the approved attachment bytes, run it with the file positions and a new
-output path. Open the resulting archive in the owner’s Intercom preview and retain
-the source-ID review inventory before committing an import. Reconcile the plan
-against the workspace inventory to establish which records the rehearsal covers.
+For an approved workspace selection, add `--download-attachments` to retrieve
+missing files from the same transcript capture. Reviewed local files take
+precedence. Download requests use the documented HTTPS download and attachment
+hosts for the selected region. The native public URL guard checks the connection,
+disallows redirects, and bounds the response. The API bearer token stays on the
+regional Intercom API. [Intercom attachment hosts](https://www.intercom.com/help/en/articles/3894-using-intercom-with-content-security-policy)
+
+```sh
+./buddy support:intercom-capture --plan /private/rehearsal/plan.json --download-attachments --output /private/rehearsal/archive.json
+```
+
+The capture hashes each distinct file and validates its source size when provided.
+Its summary identifies missing bytes and download failures by conversation,
+message part and position. Use the private source archive to review those positions.
+Supply locally approved bytes for files that cannot be retrieved, or split the
+selection when it reaches the archive or expanded transfer limit. Keep the source archive private.
+Open the result in the owner's Intercom preview and retain the source-ID review
+inventory before committing an import. Reconcile the plan against the workspace
+inventory to establish which records the rehearsal covers.
 
 ## Bundle format
 
@@ -64,7 +78,7 @@ The administrative upload is multipart `file` at `POST /api/support/projects/{pr
 
 ## Conversation attachments
 
-Keep the original `attachments` entries on the source message and conversation parts. Add an optional top-level `attachmentFiles` array with one entry per exact source URL. Each entry contains `url`, `data` as canonical base64, and `sha256` as the lowercase hex digest of the decoded bytes. Obtain the bytes separately from an approved Intercom export or download. HQ.support treats source URLs as private references and makes no requests to them. [Intercom attachment response fields](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/models/part_attachment)
+Keep the original `attachments` entries on the source message and conversation parts. Add an optional top-level `attachmentFiles` array with one entry per exact source URL. Each entry contains `url`, `data` as canonical base64, and `sha256` as the lowercase hex digest of the decoded bytes. Supply bytes from an approved Intercom export, download or opt-in capture. The importer and its worker treat source URLs as private references and make no requests to them. [Intercom attachment response fields](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/models/part_attachment)
 
 The importer verifies the SHA-256 digest and checks Intercom's `filesize` when present. It keeps files from internal notes private and exposes files from public messages to the customer who owns the conversation. Native attachment storage allowances apply. Split large migrations into bundles with up to 100 supplied files and up to 100 attachment transfers totaling 10 MB, including repeated references. The 10 MB JSON upload limit still includes base64 overhead. A message can retain up to ten attachments.
 

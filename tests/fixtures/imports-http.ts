@@ -199,7 +199,7 @@ try {
   await resumeInNewProcess(attachments.data.run.id, 'worker')
   check((await http(`${prefix}/imports/${attachments.data.run.id}`, 'GET', undefined, token)).data.records[0].error_code === 'source_attachments_pending', 'untransferred source attachments are explicit review work, never fake stored files')
   const documentedAttachment = (name: string, contents: string) => {
-    const url = `https://attachments.example/${name}`
+    const url = `https://downloads.intercomcdn.com/i/o/${name}`
     return {
       metadata: { type: 'upload', name, url, content_type: 'text/plain', filesize: Buffer.byteLength(contents) },
       supplied: { url, data: Buffer.from(contents).toString('base64'), sha256: createHash('sha256').update(contents).digest('hex') },
@@ -211,16 +211,19 @@ try {
   const localFiles = await mkdtemp(join(tmpdir(), 'hq-intercom-import-files-'))
   const capture = await (async () => {
     try {
-      for (const file of [publicFile, privateFile])
-        await writeFile(join(localFiles, file.metadata.name), Buffer.from(file.supplied.data, 'base64'), { mode: 0o600 })
+      await writeFile(join(localFiles, publicFile.metadata.name), Buffer.from(publicFile.supplied.data, 'base64'), { mode: 0o600 })
       return await captureIntercomBundle({
         conversations: [withFiles.id],
         files: [
           { conversationId: withFiles.id, index: 0, path: publicFile.metadata.name },
-          { conversationId: withFiles.id, partId: 'file-note', index: 0, path: privateFile.metadata.name },
         ],
       }, {
-        directory: localFiles, token: 'fixture-intercom-read-token',
+        directory: localFiles, token: 'fixture-intercom-read-token', downloadAttachments: true,
+        async fetchAttachment(url, init) {
+          assert.equal(url, privateFile.metadata.url)
+          assert.equal(new Headers(init?.headers).has('authorization'), false)
+          return new Response(Buffer.from(privateFile.supplied.data, 'base64'))
+        },
         async transport(url) {
           assert.equal(url.href, 'https://api.intercom.io/conversations/12345?page=1&per_page=100&display_as=plaintext')
           return Response.json({
@@ -235,11 +238,12 @@ try {
   })()
   const fileBundle = JSON.parse(capture.archive)
   check(capture.summary.conversations === 1 && capture.summary.files === 2 && capture.summary.missingAttachments.length === 0,
-    'the Intercom capture supplies the complete archive and both reviewed local files')
+    'the Intercom capture combines the reviewed local file and the downloaded note without missing bytes')
   const attachmentRowsBeforePreview = (await query('SELECT id FROM support_attachments ORDER BY id')).length
   const diskBeforePreview = await one('SELECT storage_bytes FROM support_workspaces WHERE id = ?', [workspace.id])
-  const filePreview = await upload(fileBundle, { integration: true, key: keys.ingestKey, dryRun: true })
-  check(filePreview.status === 200 && filePreview.data.compatibleRecords === 1, 'documented attachments with verified offline bytes pass the real dry run')
+  const filePreview = await upload(fileBundle, { dryRun: true })
+  check(filePreview.status === 200 && filePreview.data.compatibleRecords === 1, 'verified local and downloaded bytes pass the native owner dry run')
+  assert.deepEqual(filePreview.data.records, [{ position: 0, entityType: 'conversation', sourceId: String(fileBundle.conversations[0].pages[0].response.id), status: 'compatible', errorCode: null }])
   check((await query('SELECT id FROM support_attachments ORDER BY id')).length === attachmentRowsBeforePreview && Number((await one('SELECT storage_bytes FROM support_workspaces WHERE id = ?', [workspace.id]))?.storage_bytes) === Number(diskBeforePreview?.storage_bytes), 'attachment dry run rolls back metadata and quota')
   const fileRun = await upload(fileBundle)
   check(fileRun.status === 202, 'private archive with supplied attachments is accepted')

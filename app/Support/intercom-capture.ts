@@ -1,15 +1,56 @@
 import { createHash } from 'node:crypto'
 import { link, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { fetchPublicUrl, OutboundUrlError } from '@stacksjs/security'
 import { intercomBundleLimits as limits, intercomNextPage } from './intercom-bundle'
 
 const hosts = { us: 'https://api.intercom.io', eu: 'https://api.eu.intercom.io', au: 'https://api.au.intercom.io' }
+type Region = keyof typeof hosts
+const attachmentHosts = {
+  us: /^(?:downloads\.intercomcdn\.com|(?:[a-z0-9-]+\.)+intercom-attachments-[1-9]\.com)$/,
+  eu: /^(?:downloads\.intercomcdn\.eu|(?:[a-z0-9-]+\.)+intercom-attachments\.eu)$/,
+  au: /^(?:downloads\.au\.intercomcdn\.com|(?:[a-z0-9-]+\.)+au\.intercom-attachments\.com)$/,
+} satisfies Record<Region, RegExp>
+
 const pageSize = 100
 const maximumPages = limits.maximumPaginatedParts / pageSize
 const sourceId = /^[a-z\d_.:-]{1,200}$/i
 type RecordValue = Record<string, unknown>
 type Transport = (url: URL, init: RequestInit) => Promise<Response>
 type Location = { conversationId: string, partId: string | null, index: number }
+type AttachmentReference = { location: Location, url: string | null, size: unknown }
+type AttachmentFile = { url: string, data: string, sha256: string }
+type AttachmentFailure = 'host_not_allowed' | 'request_refused' | 'download_failed' | 'size_mismatch' | 'capture_limit'
+
+function attachmentTarget(value: string, region: Region) {
+  const url = URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || !attachmentHosts[region].test(url.hostname)) return null
+  return url
+}
+
+async function readRemoteAttachment(url: URL, size: number | undefined, maxBytes: number, fetchAttachment: typeof fetchPublicUrl): Promise<Uint8Array | AttachmentFailure> {
+  try {
+    const response = await fetchAttachment(url.href, { method: 'GET', credentials: 'omit', headers: { accept: 'application/octet-stream' } }, {
+      maxBytes, maxRedirects: 0, timeoutMs: 15_000,
+    })
+    if (response.status !== 200) {
+      await response.body?.cancel()
+      return response.status >= 300 && response.status < 400 ? 'request_refused' : 'download_failed'
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (size !== undefined && bytes.length !== size) return 'size_mismatch'
+    if (!bytes.length) return 'download_failed'
+    if (bytes.length > maxBytes) return 'capture_limit'
+    return bytes
+  }
+  catch (error) {
+    if (error instanceof OutboundUrlError) {
+      if (error.reason === 'too-large') return size === undefined ? 'capture_limit' : 'size_mismatch'
+      return 'request_refused'
+    }
+    return 'download_failed'
+  }
+}
 
 function record(value: unknown): RecordValue {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as RecordValue
@@ -46,7 +87,7 @@ function capturePlan(input: unknown) {
     if (selections.has(key)) throw new Error('A source attachment position may appear only once in a capture plan.')
     selections.set(key, path)
   }
-  return { host: hosts[region as keyof typeof hosts], conversationIds, contactIds, selections }
+  return { region: region as Region, conversationIds, contactIds, selections }
 }
 
 async function readIntercomObject(response: Response) {
@@ -68,8 +109,8 @@ async function readIntercomObject(response: Response) {
   catch { throw new Error('Intercom returned an invalid JSON object.') }
 }
 
-export async function captureIntercomBundle(input: unknown, { token, directory, transport }: {
-  token: string, directory: string, transport?: Transport,
+export async function captureIntercomBundle(input: unknown, { token, directory, transport, downloadAttachments = false, fetchAttachment }: {
+  token: string, directory: string, transport?: Transport, downloadAttachments?: boolean, fetchAttachment?: typeof fetchPublicUrl,
 }) {
   const plan = capturePlan(input)
   if (!token || !/^\S+$/.test(token)) throw new Error('Supply the Intercom access token through INTERCOM_ACCESS_TOKEN.')
@@ -80,7 +121,7 @@ export async function captureIntercomBundle(input: unknown, { token, directory, 
     if (retainedBytes > limits.bytes) throw new Error('Split the selection into smaller migration bundles.')
   }
   async function retrieve(path: string, id: string, query: Record<string, string>) {
-    const url = new URL(`/${path}/${encodeURIComponent(id)}`, plan.host)
+    const url = new URL(`/${path}/${encodeURIComponent(id)}`, hosts[plan.region])
     url.search = new URLSearchParams(query).toString()
     const response = await request(url, {
       method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30_000),
@@ -96,15 +137,15 @@ export async function captureIntercomBundle(input: unknown, { token, directory, 
     return result
   }
 
-  const locations = new Map<string, { location: Location, url: string, size: unknown }>()
+  const locations = new Map<string, AttachmentReference>()
   function rememberAttachments(message: unknown, conversationId: string, partId: string | null) {
     if (!message || typeof message !== 'object' || !('attachments' in message) || !Array.isArray(message.attachments)) return
     for (const [index, attachment] of message.attachments.entries()) {
-      if (!attachment || typeof attachment !== 'object' || Array.isArray(attachment)) continue
-      const metadata = attachment as RecordValue
-      if (typeof metadata.url !== 'string' || !/^https?:\/\//i.test(metadata.url) || metadata.url.length > 4096) continue
+      const metadata = attachment && typeof attachment === 'object' && !Array.isArray(attachment) ? attachment as RecordValue : {}
+      const url = typeof metadata.url === 'string' && /^https?:\/\//i.test(metadata.url) && metadata.url.length <= 4096 ? metadata.url : null
+      if (!url && !downloadAttachments) continue
       const location = { conversationId, partId, index }
-      locations.set(attachmentKey(location), { location, url: metadata.url, size: metadata.filesize })
+      locations.set(attachmentKey(location), { location, url, size: metadata.filesize })
     }
   }
 
@@ -148,26 +189,87 @@ export async function captureIntercomBundle(input: unknown, { token, directory, 
     conversations.push({ pages })
   }
 
-  const attachmentFiles = new Map<string, { url: string, data: string, sha256: string }>()
-  for (const [key, filename] of plan.selections) {
-    const source = locations.get(key)
-    if (!source) throw new Error(`No source attachment matches position ${key}.`)
-    const file = Bun.file(resolve(directory, filename))
-    if (file.size < 1 || file.size > limits.bytes || (source.size != null && source.size !== file.size))
-      throw new Error(`The local file at position ${key} is missing or its size disagrees with the source.`)
-    const bytes = Buffer.from(await file.arrayBuffer())
-    if (bytes.length !== file.size) throw new Error(`The local file at position ${key} changed during capture.`)
-    const supplied = { url: source.url, data: bytes.toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex') }
-    const previous = attachmentFiles.get(source.url)
-    if (previous && previous.sha256 !== supplied.sha256) throw new Error('One source attachment URL was supplied with conflicting bytes.')
-    if (!previous) reserveBytes(supplied)
-    attachmentFiles.set(source.url, supplied)
+  const bundle = { version: 1, provider: 'intercom', format: 'plaintext', contacts, conversations, attachmentFiles: [] as AttachmentFile[] }
+  retainedBytes = Buffer.byteLength(JSON.stringify(bundle))
+  const references = new Map<string, AttachmentReference[]>()
+  for (const source of locations.values()) {
+    if (source.url === null) continue
+    const related = references.get(source.url)
+    if (related) related.push(source)
+    else references.set(source.url, [source])
   }
 
-  const archive = JSON.stringify({ version: 1, provider: 'intercom', format: 'plaintext', contacts, conversations, attachmentFiles: [...attachmentFiles.values()] })
+  const attachmentFiles = new Map<string, AttachmentFile>()
+  let transferCount = 0
+  let transferBytes = 0
+  function transferBudget(count: number) {
+    if (transferCount + count > limits.attachmentFiles) return 0
+    return Math.floor((limits.bytes - transferBytes) / count)
+  }
+  function retainAttachment(url: string, bytes: Uint8Array, count: number) {
+    const supplied = { url, data: Buffer.from(bytes).toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex') }
+    const previous = attachmentFiles.get(url)
+    if (previous) {
+      if (previous.sha256 !== supplied.sha256) throw new Error('One source attachment URL was supplied with conflicting bytes.')
+      return
+    }
+    if (downloadAttachments && bytes.length > transferBudget(count))
+      throw new Error('Split the selection into smaller migration bundles to retain the reviewed attachment files.')
+    transferCount += count
+    transferBytes += count * bytes.length
+    if (attachmentFiles.size) retainedBytes++ // Comma separating two archive entries.
+    reserveBytes(supplied)
+    attachmentFiles.set(url, supplied)
+  }
+
+  for (const [key, filename] of plan.selections) {
+    const source = locations.get(key)
+    if (!source?.url) throw new Error(`No source attachment matches position ${key}.`)
+    const related = references.get(source.url)!
+    const file = Bun.file(resolve(directory, filename))
+    const fileSize = file.size
+    if (fileSize < 1 || fileSize > limits.bytes)
+      throw new Error(`The local file at position ${key} is missing or exceeds the size limit.`)
+    const mismatch = related.find(item => item.size != null && item.size !== fileSize)
+    if (mismatch) throw new Error(`The reviewed file size disagrees with the source at position ${attachmentKey(mismatch.location)}.`)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (bytes.length !== fileSize) throw new Error(`The local file at position ${key} changed during capture.`)
+    retainAttachment(source.url, bytes, related.length)
+  }
+
+  const failures = new Map<string, AttachmentFailure>()
+  if (downloadAttachments) {
+    let attempts = 0
+    for (const [url, related] of references) {
+      if (attachmentFiles.has(url)) continue
+      const target = attachmentTarget(url, plan.region)
+      const sizes = [...new Set(related.map(source => source.size).filter(size => size != null))]
+      const size = sizes[0]
+      const overhead = Buffer.byteLength(JSON.stringify({ url, data: '', sha256: '0'.repeat(64) })) + (attachmentFiles.size ? 1 : 0)
+      const archiveBudget = Math.floor((limits.bytes - retainedBytes - overhead) / 4) * 3
+      const budget = Math.min(archiveBudget, transferBudget(related.length))
+      let failure: AttachmentFailure | undefined
+      if (!target) failure = 'host_not_allowed'
+      else if (sizes.length > 1 || (size !== undefined && (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1))) failure = 'size_mismatch'
+      else if (attempts >= limits.attachmentFiles || budget < 1 || (typeof size === 'number' && size > budget)) failure = 'capture_limit'
+      else {
+        attempts++
+        const expected = typeof size === 'number' ? size : undefined
+        const result = await readRemoteAttachment(target, expected, expected ?? budget, fetchAttachment ?? fetchPublicUrl)
+        if (typeof result === 'string') failure = result
+        else retainAttachment(url, result, related.length)
+      }
+      if (failure) failures.set(url, failure)
+    }
+  }
+
+  bundle.attachmentFiles = [...attachmentFiles.values()]
+  const archive = JSON.stringify(bundle)
   if (Buffer.byteLength(archive) > limits.bytes) throw new Error('Split the selection into smaller migration bundles.')
-  const missingAttachments = [...locations.values()].filter(item => !attachmentFiles.has(item.url)).map(item => item.location)
-  return { archive, summary: { contacts: contacts.length, conversations: conversations.length, files: attachmentFiles.size, missingAttachments } }
+  const missing = [...locations.values()].filter(item => item.url === null || !attachmentFiles.has(item.url))
+  const attachmentFailures = downloadAttachments ? missing.map(item => ({ ...item.location, reason: item.url === null ? 'host_not_allowed' : failures.get(item.url)! })) : undefined
+  const summary = { contacts: contacts.length, conversations: conversations.length, files: attachmentFiles.size, missingAttachments: missing.map(item => item.location) }
+  return { archive, summary: { ...summary, ...(attachmentFailures ? { attachmentFailures } : {}) } }
 }
 
 export async function writeIntercomCapture(output: string, archive: string) {

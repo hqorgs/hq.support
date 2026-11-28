@@ -2,7 +2,7 @@
 
 The minimal npm distribution is `@stacksjs/support-elements`: five native stx custom elements, per-element ESM/declarations/CSS, the self-registering bundle, SSR helpers and Custom Elements Manifest. The hosted `createSupport` lazy loader remains a separate public asset. The publication checks require its native bundle to match the npm bundle exactly. No new loader facade is invented inside this npm package.
 
-The public `alpha` tag currently points to `0.1.0-alpha.1`. The `0.1.0-alpha.6` candidate adds prompt agent typing updates in the open Messenger. It also includes the earlier inline themes, keyboard focus, placeholder contrast, locale updates, and customer transcript pagination. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after the npm maintainer approves the Trusted Publisher. [Publication tracker](https://github.com/stacksjs/hq.support/issues/30)
+The public `alpha` tag currently points to `0.1.0-alpha.1`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/stacksjs/hq.support/issues/30)
 
 ## Native fixes and publisher choice
 
@@ -10,7 +10,7 @@ The original native manifest advertised a nonexistent `dist/bundle.css`, invente
 
 The workflow uses the retained-archive library release APIs from the installed Stacks actions package. Stacks validates the exact archive and passes its file path to npm with the `alpha` tag. It verifies the published bytes and tags, including when the publisher exits after the registry accepted an upload.
 
-Bun still packs the reviewed candidate. The GitHub publish job uses Node.js 24 and npm 11.16.0 for npm trusted publishing. It requests the short-lived GitHub OIDC identity only in the publish job and installs dependencies with scripts disabled. npm generates and publishes provenance for successful trusted publication from this public repository. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+Bun still packs the reviewed candidate. The GitHub publish job uses Node.js 24 and npm 12.2.3 for npm trusted publishing. It requests the short-lived GitHub OIDC identity only in the publish job and installs dependencies with scripts disabled. npm generates and publishes provenance for successful trusted publication from this public repository. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
 A first npm publication can receive the registry's initial `latest` tag in addition to the requested `alpha` tag. The verifier records actual tags and requires `alpha` to identify the exact version; it does not silently promote, remove tags or claim a stable release. Consumers in these checks pin the exact alpha version.
 
@@ -69,6 +69,8 @@ The workflow uses only `contents: read` and `actions: read`. Its GitHub token is
 
 ## Current evidence and remaining qualification
 
+The retained `0.1.0-alpha.8` archive passed its main CI and publication dry run with SHA-256 `46dbb6985188bc8b73d21b0c6d23564a2f2667bc369ea00821318fa824f8ce56`. The live attempt received HTTP 404 at npm’s package-specific Trusted Publishing exchange before upload. The package already exists on npm. The exchange needs the matching saved GitHub publisher rule before it can authorize this candidate. [Source CI](https://github.com/stacksjs/hq.support/actions/runs/46178208678) · [Publication dry run](https://github.com/stacksjs/hq.support/actions/runs/46179994935) · [Authorization check](https://github.com/stacksjs/hq.support/actions/runs/46181761260)
+
 The reviewed `0.1.0-alpha.6` archive passed the publication dry run, including
 clean consumer types, component imports, and the hosted loader. The live
 upload reached npm and returned `ENEEDAUTH`. The public `alpha` tag remains
@@ -84,7 +86,7 @@ archive_sha256: 3d5173bc666ed21ab6a5350d83a9f18ef40b46daddf8967ae7b3a366a6bf2761
 ```
 
 A package maintainer can register the trusted publisher in the npm package
-settings for repository `stacksjs/hq.support` and workflow
+settings. Use owner `stacksjs`, repository `hq.support`, and workflow filename
 `publish-elements.yml`. Leave the environment blank and enable npm publish.
 After approval, use the final reviewed archive tracked in #30 for the
 `alpha` upload and public registry verification. [Package access settings](https://www.npmjs.com/package/@stacksjs/support-elements/access) · [Publication tracker](https://github.com/stacksjs/hq.support/issues/30)

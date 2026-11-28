@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, mkdir } from 'node:fs/promises'
+import { mkdtemp, rm, mkdir, readdir } from 'node:fs/promises'
+import { parse } from 'csv-parse/sync'
 import { resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { startBrowserSession, browserSessionCookie } from '@stacksjs/auth'
@@ -31,6 +32,8 @@ let incompleteRetentionPath: string | undefined
 let inconsistentMigrationTotals = false
 let migrationGate: { entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
 let savedReplyGate: { entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
+let failReport = false
+let reportGate: { projectId: string, entered: boolean, served: boolean, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
 const presenceTiming: Record<string, number> = {}
 const assertions: string[] = [], runtimeErrors: string[] = []
 const searchTraffic: Array<{ q: string | null, inboxId: string | null, status: string | null, cursor: string | null, limit: string | null, path: string }> = []
@@ -91,6 +94,17 @@ try {
       }
       if (failList && request.method === 'GET' && url.pathname.endsWith('/inbox')) { failList = false; return Response.json({ error: { message: 'Fixture inbox refresh failure. Reply draft kept.' } }, { status: 503 }) }
       if (failSend && request.method === 'POST' && url.pathname.endsWith('/messages')) { failSend = false; return Response.json({ error: { message: 'Fixture transport failure. Keep this reply draft.' } }, { status: 503 }) }
+      const heldReport = request.method === 'GET' && reportGate && url.pathname === '/api/support/projects/' + reportGate.projectId + '/reports' ? reportGate : undefined
+      if (request.method === 'GET' && url.pathname.endsWith('/reports')) {
+        if (failReport) {
+          failReport = false
+          return Response.json({ error: { message: 'Fixture reports unavailable.' } }, { status: 503 })
+        }
+        if (heldReport) {
+          heldReport.entered = true
+          await heldReport.release.promise
+        }
+      }
       if (request.method === 'GET' && url.pathname.endsWith('/inbox')) {
         const gate = !url.searchParams.has('q') && !url.searchParams.has('limit') ? inboxArrivalGate : undefined
         if (gate) {
@@ -104,6 +118,7 @@ try {
       }
       const headers = new Headers(request.headers); headers.delete('host')
       const response = await fetch(new URL(url.pathname + url.search, apiOrigin), { method: request.method, headers, body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body })
+      if (heldReport) heldReport.served = true
       if (response.ok && request.method === 'GET' && url.pathname === incompleteRetentionPath) {
         incompleteRetentionPath = undefined
         const evidence = await response.json() as { content: { messageBodies?: number } }
@@ -491,11 +506,51 @@ try {
   const slaCards = `Array.from(document.querySelectorAll('[aria-labelledby="report-sla-heading"] .metric-cell'))`
   await waitFor(() => evaluate(`${slaCards}.length === 2`), 15000, { label: 'Ticket SLA timing cards' })
   check(await evaluate(`${slaCards}.every(card => card.textContent.includes('1 sample') && card.querySelector('strong').textContent !== 'No data')`), 'Reports renders both business-time SLA averages')
-  await input('#report-project', String(sibling.public_id))
-  await waitFor(() => evaluate(`${timingCards}.length === 3 && ${timingCards}.every(card => card.querySelector('strong').textContent === 'No data')`), 15000, { label: 'Project without measured replies' })
+  const downloadDir = resolve(output, '.report-downloads')
+  await mkdir(downloadDir)
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir })
+  const reportDownload = '#download-project-reports'
+  async function downloadedReport(projectId: string) {
+    const prefix = 'hq-support-report-' + projectId + '-'
+    await waitFor(() => evaluate('document.querySelector(' + JSON.stringify(reportDownload) + ')?.disabled === false'), 15000, { label: 'Report download enabled' })
+    await click('Download CSV')
+    let name = ''
+    await waitFor(async () => {
+      name = (await readdir(downloadDir)).find(file => file.startsWith(prefix) && file.endsWith('.csv')) || ''
+      return !!name
+    }, 15000, { label: 'Browser wrote the project CSV' })
+    const csv = await Bun.file(resolve(downloadDir, name)).text()
+    const rows = parse(csv, { columns: true }) as Record<string, string>[]
+    assert.ok(rows.length > 0 && rows.every(row => row.project_id === projectId))
+    return { csv, rows }
+  }
+  const firstExport = await downloadedReport(String(project.public_id))
+  check(firstExport.rows.some(row => row.section === 'channel' && row.dimension === 'discord' && row.metric === 'first_human_reply' && row.samples === '1' && row.value !== ''), 'Reports downloads the measured provider sample from the visible project')
+  check(firstExport.rows.some(row => row.section === 'ticket_sla' && row.metric === 'first_response' && row.value === '60000' && row.samples === '1'), 'Reports downloads exact business milliseconds and a sample count')
+  check(!firstExport.csv.includes('Provider inquiry') && !firstExport.csv.includes('discord-fixture'), 'Report downloads contain aggregate dimensions without source content or delivery identifiers')
+  const delayed = { projectId: String(project.public_id), entered: false, served: false, release: Promise.withResolvers<void>() }
+  reportGate = delayed
+  try {
+    await click('Refresh reports')
+    await waitFor(() => delayed.entered, 15000, { label: 'Initial report refresh waiting at the proxy' })
+    check(await evaluate('document.querySelector(' + JSON.stringify(reportDownload) + ').disabled'), 'Refreshing disables the old project download before its next response')
+    await input('#report-project', String(sibling.public_id))
+    await waitFor(() => evaluate(timingCards + ".length === 3 && " + timingCards + ".every(card => card.querySelector('strong').textContent === 'No data')"), 15000, { label: 'Sibling report loads while the prior project response is delayed' })
+  }
+  finally {
+    reportGate = undefined
+    delayed.release.resolve()
+  }
+  await waitFor(() => delayed.served, 15000, { label: 'The delayed previous project response finished' })
   check(await evaluate(`document.querySelector('#report-project').value === ${JSON.stringify(String(sibling.public_id))}`), 'Reports switches projects without retaining the previous project’s timing values')
   check(await evaluate(`!${channelRow}`), 'Project switching clears the previous project’s provider timing table')
   check(await evaluate(`${slaCards}.length === 2 && ${slaCards}.every(card => card.querySelector('strong').textContent === 'No data')`), 'Project switching clears the previous project’s completed SLA samples')
+  const siblingExport = await downloadedReport(String(sibling.public_id))
+  check(siblingExport.rows.every(row => row.section !== 'channel') && siblingExport.rows.some(row => row.section === 'ticket_sla' && row.samples === '0' && row.value === ''), 'A fresh sibling CSV excludes prior channel data and preserves missing timings')
+  failReport = true
+  await click('Refresh reports')
+  await text('Fixture reports unavailable.')
+  check(await evaluate('document.querySelector(' + JSON.stringify(reportDownload) + ').disabled') && (await readdir(downloadDir)).length === 2, 'A failed refresh leaves no stale report downloadable')
 
   await navigate(cdp, origin + '/app/usage', { quietMs: 100, timeoutMs: 20000 })
   await waitFor(() => evaluate(`document.querySelector('#project-daily-limit') !== null && !document.querySelector('#usage-project').disabled`), 15000, { label: 'Self-hosted project spending settings' })

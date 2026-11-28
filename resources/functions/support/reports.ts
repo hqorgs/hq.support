@@ -1,31 +1,41 @@
-import type { ChannelReportTimings, ReportTimings, SlaReportTimings } from '../../../app/Support/reports'
-import { state } from '@stacksjs/stx'
+import { derived, state } from '@stacksjs/stx'
 import { createSupportConsole } from './console'
-
-type Aggregate = { status?: string, author_type?: string, total: number | string }
-interface ProjectReport {
-  conversations: Aggregate[]
-  consolidations?: { total: number, active: number }
-  messages: Aggregate[]
-  tickets: Aggregate[]
-  messengerTimings: ReportTimings
-  channelTimings?: ChannelReportTimings[]
-  slaTimings?: SlaReportTimings
-}
+import { projectReportDownload, totalCount } from './report-csv'
+import type { Aggregate, ProjectReport } from './report-csv'
 
 const channelLabels: Record<string, string> = { email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', messenger: 'Facebook Messenger', instagram: 'Instagram', slack: 'Slack', discord: 'Discord' }
 
 export function createReports() {
   const workspace = createSupportConsole()
-  const report = state<ProjectReport | null>(null)
+  const snapshot = state<{ projectId: string, value: ProjectReport } | null>(null)
+  const report = derived(() => {
+    const current = snapshot()
+    return current?.projectId === workspace.project() ? current.value : null
+  })
   async function load() {
-    report.set(null)
-    if (!workspace.project()) return
-    const result = await workspace.run(() => workspace.request(workspace.projectPath('/reports')))
-    if (result) report.set(result)
+    snapshot.set(null)
+    const projectId = workspace.project()
+    if (!projectId) return
+    const result = await workspace.run<ProjectReport>(() => workspace.request(workspace.projectPath('/reports')))
+    if (result && projectId === workspace.project()) snapshot.set({ projectId, value: result })
   }
   async function boot() { await workspace.boot(); await load() }
-  function total(rows?: Aggregate[]) { return (rows || []).reduce((sum, row) => sum + Number(row.total), 0).toLocaleString() }
+  function download() {
+    const current = snapshot()
+    if (workspace.loading() || !current || current.projectId !== workspace.project()) return
+    const { filename, csv } = projectReportDownload(current.projectId, current.value)
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.append(link)
+    try { link.click() }
+    finally {
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    }
+  }
+  function total(rows?: Aggregate[]) { return totalCount(rows ?? []).toLocaleString() }
   function duration(ms: number | null) {
     if (ms === null) return 'No data'
     if (ms < 1_000) return new Intl.NumberFormat(undefined, { style: 'unit', unit: 'millisecond' }).format(ms)
@@ -51,5 +61,5 @@ export function createReports() {
       { label: 'SLA resolution', ...value.resolution },
     ] : []
   }
-  return { workspace, report, load, boot, total, duration, timings, channels, slaTimings }
+  return { workspace, report, load, boot, download, total, duration, timings, channels, slaTimings }
 }

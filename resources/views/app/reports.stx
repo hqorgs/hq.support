@@ -14,7 +14,7 @@ onDestroy(() => workspace.destroy())
 @section('content')
 <header class="console-heading"><div><h1>Reports</h1></div><div class="project-picker"><label for="report-project">Project</label><select id="report-project" x-model="project" @change="reports.load()" :disabled="workspace.loading()"><option value="">Select a project</option><option :for="item in workspace.projects()" :value="item.public_id">{{ item.name }}</option></select></div></header>
 <p :if="workspace.error()" class="console-error" role="alert">{{ workspace.error() }}</p>
-<div class="console-toolbar"><a href="/app/customer-satisfaction" class="console-link">Customer satisfaction totals</a><button type="button" class="button button-outline" @click="reports.load()" :disabled="workspace.loading()">Refresh reports</button></div>
+<div class="console-toolbar"><a href="/app/customer-satisfaction" class="console-link">Customer satisfaction totals</a><button type="button" class="button button-outline" @click="reports.load()" :disabled="workspace.loading()">Refresh reports</button><button id="download-project-reports" type="button" class="button button-outline" @click="reports.download()" :disabled="workspace.loading() || !reports.report()">Download CSV</button></div>
 <p :if="workspace.loading()" class="console-loading" role="status">Loading reports…</p>
 <div :if="reports.report()">
   <section :if="reports.report()?.consolidations" class="mt-6" aria-labelledby="report-consolidations-heading">

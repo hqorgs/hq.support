@@ -62,6 +62,12 @@ It uses each cycle's saved policy, counting open hours without paused intervals.
 Older cycles and out-of-order events with incomplete working-time records do not
 contribute samples. Reopening keeps completed cycles and starts a new clock.
 
+Use **Download CSV** on Reports to save the selected project's loaded snapshot.
+The file includes the project ID and UTC report reference, the rolling timing
+window and its timestamp basis, average milliseconds and sample counts, and
+all-time totals and breakdowns. An unmeasured timing has a blank value and zero samples. A measured
+zero retains its numeric value. The export contains aggregate metrics.
+
 `./buddy test tests/feature/support-http.test.ts` starts an isolated real HTTP server and real disposable SQLite or PostgreSQL database, applies the committed native model migrations and native auth tables, then verifies registration/login, cross-workspace refusals, write/read key scope, customer session hashing, allowed-origin CORS, customer isolation, internal note confidentiality, exact wire summaries, idempotency replay/conflict, atomic outbox creation, pending invitations within two seats, concurrent 120th/121st free conversation admission, existing-thread replies after the cap, exact tenth/eleventh AI admission, HQ usage and confirmed one-use connect grants. Tests mutate verification flags only inside their owned test database; there is no endpoint that accepts those flags from a customer.
 
 `./buddy typecheck` passes for the initial backend slice. The same retained HTTP harness passes against real disposable SQLite and PostgreSQL databases. It includes explicit transaction rollback, concurrent outbox leasing, retained/recoverable provider overflow, real private filesystem attachment upload/download/delete, exact aggregate storage and maximum file boundary checks. Production provider and Redis acceptance remain separate. Wallet and subscription checkout availability is conditional on explicit provider configuration; no simulated successful payment is exposed to production users.

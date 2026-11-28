@@ -86,15 +86,17 @@ test('publication dry-runs the retained archive and scopes OIDC to the publish j
   expect(readback).toContain('env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL')
 })
 
-test('production stages the qualified widget bytes and only their supported public paths', () => {
-  const version = '0.0.0-0123456789abcdef'
-  const prefix = `widgets/${version}`
+test.each([
+  { version: '0.0.0-0123456789abcdef' },
+  { version: '0.1.0-alpha.8', revision: '0.1.0-alpha.8-0123456789abcdef0123456789abcdef' },
+])('production stages the qualified widget bytes and only their supported public paths (%j)', (identity) => {
+  const prefix = `widgets/${identity.revision ?? identity.version}`
   const paths = ['support.js', `${prefix}/support.js`, `${prefix}/bundle.js`, `${prefix}/custom-elements.json`]
   const bytes = (value: string) => new TextEncoder().encode(value)
   const hosted: Payload = new Map(paths.map(path => [path, bytes(path)]))
   const manifest = {
     schemaVersion: 1,
-    version,
+    ...identity,
     entrypoint: '/support.js',
     immutableEntrypoint: `/${prefix}/support.js`,
     files: paths.map(path => ({ path: `/${path}`, sha256: sha256(hosted.get(path)!) })),
@@ -109,7 +111,8 @@ test('production stages the qualified widget bytes and only their supported publ
   expect(staged.has('unexpected.html')).toBe(false)
   hosted.set('support.js', bytes('changed'))
   expect(() => siteWidgetPayload(hosted)).toThrow('Wrong widget asset digest')
-  hosted.set('widgets/manifest.json', bytes(JSON.stringify({ ...manifest, version: '..' })))
+  const invalidIdentity = identity.revision ? { ...identity, revision: '..' } : { version: '..' }
+  hosted.set('widgets/manifest.json', bytes(JSON.stringify({ ...manifest, ...invalidIdentity })))
   expect(() => siteWidgetPayload(hosted)).toThrow('Invalid widget version')
 })
 

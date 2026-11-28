@@ -116,7 +116,7 @@ jobs:
           curl -fsSL --retry 5 --max-time 15 https://help.hq.support/getting-started -o "$RUNNER_TEMP/hq-guide.html"
           grep -q 'Start with a workspace' "$RUNNER_TEMP/hq-guide.html"
           test "$(curl -fsS --retry 5 --max-time 15 -o /dev/null -w '%{redirect_url}' 'https://help.hq.support/article?project=fixture&slug=guide&locale=en')" = 'https://hq.support/help/article?project=fixture&slug=guide&locale=en'
-          version=$(jq -er '.version' public/widgets/manifest.json)
+          version=$(jq -er '.revision // .version' public/widgets/manifest.json)
           jq -er '.hosted | keys[] | "/" + .' storage/framework/runtime/support-elements-release/release.json | while IFS= read -r path; do
             curl -fsS --retry 5 --max-time 15 "https://hq.support$path" -o "$RUNNER_TEMP/hq-widget-asset"
             cmp "public$path" "$RUNNER_TEMP/hq-widget-asset"

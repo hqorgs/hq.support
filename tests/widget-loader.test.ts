@@ -7,8 +7,10 @@ const root = resolve(import.meta.dir, '..')
 describe('hosted support publication', () => {
   test('the manifest addresses and verifies every hosted artifact', async () => {
     const manifest = await Bun.file(resolve(root, 'public/widgets/manifest.json')).json()
-    expect(manifest.version).toMatch(new RegExp(`^${manifest.appVersion.replaceAll('.', '\\.')}[-][a-f0-9]{16}$`))
-    expect(await Bun.file(resolve(root, `public/widgets/${manifest.version}/manifest.json`)).json()).toEqual(manifest)
+    expect(manifest.name).toBe('@stacksjs/support-elements')
+    expect(manifest.version).toMatch(/^0\.1\.0-alpha\.\d+$/)
+    expect(manifest.revision).toMatch(new RegExp(`^${manifest.version.replaceAll('.', '\\.')}[-][a-f0-9]{32}$`))
+    expect(await Bun.file(resolve(root, `public/widgets/${manifest.revision}/manifest.json`)).json()).toEqual(manifest)
     expect(manifest.files).toHaveLength(4)
     for (const entry of manifest.files) {
       const bytes = new Uint8Array(await Bun.file(resolve(root, 'public', entry.path.slice(1))).arrayBuffer())
@@ -23,12 +25,12 @@ describe('hosted support publication', () => {
   test('the public loader uses the immutable native module without eval', async () => {
     const manifest = await Bun.file(resolve(root, 'public/widgets/manifest.json')).json()
     const loader = await Bun.file(resolve(root, 'public/support.js')).text()
-    expect(loader).toContain(`./widgets/${manifest.version}/support.js`)
+    expect(loader).toContain(manifest.immutableEntrypoint)
     const immutable = await Bun.file(resolve(root, 'public', manifest.immutableEntrypoint.slice(1))).text()
     expect(immutable).toContain('./bundle.js')
     expect(immutable).not.toMatch(/\beval\s*\(|new\s+Function\s*\(/)
     expect(immutable).not.toContain('SUPPORT_ELEMENT_MODULE')
     const native = await Bun.file(resolve(root, 'storage/framework/libs/packages/support-elements/dist/bundle.js')).text()
-    expect(await Bun.file(resolve(root, `public/widgets/${manifest.version}/bundle.js`)).text()).toBe(native)
+    expect(await Bun.file(resolve(root, `public/widgets/${manifest.revision}/bundle.js`)).text()).toBe(native)
   })
 })

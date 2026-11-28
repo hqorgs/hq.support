@@ -8,6 +8,7 @@ const settings = createSupportSettings()
 const project = settings.project
 const origins = settings.origins
 const anonymous = settings.anonymous
+const migrations = settings.migrations
 const savedReplyEditor = settings.savedReplyEditor
 const savedReplyName = savedReplyEditor.name
 const savedReplyBody = savedReplyEditor.body
@@ -58,35 +59,64 @@ async function signOut() {
   </form>
 </section>
 <section :if="settings.canAdmin()" class="mt-10 pt-7 border-[#dce5dd] border-t" aria-labelledby="migration-heading">
-  <h2 id="migration-heading" class="text-2xl">Preview an Intercom migration</h2>
-  <p id="migration-help" class="settings-help">Choose a JSON bundle up to 10 MB for the selected project. A preview checks the source records without importing them.</p>
-  <form class="settings-form" @submit.prevent="settings.previewMigration()">
+  <h2 id="migration-heading" class="text-2xl">Intercom migration</h2>
+  <p id="migration-help" class="settings-help">Preview a JSON bundle up to 10 MB before importing it into this project.</p>
+  <form class="settings-form" @submit.prevent="migrations.previewBundle()">
     <label for="migration-file">Intercom bundle</label>
-    <input id="migration-file" type="file" accept=".json,application/json" aria-describedby="migration-help" @change="settings.chooseMigrationFile($event)">
-    <button class="button button-outline" type="submit" :disabled="!settings.migrationFile() || settings.migrationBusy()">Preview bundle</button>
+    <input id="migration-file" type="file" accept=".json,application/json" aria-describedby="migration-help" :disabled="!!migrations.busy()" @change="migrations.chooseFile($event)">
+    <button class="button button-outline" type="submit" :disabled="!migrations.file() || !!migrations.busy()">Preview bundle</button>
   </form>
-  <p :if="settings.migrationError()" class="auth-error" role="alert">{{ settings.migrationError() }}</p>
-  <p class="settings-help" role="status">{{ settings.migrationBusy() ? 'Checking bundle…' : settings.migrationPreview() ? 'Preview complete.' : '' }}</p>
-  <div :if="settings.migrationPreview()" id="migration-result" class="mt-5">
-    <p class="mb-3 text-sm">{{ settings.migrationPreview()?.totalRecords }} supplied records</p>
+  <p :if="migrations.error()" class="auth-error" role="alert">{{ migrations.error() }}</p>
+  <p class="settings-help" role="status">{{ migrations.busy() === 'preview' ? 'Checking bundle…' : migrations.busy() === 'upload' ? 'Saving import…' : migrations.preview() ? 'Preview complete.' : '' }}</p>
+  <div :if="migrations.preview()" class="flex flex-wrap gap-3 mt-4">
+    <button type="button" class="button button-teal" :disabled="!!migrations.busy()" @click="migrations.startImport()">Start import</button>
+    <button type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.download()">Download preview CSV</button>
+  </div>
+  <section class="mt-5 settings-form" aria-labelledby="saved-migration-heading">
+    <h3 id="saved-migration-heading">Saved imports</h3>
+    <label for="migration-run-select">Migration run</label>
+    <select id="migration-run-select" :value="migrations.selectedRunId()" :disabled="!migrations.runs().length || !!migrations.busy()" @change="migrations.openRun($event.target.value)">
+      <option value="" disabled>Select an import</option>
+      <option :for="run in migrations.runs()" :key="run.id" :value="run.id">#{{ run.id }} · {{ migrations.runLabel(run.status) }}</option>
+    </select>
+    <div class="flex flex-wrap gap-3">
+      <button type="button" class="button button-outline" :disabled="!!migrations.busy() || migrations.historyBusy()" @click="migrations.loadRuns()">Refresh saved imports</button>
+      <button :if="migrations.selectedRunId()" id="migration-run-refresh" type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.openRun()">Refresh import status</button>
+    </div>
+    <p :if="migrations.historyError()" class="auth-error" role="alert">{{ migrations.historyError() }}</p>
+    <p :if="migrations.historyBusy()" class="settings-help" role="status">Loading saved imports…</p>
+    <p :if="!migrations.historyBusy() && !migrations.historyError() && !migrations.runs().length" class="settings-help">No saved imports.</p>
+  </section>
+  <div :if="migrations.selectedRun()" id="migration-run" class="mt-5">
+    <p class="text-sm" role="status">Import #{{ migrations.selectedRun()?.id }} · {{ migrations.runLabel(migrations.selectedRun()?.status) }} · {{ migrations.selectedRun()?.processed }} of {{ migrations.selectedRun()?.totalRecords }} processed</p>
+    <p :if="migrations.selectedRun()?.lastError" class="auth-error" role="alert">{{ migrations.selectedRun()?.lastError }}</p>
+    <p :if="migrations.detail()?.sourceArchiveRetained === false" class="settings-help">The private archive is unavailable.</p>
+    <div class="flex flex-wrap gap-3 mt-3">
+      <button :if="migrations.canPause()" type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.controlRun('pause')">Pause import</button>
+      <button :if="migrations.canResume()" type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.controlRun('resume')">Resume import</button>
+      <button :if="migrations.detail()" type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.download()">Download import CSV</button>
+    </div>
+  </div>
+  <div :if="migrations.preview() || migrations.detail()" id="migration-result" class="mt-5">
+    <p :if="migrations.preview()" class="mb-3 text-sm">{{ migrations.preview()?.totalRecords }} supplied records</p>
     <dl class="grid gap-3 grid-cols-3 text-sm">
-      <div><dt>Compatible</dt><dd>{{ settings.migrationPreview()?.compatibleRecords }}</dd></div>
-      <div><dt>Skipped</dt><dd>{{ settings.migrationPreview()?.skippedRecords }}</dd></div>
-      <div><dt>Needs review</dt><dd>{{ settings.migrationPreview()?.reviewRecords }}</dd></div>
+      <div><dt>{{ migrations.preview() ? 'Compatible' : 'Imported' }}</dt><dd>{{ migrations.preview()?.compatibleRecords ?? migrations.detail()?.run.imported }}</dd></div>
+      <div><dt>Skipped</dt><dd>{{ migrations.preview()?.skippedRecords ?? migrations.detail()?.run.skipped }}</dd></div>
+      <div><dt>Needs review</dt><dd>{{ migrations.preview()?.reviewRecords ?? migrations.detail()?.run.failed }}</dd></div>
     </dl>
-    <label :if="settings.migrationPreview()?.reviewRecords" class="mt-4 settings-checkbox">
-      <input id="migration-review-only" type="checkbox" :checked="settings.migrationReviewOnly()" @change="settings.filterMigrationRecords($event.target.checked)"> Show only records that need review
+    <label :if="migrations.preview()?.reviewRecords || migrations.detail()?.run.failed" class="mt-4 settings-checkbox">
+      <input id="migration-review-only" type="checkbox" :checked="migrations.reviewOnly()" @change="migrations.filterRecords($event.target.checked)"> Show only records that need review
     </label>
-    <nav :if="settings.migrationPageCount() > 1" class="flex flex-wrap gap-3 items-center mt-4" aria-label="Source record pages">
-      <button type="button" class="button button-outline" :disabled="settings.migrationPage() === 0" @click="settings.moveMigrationPage(-1)">Previous</button>
+    <nav :if="migrations.pageCount() > 1" class="flex flex-wrap gap-3 items-center mt-4" aria-label="Source record pages">
+      <button type="button" class="button button-outline" :disabled="migrations.page() === 0" @click="migrations.movePage(-1)">Previous</button>
       <label for="migration-page-number" class="text-sm">Page</label>
-      <input id="migration-page-number" class="px-2 py-1 w-16 text-sm border rounded" type="number" min="1" step="1" :max="settings.migrationPageCount()" :value="settings.migrationPage() + 1" aria-describedby="migration-page-total" @change="settings.jumpToMigrationPage($event)">
-      <span id="migration-page-total" class="text-sm">of {{ settings.migrationPageCount() }}</span>
-      <button type="button" class="button button-outline" :disabled="settings.migrationPage() + 1 >= settings.migrationPageCount()" @click="settings.moveMigrationPage(1)">Next</button>
+      <input id="migration-page-number" class="px-2 py-1 w-16 text-sm border rounded" type="number" min="1" step="1" :max="migrations.pageCount()" :value="migrations.page() + 1" aria-describedby="migration-page-total" @change="migrations.jumpToPage($event)">
+      <span id="migration-page-total" class="text-sm">of {{ migrations.pageCount() }}</span>
+      <button type="button" class="button button-outline" :disabled="migrations.page() + 1 >= migrations.pageCount()" @click="migrations.movePage(1)">Next</button>
     </nav>
     <ol class="mt-3" aria-label="Source records">
-      <li :for="record in settings.migrationRecords()" :key="record.position" class="grid gap-1 py-3 text-sm border-[#dce5dd] border-b">
-        <span class="font-medium">Position {{ record.position }} · {{ record.entityType }} · {{ settings.migrationStatusLabel(record.status) }}</span>
+      <li :for="record in migrations.records()" :key="record.position" class="grid gap-1 py-3 text-sm border-[#dce5dd] border-b">
+        <span class="font-medium">Position {{ record.position }} · {{ record.entityType }} · {{ migrations.recordLabel(record.status) }}</span>
         <code class="break-all" dir="auto">{{ record.sourceId ?? 'ID unavailable' }}</code>
         <code :if="record.errorCode" class="break-all text-xs" dir="ltr">{{ record.errorCode }}</code>
       </li>

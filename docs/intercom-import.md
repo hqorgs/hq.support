@@ -124,7 +124,17 @@ Server integrations use the current project write key at `/api/v1/projects/{proj
 
 Set multipart `dryRun=true` for a server rehearsal. The importer executes its actual native mapping/history checks within an intentionally rolled-back outer transaction, including existing native profiles and mappings. It returns `{dryRun,totalRecords,compatibleRecords,skippedRecords,reviewRecords,reasons:[{code,count,message}]}`. It creates no archive file, import run, target row, notification, usage charge or native job. Local source-file counts alone are not a compatibility report. PostgreSQL identifier sequences may advance during a rolled-back rehearsal; no target records remain.
 
-In Project Settings, select the project and choose **Preview an Intercom migration** to check an archive in the browser. The report supports paging and a review-only filter. Keep the source file private while resolving the recorded issues.
+In Project Settings, select the project and open **Intercom migration**. Preview
+the bundle and review its source positions before choosing **Start import**.
+This submits the same selected file to the native import queue. The newest 100
+runs are available in **Saved imports** after reload. Select a run to refresh its
+checkpoint, pause active processing, or resume a paused run or a run in review
+when the private source archive is present.
+
+Download the preview or saved run as CSV to save the inventory from that
+stage. The file includes every recorded position, even when a page or filter
+limits what the browser shows. A saved run provides its archive hash. Keep
+the CSV and the original source file private while resolving recorded issues.
 
 On the authenticated owner/admin route, `dryRun=true` also returns a `records` inventory. Each item contains the zero-based import position, `entityType`, `sourceId`, `status` and `errorCode`. Positions follow the import order of contacts, conversations, collections and articles. A paginated conversation uses the ID of its first supplied response. Use the position to locate invalid or missing IDs, which appear as `null`. A status of `compatible` indicates that the supplied record passed the rehearsal. The inventory describes the supplied bundle only. The project write-key preview continues to return the summary contract above.
 

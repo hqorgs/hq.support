@@ -10,11 +10,13 @@ import { runJob } from '@stacksjs/queue'
 import NativeSessionAction from '@stacksjs/defaults/app/Actions/Support/SessionAction.ts'
 import { injectGlobalAutoImports } from '@stacksjs/server'
 import { route } from '@stacksjs/router'
+import { Storage } from '@stacksjs/storage'
 import { generateStaticSite } from '@stacksjs/stx/ssg'
 import { launch, navigate, waitFor, closeSharedBrowsers } from '@stacksjs/testing/browser'
 import { insert, one, query } from '../../app/Support/database'
 
 await overridesReady
+Storage.init({ default: 'local', disks: { local: { driver: 'local', root: process.env.SUPPORT_TEST_STORAGE! } } })
 if (config.database.queryLogging) config.database.queryLogging.enabled = false
 assert.equal((await migrateAuthTables()).success, true)
 assert.equal((await runDatabaseMigration()).isOk, true)
@@ -29,6 +31,7 @@ let agentStreams = 0, agentSnapshots = 0, finiteAgentReads = 0, suppressReplayHi
 let failAgentReplay = false, refusedAgentReplay = 0
 let retentionGate: { path: string, entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
 let incompleteRetentionPath: string | undefined
+let migrationDetailGate: { path: string, entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
 let inconsistentMigrationTotals = false
 let migrationGate: { entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
 let savedReplyGate: { entered: ReturnType<typeof Promise.withResolvers<void>>, release: ReturnType<typeof Promise.withResolvers<void>> } | undefined
@@ -136,6 +139,11 @@ try {
       if (heldMigration && request.method === 'POST' && url.pathname.endsWith('/imports/intercom')) {
         heldMigration.entered.resolve()
         await heldMigration.release.promise
+      }
+      const heldMigrationDetail = migrationDetailGate
+      if (heldMigrationDetail && request.method === 'GET' && url.pathname === heldMigrationDetail.path) {
+        heldMigrationDetail.entered.resolve()
+        await heldMigrationDetail.release.promise
       }
       const heldSavedReplies = savedReplyGate
       if (heldSavedReplies && request.method === 'GET' && url.pathname.endsWith('/saved-replies')) {
@@ -510,19 +518,21 @@ try {
   await mkdir(downloadDir)
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir })
   const reportDownload = '#download-project-reports'
-  async function downloadedReport(projectId: string) {
-    const prefix = 'hq-support-report-' + projectId + '-'
-    await waitFor(() => evaluate('document.querySelector(' + JSON.stringify(reportDownload) + ')?.disabled === false'), 15000, { label: 'Report download enabled' })
-    await click('Download CSV')
+  async function downloadedCsv(prefix: string, label: string) {
+    await click(label)
     let name = ''
     await waitFor(async () => {
       name = (await readdir(downloadDir)).find(file => file.startsWith(prefix) && file.endsWith('.csv')) || ''
       return !!name
-    }, 15000, { label: 'Browser wrote the project CSV' })
+    }, 15000, { label: 'Browser wrote ' + prefix })
     const csv = await Bun.file(resolve(downloadDir, name)).text()
-    const rows = parse(csv, { columns: true }) as Record<string, string>[]
-    assert.ok(rows.length > 0 && rows.every(row => row.project_id === projectId))
-    return { csv, rows }
+    return { csv, rows: parse(csv, { columns: true }) as Record<string, string>[] }
+  }
+  async function downloadedReport(projectId: string) {
+    await waitFor(() => evaluate('document.querySelector(' + JSON.stringify(reportDownload) + ')?.disabled === false'), 15000, { label: 'Report download enabled' })
+    const result = await downloadedCsv('hq-support-report-' + projectId + '-', 'Download CSV')
+    assert.ok(result.rows.length > 0 && result.rows.every(row => row.project_id === projectId))
+    return result
   }
   const firstExport = await downloadedReport(String(project.public_id))
   check(firstExport.rows.some(row => row.section === 'channel' && row.dimension === 'discord' && row.metric === 'first_human_reply' && row.samples === '1' && row.value !== ''), 'Reports downloads the measured provider sample from the visible project')
@@ -715,6 +725,55 @@ try {
   await waitFor(() => evaluate(`!document.querySelector('#migration-result') && document.querySelector('#migration-heading + p + form button').disabled`), 5000, { label: 'Workspace switch clears preview' })
   check(Number((await one('SELECT COUNT(*) AS total FROM support_import_runs'))?.total) === Number(beforePreview?.total),
     'preview and project changes create no import run')
+  await input('#settings-project', String(project.public_id))
+  await chooseBundle()
+  await click('Preview bundle')
+  await text('Preview complete.')
+  async function clickImportControl(label: string) {
+    await waitFor(() => evaluate(`Array.from(document.querySelectorAll('#migration-run button')).some(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled)`), 10000, { label })
+    await click(label)
+  }
+  const migrationFilePrefix = 'hq-support-intercom-' + project.public_id
+  const previewCsv = await downloadedCsv(migrationFilePrefix + '-preview', 'Download preview CSV')
+  check(previewCsv.rows.length === 27 && previewCsv.rows[0]?.source_id === 'compatible-preview'
+    && previewCsv.rows.every(row => row.stage === 'preview' && row.project_id === project.public_id)
+    && !previewCsv.csv.includes('invalid@'), 'the CSV includes every preview position while the phone displays the review filter')
+  await click('Start import')
+  await text('Queued · 0 of 27 processed')
+  const savedRun = await one('SELECT id, source_hash FROM support_import_runs WHERE project_id = ? ORDER BY id DESC LIMIT 1', [project.id])
+  check(!!savedRun && Number((await one('SELECT COUNT(*) AS total FROM support_import_runs'))?.total) === Number(beforePreview?.total) + 1,
+    'the reviewed file creates exactly one durable native import')
+  await clickImportControl('Pause import')
+  await text('Paused · 0 of 27 processed')
+  await clickImportControl('Resume import')
+  await text('Queued · 0 of 27 processed')
+  await runJob('RunSupportImport', { payload: { runId: Number(savedRun!.id) } })
+  await runJob('RunSupportImport', { payload: { runId: Number(savedRun!.id) } })
+  await click('Refresh import status')
+  await text('Needs review · 27 of 27 processed')
+  const importCsv = await downloadedCsv(migrationFilePrefix + '-run-' + savedRun!.id, 'Download import CSV')
+  check(importCsv.rows.length === 27 && importCsv.rows[0]?.status === 'imported'
+    && importCsv.rows[1]?.review_code === 'invalid_source_id' && importCsv.rows[1]?.source_id === ''
+    && importCsv.rows.every(row => row.run_id === String(savedRun!.id) && row.archive_sha256 === savedRun!.source_hash)
+    && !importCsv.csv.includes('invalid@'), 'the saved CSV identifies its archive and preserves every native recorded outcome')
+  await openMigrationSettings('owner')
+  await input('#settings-project', String(project.public_id))
+  const savedId = String(savedRun!.id)
+  await waitFor(() => evaluate(`Array.from(document.querySelector('#migration-run-select').options).some(option => option.value === ${JSON.stringify(savedId)})`), 10000, { label: 'Saved run returns after navigation' })
+  await input('#migration-run-select', savedId)
+  await text('Needs review · 27 of 27 processed')
+  await waitFor(() => evaluate(`Array.from(document.querySelectorAll('#migration-run button')).some(button => button.textContent.trim() === 'Download import CSV' && !button.disabled)`), 10000, { label: 'Saved run inventory reopened' })
+  const delayedRun = { path: `/api/support/projects/${project.public_id}/imports/${savedId}`, entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() }
+  migrationDetailGate = delayedRun
+  try {
+    await waitFor(() => evaluate(`document.querySelector('#migration-run-refresh')?.disabled === false`), 10000, { label: 'Saved run refresh enabled' })
+    await click('Refresh import status')
+    await Promise.race([delayedRun.entered.promise, Bun.sleep(10_000).then(() => { throw new Error('Saved import status did not reach the native endpoint') })])
+    await input('#settings-project', String(secondProject.public_id))
+    await text('No saved imports.')
+  }
+  finally { migrationDetailGate = undefined; delayedRun.release.resolve() }
+  check(await evaluate(`!document.querySelector('#migration-result') && !document.querySelector('#migration-run')`), 'project change drops a delayed saved import inventory')
   await input('#settings-project', String(project.public_id))
   await chooseBundle()
   await click('Preview bundle')
@@ -938,6 +997,6 @@ finally {
     }, null, 2))
     if (captured[1].status === 'fulfilled') await Bun.write(resolve(artifacts, 'latest.png'), Buffer.from(captured[1].value.data, 'base64'))
   }
-  migrationGate?.release.resolve(); savedReplyGate?.release.resolve(); searchGate?.release.resolve(); host?.stop(true); api.stop(true); await peer?.close(); await browser?.close(); await closeSharedBrowsers(); await rm(output, { recursive: true, force: true })
+  migrationGate?.release.resolve(); migrationDetailGate?.release.resolve(); savedReplyGate?.release.resolve(); searchGate?.release.resolve(); host?.stop(true); api.stop(true); await peer?.close(); await browser?.close(); await closeSharedBrowsers(); await rm(output, { recursive: true, force: true })
 }
 process.exit(0)

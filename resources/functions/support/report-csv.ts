@@ -1,5 +1,7 @@
 import type { ChannelReportTimings, ReportDuration, ReportTimings, SlaReportTimings } from '../../../app/Support/reports'
 
+import { encodeCsv } from './csv'
+
 export type Aggregate = { status?: string, author_type?: string, total: number | string }
 export interface ProjectReport {
   conversations: Aggregate[]
@@ -11,22 +13,14 @@ export interface ProjectReport {
   slaTimings?: SlaReportTimings
 }
 
-type Cell = string | number | null
-
 export function totalCount(rows: Aggregate[]) {
   return rows.reduce((sum, row) => sum + Number(row.total), 0)
-}
-
-function csvCell(value: Cell) {
-  if (value === null) return ''
-  const text = typeof value === 'string' && /^(?:[\t\r\n]|\s*[=+@-])/.test(value) ? "'" + value : String(value)
-  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text
 }
 
 export function projectReportDownload(projectId: string, report: ProjectReport) {
   const since = new Date(report.messengerTimings.since).toISOString()
   const through = new Date(report.messengerTimings.through).toISOString()
-  const rows: Cell[][] = [[
+  const rows: (string | number | null)[][] = [[
     'project_id', 'snapshot_at_utc', 'section', 'metric', 'dimension', 'value', 'unit', 'samples', 'window_basis', 'window_start_utc', 'window_end_utc',
   ]]
   function duration(section: string, metric: string, dimension: string, value: ReportDuration, windowBasis: string) {
@@ -61,5 +55,5 @@ export function projectReportDownload(projectId: string, report: ProjectReport) 
   }
 
   const filename = 'hq-support-report-' + projectId.replace(/[^a-z0-9_-]/gi, '_') + '-' + through.slice(0, 10) + '.csv'
-  return { filename, csv: rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n' }
+  return { filename, csv: encodeCsv(rows) }
 }

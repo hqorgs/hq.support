@@ -1,5 +1,6 @@
 import { derived, state } from '@stacksjs/stx'
 import { createSupportConsole } from './console'
+import { downloadCsv } from './csv'
 import { projectReportDownload, totalCount } from './report-csv'
 import type { Aggregate, ProjectReport } from './report-csv'
 
@@ -24,16 +25,7 @@ export function createReports() {
     const current = snapshot()
     if (workspace.loading() || !current || current.projectId !== workspace.project()) return
     const { filename, csv } = projectReportDownload(current.projectId, current.value)
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.append(link)
-    try { link.click() }
-    finally {
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    }
+    downloadCsv(filename, csv)
   }
   function total(rows?: Aggregate[]) { return totalCount(rows ?? []).toLocaleString() }
   function duration(ms: number | null) {

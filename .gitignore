@@ -71,6 +71,7 @@ discovered-packages.json
 #   storage/cloud              cloud driver state + dashboard credentials
 storage/framework/stx/
 storage/framework/runtime/
+storage/hosted-libraries/
 # The dashboard's discovered-models manifest, at the path `buddy dev
 # --dashboard` wrote it to before it moved under `framework/runtime/` above.
 # Generated per app from its own models and `config/dashboard.ts` toggles, so

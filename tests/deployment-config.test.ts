@@ -2,10 +2,12 @@ import { expect, test } from 'bun:test'
 import { assertIsolatedOk, runIsolated } from '@stacksjs/testing'
 import { supportRealtimeRedisUrl } from '../app/Support/realtime-config'
 
+type DeploymentSharedPath = string | { path: string, target: string }
+
 interface DeploymentProjection {
   project: { slug: string }, stateDir: string, cloud: { provider: string, attachTo?: string },
-  main: { domain: string, port: number, preStart: string[], sharedPaths: string[], env: Record<string, string> },
-  api: { domain: string, port: number, preStart: string[], sharedPaths: string[], env: Record<string, string> },
+  main: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
+  api: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
   www: { redirect: string }, dns: { domain: string },
   mail: { domain: string, mailboxes: { email: string, passwordPolicy: string }[], enabled: boolean, attachTo: string, exactMailboxes: boolean },
   database: { name: string, username: string }, sslDomains: string[],
@@ -53,6 +55,11 @@ test('deployment targets isolate domains, ports, database ownership and release 
     expect(api.preStart).toEqual(['bun install --frozen-lockfile'])
     expect(main.sharedPaths).toContain('storage/app')
     expect(api.sharedPaths).toContain('storage/app')
+    expect(main.sharedPaths).toContainEqual({
+      path: 'storage/hosted-libraries',
+      target: `/var/www/${config.project.slug}-main/shared/storage/app/hosted-libraries`,
+    })
+    expect(api.sharedPaths.map(entry => typeof entry === 'string' ? entry : entry.path)).not.toContain('storage/hosted-libraries')
     expect(main.env.SUPPORT_SITE_MESSENGER_PROJECT_ID).toBeUndefined()
     expect(api.env.SUPPORT_SITE_MESSENGER_PROJECT_ID).toBe(target === 'production' ? siteMessengerProject : undefined)
     expect(config.sslDomains).toContain(main.domain)
@@ -102,7 +109,9 @@ test('production checks the real homepage Messenger after Buddy deploys', async 
   expect(deploy).toBeGreaterThanOrEqual(0)
   expect(hosted).toBeGreaterThan(deploy)
   expect(smoke).toBeGreaterThan(hosted)
-  expect(steps[hosted]?.run).toContain('for path in / /api/support/site-messenger /app; do')
+  expect(steps[hosted]?.run).toContain('/widgets/$version/manifest.json')
+  expect(steps[hosted]?.run).toContain('/widgets/custom-elements.json')
+  expect(steps[hosted]?.run).toContain('for path in / /api/support/site-messenger /app /widgets/0.0.0-ffffffffffffffff/support.js; do')
   expect(steps[smoke]?.env).toEqual({
     CHROME_PATH: '/usr/bin/google-chrome',
     SUPPORT_SITE_MESSENGER_PROJECT_ID: '${{ vars.SUPPORT_SITE_MESSENGER_PROJECT_ID }}',

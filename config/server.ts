@@ -13,7 +13,7 @@ export default {
   // Opt in after publishing the native Request model and migrating its table.
   captureRequests: false,
   headers: {
-    '/widgets/*': { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=31536000, immutable' },
+    '/widgets/*': { 'Access-Control-Allow-Origin': '*' },
     '/widgets/bundle.js': { 'Cache-Control': 'no-cache' },
     '/widgets/custom-elements.json': { 'Cache-Control': 'no-cache' },
     '/widgets/manifest.json': { 'Cache-Control': 'no-cache' },

@@ -18,6 +18,7 @@ export default {
     readme: 'resources/components/support/README.md',
     hosted: {
       outputDir: 'public/widgets',
+      retainRevisions: true,
       base: '/widgets',
       entry: 'public/support.js',
       styles: ['resources/functions/support/loader-layout.css'],

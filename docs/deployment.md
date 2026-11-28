@@ -207,6 +207,12 @@ same retained Stacks release. Staging uses `help.staging.hq.support` and
 The hosted manifest uses `version` for the npm package and `revision` for the
 immutable asset directory. Use `immutableEntrypoint` to pin a specific loader.
 
+Buddy links the web site's `storage/hosted-libraries` directory into its
+environment-specific `shared/storage/app/hosted-libraries` tree. The existing
+project recovery job backs up that tree. The stable loader and stable manifest
+follow the active release, and a Buddy rollback between releases with retention
+enabled continues to serve both pinned revisions.
+
 Integrations importing from `https://cdn.hq.support/support.js` pass
 `endpoint: 'https://hq.support'` to `boot()` alongside their project ID. The
 asset host serves the widget files, and the application host handles sessions

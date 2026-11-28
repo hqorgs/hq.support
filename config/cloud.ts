@@ -1,6 +1,7 @@
 import type { CloudConfig } from '@stacksjs/types'
 import type { CloudConfig as TsCloudConfig } from '@stacksjs/ts-cloud'
 import { env } from '@stacksjs/env'
+import { siteInstallBase } from '@stacksjs/ts-cloud/deploy'
 
 // Buddy cache-busts this module with the explicitly selected deployment target.
 // A plain application import keeps the production blueprint; a target never
@@ -73,7 +74,10 @@ export const tsCloud: TsCloudConfig = {
     main: {
       root: '.', path: '/', domain, framework: 'stacks', port: webPort,
       start: 'bun node_modules/@stacksjs/buddy/dist/serve-entry.js',
-      sharedPaths: ['storage/app'],
+      sharedPaths: [
+        'storage/app',
+        { path: 'storage/hosted-libraries', target: `${siteInstallBase(namespace, 'main')}/shared/storage/app/hosted-libraries` },
+      ],
       preStart: [installRuntimeDependencies, 'bun node_modules/@stacksjs/buddy/dist/cli.js migrate', 'bun node_modules/@stacksjs/buddy/dist/cli.js queue:table'],
       queues: [{ connection: 'database', queue: 'support-workflows,support-retention,support-imports,support-delivery,support-channels,support-sla,support-email,support-knowledge,default', processes: 2, timeout: 120, tries: 5, memory: 384, stopWaitSecs: 120 }],
       scheduler: true,

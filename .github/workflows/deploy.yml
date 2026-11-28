@@ -118,7 +118,10 @@ jobs:
           grep -q 'Start with a workspace' "$RUNNER_TEMP/hq-guide.html"
           test "$(curl -fsS --retry 5 --max-time 15 -o /dev/null -w '%{redirect_url}' 'https://help.hq.support/article?project=fixture&slug=guide&locale=en')" = 'https://hq.support/help/article?project=fixture&slug=guide&locale=en'
           version=$(jq -er '.revision // .version' public/widgets/manifest.json)
-          jq -er '.hosted | keys[] | "/" + .' storage/framework/runtime/support-elements-release/release.json | while IFS= read -r path; do
+          {
+            jq -er '.hosted | keys[] | "/" + .' storage/framework/runtime/support-elements-release/release.json
+            printf '%s\n' "/widgets/$version/manifest.json" /widgets/custom-elements.json
+          } | sort -u | while IFS= read -r path; do
             curl -fsS --retry 5 --max-time 15 "https://hq.support$path" -o "$RUNNER_TEMP/hq-widget-asset"
             cmp "public$path" "$RUNNER_TEMP/hq-widget-asset"
             curl -fsS --retry 5 --max-time 15 -H 'Origin: https://example.test' -D "$RUNNER_TEMP/hq-widget-headers" "https://cdn.hq.support$path" -o "$RUNNER_TEMP/hq-widget-asset"
@@ -129,8 +132,9 @@ jobs:
               *) grep -qiE '^cache-control: .*no-cache' "$RUNNER_TEMP/hq-widget-headers" ;;
             esac
           done
-          for path in / /api/support/site-messenger /app; do
-            test "$(curl -sS --retry 5 --max-time 15 -o /dev/null -w '%{http_code}' "https://cdn.hq.support$path")" = 404
+          for path in / /api/support/site-messenger /app /widgets/0.0.0-ffffffffffffffff/support.js; do
+            test "$(curl -sS --retry 5 --max-time 15 -D "$RUNNER_TEMP/hq-widget-headers" -o /dev/null -w '%{http_code}' "https://cdn.hq.support$path")" = 404
+            if grep -qiE '^cache-control: .*immutable' "$RUNNER_TEMP/hq-widget-headers"; then exit 1; fi
           done
       - name: Open the first-party Messenger on production HTTPS
         timeout-minutes: 4

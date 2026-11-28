@@ -45,7 +45,7 @@ function readManifest(input: unknown, period: string) {
   const { executionId, exportArn, columns, dataFiles, additionalInfo } = object(input)
   const { rowCount } = object(additionalInfo)
   if (typeof executionId !== 'string' || !executionId
-    || typeof exportArn !== 'string' || !/^arn:aws(?:-[a-z]+)*:bcm-data-exports:[^:]+:\d{12}:export\/[^/]+$/.test(exportArn)
+    || typeof exportArn !== 'string' || !/^arn:aws[-a-z0-9]*:bcm-data-exports:[-a-z0-9]+:\d{12}:[-a-zA-Z0-9/:_]+$/.test(exportArn)
     || typeof rowCount !== 'number' || !Number.isSafeInteger(rowCount) || rowCount < 0
     || !Array.isArray(columns) || !Array.isArray(dataFiles) || !dataFiles.length)
     invalid('Use an original AWS Data Exports manifest with its schema, chunks and row count.')

@@ -93,7 +93,12 @@ test('verifies a finalized SES pool against every AWS CUR chunk and binds the re
     expect(await verify()).toMatchObject({ recipientUnits: 3, costMicros: 100 })
 
     const verifyManifest = async (dataFiles: string[]) => {
-      const json = JSON.stringify({ ...manifest, dataFiles, columns: manifest.columns.filter(column => noDiscountSchema.includes(column.name)) })
+      const json = JSON.stringify({
+        ...manifest,
+        exportArn: 'arn:aws:bcm-data-exports:us-east-1:123456789012:export:billing-fixture/837fcfce-f85b-4600-b333-b38a12c3a927',
+        columns: manifest.columns.filter(column => noDiscountSchema.includes(column.name)),
+        dataFiles,
+      })
       await Bun.write(manifestPath, json)
       await Bun.write(reviewPath, JSON.stringify({ ...review, manifestSha256: createHash('sha256').update(json).digest('hex') }))
       return verify()

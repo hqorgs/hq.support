@@ -69,6 +69,7 @@ export function createIntercomImports(project: () => string, canAdmin: () => boo
   const detail = state<RunDetail | null>(null)
   const busy = state<Operation | null>(null)
   const historyBusy = state(false)
+  const historyCursor = state<string | null>(null)
   const error = state('')
   const historyError = state('')
   const reviewOnly = state(false)
@@ -108,21 +109,29 @@ export function createIntercomImports(project: () => string, canAdmin: () => boo
     clearReport()
     selectedRunId.set('')
     runs.set([])
+    historyCursor.set(null)
     error.set('')
     historyError.set('')
   }
 
   function prefix(projectId: string) { return '/api/support/projects/' + encodeURIComponent(projectId) + '/imports' }
+  function mergeRuns(known: Run[], incoming: Run[]) {
+    const byId = new Map(known.map(run => [run.id, run]))
+    for (const run of incoming) byId.set(run.id, run)
+    return [...byId.values()].sort((a, b) => b.id.length - a.id.length || b.id.localeCompare(a.id))
+  }
+
   function remember(run: Run) {
     history?.abort()
     history = undefined
     historyBusy.set(false)
-    runs.update(items => [run, ...items.filter(item => item.id !== run.id)].sort((a, b) => b.id.length - a.id.length || b.id.localeCompare(a.id)).slice(0, 100))
+    runs.update(items => mergeRuns(items, [run]))
   }
 
-  async function loadRuns() {
+  async function loadRuns(older = false) {
     const selected = project()
-    if (!selected || !canAdmin()) return
+    const cursor = older ? historyCursor() : null
+    if (!selected || !canAdmin() || (older && (!cursor || historyBusy()))) return
     history?.abort()
     const controller = new AbortController()
     history = controller
@@ -130,10 +139,14 @@ export function createIntercomImports(project: () => string, canAdmin: () => boo
     historyError.set('')
     const current = () => history === controller && selected === project() && canAdmin()
     try {
-      const response = object(await request(prefix(selected), { signal: controller.signal }))
+      const path = prefix(selected) + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')
+      const { runs: next, nextCursor = null } = object(await request(path, { signal: controller.signal }))
       if (!current()) return
-      if (!Array.isArray(response.runs) || !response.runs.every(isRun)) throw new Error('The saved migration runs were incomplete. Try again.')
-      runs.set(response.runs)
+      if (!Array.isArray(next) || !next.every(isRun) || (nextCursor !== null && (typeof nextCursor !== 'string' || nextCursor !== next.at(-1)?.id)))
+        throw new Error('The saved migration runs were incomplete. Try again.')
+      const selectedItem = selectedRun()
+      runs.set(mergeRuns(older ? runs() : selectedItem ? [selectedItem] : [], next))
+      historyCursor.set(nextCursor)
     }
     catch (failure) { if (current()) historyError.set(failure instanceof Error ? failure.message : 'Could not load migration runs.') }
     finally {
@@ -270,7 +283,7 @@ export function createIntercomImports(project: () => string, canAdmin: () => boo
     ]))
   }
 
-  return { file, preview, runs, selectedRunId, selectedRun, detail, busy, historyBusy, error, historyError, reviewOnly, page, pageCount, records, canPause, canResume,
+  return { file, preview, runs, selectedRunId, selectedRun, detail, busy, historyBusy, historyCursor, error, historyError, reviewOnly, page, pageCount, records, canPause, canResume,
     recordLabel: (status: RecordStatus) => recordLabels[status], runLabel: (status?: RunStatus) => status ? runLabels[status] : '', reset, loadRuns, chooseFile, previewBundle, startImport, openRun, controlRun,
     movePage: (delta: number) => setPage(page() + delta), jumpToPage, filterRecords, download }
 }

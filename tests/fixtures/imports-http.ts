@@ -13,6 +13,7 @@ import { one, query } from '../../app/Support/database'
 import { captureIntercomBundle } from '../../app/Support/intercom-capture'
 import ReopenSnoozedConversations from '../../app/Jobs/ReopenSnoozedConversations'
 import Job from '../../app/Jobs/RunSupportImport'
+import { seedNewerImportRuns } from './import-history'
 
 await overridesReady
 config.database.queryLogging.enabled = false
@@ -489,6 +490,20 @@ try {
   const replayedSnooze = (await http(`${prefix}/imports/${snoozeReplay.data.run.id}`, 'GET', undefined, token)).data
   check(replayedSnooze.run.status === 'completed' && replayedSnooze.run.skipped === 1 && (await readSnooze(timed.id)).status === 'open',
     'a new archive cannot resnooze a thread already reopened by the native scheduler')
+  await seedNewerImportRuns(workspace.id, project.id)
+  const history = prefix + '/imports'
+  const newestRuns = await http(history, 'GET', undefined, token)
+  check(newestRuns.status === 200 && newestRuns.headers.get('cache-control') === 'no-store' && newestRuns.data.runs.length === 100
+    && newestRuns.data.nextCursor === newestRuns.data.runs.at(-1).id, 'saved history returns a private bounded first page and its last ID as cursor')
+  const olderHistory = history + '?cursor=' + newestRuns.data.nextCursor
+  const olderPage = await http(olderHistory, 'GET', undefined, reviewerToken)
+  check(olderPage.status === 200 && olderPage.data.nextCursor === null
+    && olderPage.data.runs.some((run: { id: string }) => run.id === runId)
+    && olderPage.data.runs.every((run: { id: string }) => Number(run.id) < Number(newestRuns.data.nextCursor)),
+    'an admin reaches the original report on an older page with no overlaps')
+  check((await http(history + '?cursor=0', 'GET', undefined, token)).status === 422
+    && (await http(olderHistory + '&cursor=1', 'GET', undefined, token)).status === 422, 'saved history refuses invalid and duplicate cursors')
+  check((await http(olderHistory, 'GET', undefined, other.data.access_token)).status === 403, 'the older-page cursor does not authorize another workspace')
   console.log(`PASS Intercom migration HTTP ${checks} checks`)
 }
 finally { await server.stop(true) }

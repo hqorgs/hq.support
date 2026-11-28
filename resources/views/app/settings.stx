@@ -81,6 +81,7 @@ async function signOut() {
     </select>
     <div class="flex flex-wrap gap-3">
       <button type="button" class="button button-outline" :disabled="!!migrations.busy() || migrations.historyBusy()" @click="migrations.loadRuns()">Refresh saved imports</button>
+      <button :if="migrations.historyCursor()" type="button" class="button button-outline" :disabled="!!migrations.busy() || migrations.historyBusy()" @click="migrations.loadRuns(true)">Load older imports</button>
       <button :if="migrations.selectedRunId()" id="migration-run-refresh" type="button" class="button button-outline" :disabled="!!migrations.busy()" @click="migrations.openRun()">Refresh import status</button>
     </div>
     <p :if="migrations.historyError()" class="auth-error" role="alert">{{ migrations.historyError() }}</p>

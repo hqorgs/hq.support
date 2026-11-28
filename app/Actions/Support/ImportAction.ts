@@ -15,7 +15,11 @@ export function importAction(operation: 'list' | 'upload' | 'status' | 'pause' |
         const project = integration ? await keyProject(request.getParam('project'), key, 'write') : await agentProject(userId!, request.getParam('project'), ['owner', 'admin'])
         const principal: ImportPrincipal = integration ? { kind: 'integration', keyDigest: digest(key) } : userId!
         let result: Row, status = 200
-        if (operation === 'list') result = await listImports(project, principal)
+        if (operation === 'list') {
+          const parameters = new URL(request.url).searchParams
+          if (parameters.getAll('cursor').length > 1) fail(422, 'duplicate_cursor', 'Supply cursor once.')
+          result = await listImports(project, principal, parameters.get('cursor'))
+        }
         else if (operation === 'status') result = integration ? await integrationImportStatus(project, principal, request.getParam('id')) : await importStatus(project, principal, request.getParam('id'))
         else if (operation === 'upload') {
           const file = request.files.file, preview = request.get('dryRun')

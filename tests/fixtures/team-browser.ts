@@ -14,6 +14,7 @@ import { Storage } from '@stacksjs/storage'
 import { generateStaticSite } from '@stacksjs/stx/ssg'
 import { launch, navigate, waitFor, closeSharedBrowsers } from '@stacksjs/testing/browser'
 import { insert, one, query } from '../../app/Support/database'
+import { seedNewerImportRuns } from './import-history'
 
 await overridesReady
 Storage.init({ default: 'local', disks: { local: { driver: 'local', root: process.env.SUPPORT_TEST_STORAGE! } } })
@@ -756,13 +757,26 @@ try {
     && importCsv.rows[1]?.review_code === 'invalid_source_id' && importCsv.rows[1]?.source_id === ''
     && importCsv.rows.every(row => row.run_id === String(savedRun!.id) && row.archive_sha256 === savedRun!.source_hash)
     && !importCsv.csv.includes('invalid@'), 'the saved CSV identifies its archive and preserves every native recorded outcome')
+  await seedNewerImportRuns(workspace.id, project.id)
   await openMigrationSettings('owner')
   await input('#settings-project', String(project.public_id))
   const savedId = String(savedRun!.id)
+  await waitFor(() => evaluate(`Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Load older imports' && !button.disabled)`), 10000, { label: 'Older saved imports are available' })
+  check(await evaluate(`document.querySelector('#migration-run-select').options.length === 101 && !Array.from(document.querySelector('#migration-run-select').options).some(option => option.value === ${JSON.stringify(savedId)})`),
+    'the initial saved history is capped at 100 runs')
+  await click('Load older imports')
   await waitFor(() => evaluate(`Array.from(document.querySelector('#migration-run-select').options).some(option => option.value === ${JSON.stringify(savedId)})`), 10000, { label: 'Saved run returns after navigation' })
   await input('#migration-run-select', savedId)
   await text('Needs review · 27 of 27 processed')
   await waitFor(() => evaluate(`Array.from(document.querySelectorAll('#migration-run button')).some(button => button.textContent.trim() === 'Download import CSV' && !button.disabled)`), 10000, { label: 'Saved run inventory reopened' })
+  await click('Refresh saved imports')
+  await waitFor(() => evaluate(`Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Load older imports' && !button.disabled)`), 10000, { label: 'Latest page restored' })
+  check(await evaluate(`document.querySelector('#migration-run-select').value === ${JSON.stringify(savedId)} && !!document.querySelector('#migration-run')`),
+    'refreshing the newest page keeps the selected older import and its report')
+  await click('Load older imports')
+  await waitFor(() => evaluate(`!Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Load older imports')`), 10000, { label: 'End of saved history' })
+  check(await evaluate(`Array.from(document.querySelector('#migration-run-select').options).filter(option => option.value === ${JSON.stringify(savedId)}).length === 1`),
+    'loading the old page again does not duplicate the selected import')
   const delayedRun = { path: `/api/support/projects/${project.public_id}/imports/${savedId}`, entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() }
   migrationDetailGate = delayedRun
   try {

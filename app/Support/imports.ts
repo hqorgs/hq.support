@@ -392,9 +392,12 @@ export async function processImportBatch(id: unknown, options: { batchSize?: num
     throw error
   }
 }
-export async function listImports(project: Row, principal: ImportPrincipal) {
+export async function listImports(project: Row, principal: ImportPrincipal, cursor?: string | null) {
   await authorizeImport(project, principal)
-  return { runs: (await query('SELECT * FROM support_import_runs WHERE workspace_id = ? AND project_id = ? ORDER BY id DESC LIMIT 100', [project.workspace_id, project.id])).map(runView), limits: importLimits }
+  const before = cursor == null ? Number.MAX_SAFE_INTEGER : identifier(cursor)
+  const rows = await query('SELECT * FROM support_import_runs WHERE workspace_id = ? AND project_id = ? AND id < ? ORDER BY id DESC LIMIT 101', [project.workspace_id, project.id, before])
+  const runs = rows.slice(0, 100).map(runView)
+  return { runs, nextCursor: rows.length > runs.length ? runs.at(-1)!.id : null, limits: importLimits }
 }
 export async function importStatus(project: Row, principal: ImportPrincipal, id: unknown) {
   await authorizeImport(project, principal)

@@ -126,8 +126,10 @@ Set multipart `dryRun=true` for a server rehearsal. The importer executes its ac
 
 In Project Settings, select the project and open **Intercom migration**. Preview
 the bundle and review its source positions before choosing **Start import**.
-This submits the same selected file to the native import queue. The newest 100
-runs are available in **Saved imports** after reload. Select a run to refresh its
+This submits the same selected file to the native import queue. **Saved imports**
+starts with the newest 100 runs. Choose **Load older imports** to reach earlier
+runs, or **Refresh saved imports** to return to the newest page while keeping the
+selected run. Select a run to refresh its
 checkpoint, pause active processing, or resume a paused run or a run in review
 when the private source archive is present.
 
@@ -135,6 +137,10 @@ Download the preview or saved run as CSV to save the inventory from that
 stage. The file includes every recorded position, even when a page or filter
 limits what the browser shows. A saved run provides its archive hash. Keep
 the CSV and the original source file private while resolving recorded issues.
+
+The authenticated `GET /api/support/projects/{project}/imports` returns up to
+100 runs, newest first. Pass the returned `nextCursor` as `?cursor=...` to
+retrieve the older page. A null cursor marks the end of the list.
 
 On the authenticated owner/admin route, `dryRun=true` also returns a `records` inventory. Each item contains the zero-based import position, `entityType`, `sourceId`, `status` and `errorCode`. Positions follow the import order of contacts, conversations, collections and articles. A paginated conversation uses the ID of its first supplied response. Use the position to locate invalid or missing IDs, which appear as `null`. A status of `compatible` indicates that the supplied record passed the rehearsal. The inventory describes the supplied bundle only. The project write-key preview continues to return the summary contract above.
 

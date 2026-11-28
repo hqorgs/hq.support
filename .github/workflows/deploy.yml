@@ -111,6 +111,7 @@ jobs:
         run: |
           curl -fsS --retry 5 --max-time 15 https://hq.support/ -o "$RUNNER_TEMP/hq-home.html"
           grep -q 'id="site-chat"' "$RUNNER_TEMP/hq-home.html"
+          curl -fsS --retry 5 --max-time 15 https://api.hq.support/api/support/site-messenger -o /dev/null
           curl -fsSL --retry 5 --max-time 15 https://help.hq.support/ -o "$RUNNER_TEMP/hq-help.html"
           grep -q 'Practical guides for setting up your workspace' "$RUNNER_TEMP/hq-help.html"
           curl -fsSL --retry 5 --max-time 15 https://help.hq.support/getting-started -o "$RUNNER_TEMP/hq-guide.html"
@@ -128,7 +129,7 @@ jobs:
               *) grep -qiE '^cache-control: .*no-cache' "$RUNNER_TEMP/hq-widget-headers" ;;
             esac
           done
-          for path in / /api/health /app; do
+          for path in / /api/support/site-messenger /app; do
             test "$(curl -sS --retry 5 --max-time 15 -o /dev/null -w '%{http_code}' "https://cdn.hq.support$path")" = 404
           done
       - name: Open the first-party Messenger on production HTTPS

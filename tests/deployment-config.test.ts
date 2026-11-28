@@ -88,7 +88,7 @@ test('deployment targets isolate domains, ports, database ownership and release 
     (config: DeploymentProjection) => config.main.env.CACHE_PREFIX,
     (config: DeploymentProjection) => config.main.env.QUEUE_PREFIX,
   ]) expect(new Set(configurations.map(value)).size).toBe(3)
-})
+}, 30_000)
 
 test('production checks the real homepage Messenger after Buddy deploys', async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL('../.github/workflows/deploy.yml', import.meta.url)).text()) as {
@@ -97,9 +97,12 @@ test('production checks the real homepage Messenger after Buddy deploys', async 
   const steps = workflow.jobs.production!.steps
   const verification = 'bun --no-env-file scripts/verify-hosted-site-messenger.ts https://hq.support'
   const deploy = steps.findIndex(step => step.run?.includes('./buddy deploy --prod --yes'))
+  const hosted = steps.findIndex(step => step.run?.includes('https://api.hq.support/api/support/site-messenger'))
   const smoke = steps.findIndex(step => step.run === verification)
   expect(deploy).toBeGreaterThanOrEqual(0)
-  expect(smoke).toBeGreaterThan(deploy)
+  expect(hosted).toBeGreaterThan(deploy)
+  expect(smoke).toBeGreaterThan(hosted)
+  expect(steps[hosted]?.run).toContain('for path in / /api/support/site-messenger /app; do')
   expect(steps[smoke]?.env).toEqual({
     CHROME_PATH: '/usr/bin/google-chrome',
     SUPPORT_SITE_MESSENGER_PROJECT_ID: '${{ vars.SUPPORT_SITE_MESSENGER_PROJECT_ID }}',

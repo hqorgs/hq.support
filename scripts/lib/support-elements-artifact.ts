@@ -35,14 +35,18 @@ export async function archivePayload(bytes: Uint8Array): Promise<Payload> {
 }
 export function payloadHashes(files: Payload): Record<string, string> { return Object.fromEntries([...files].sort(([left], [right]) => left.localeCompare(right)).map(([name, bytes]) => [name, sha256(bytes)])) }
 
+export function widgetRevision(manifest: { version: string, revision?: string }): string {
+  const revision = manifest.revision ?? manifest.version
+  assert.ok(typeof revision === 'string' && /^[a-zA-Z0-9.+-]+$/.test(revision) && !['.', '..'].includes(revision), 'Invalid widget version directory')
+  return revision
+}
+
 export function siteWidgetPayload(hosted: Payload): Payload {
   const manifestBytes = hosted.get('widgets/manifest.json')
   assert.ok(manifestBytes, 'The qualified hosted widget manifest is required')
-  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as { schemaVersion: number, version: string, entrypoint: string, immutableEntrypoint: string, files: { path: string, sha256: string }[] }
+  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as { schemaVersion: number, version: string, revision?: string, entrypoint: string, immutableEntrypoint: string, files: { path: string, sha256: string }[] }
   assert.equal(manifest.schemaVersion, 1)
-  assert.match(manifest.version, /^[a-zA-Z0-9.+-]+$/)
-  assert.ok(!['.', '..'].includes(manifest.version), 'Invalid widget version directory')
-  const prefix = `widgets/${manifest.version}`
+  const prefix = `widgets/${widgetRevision(manifest)}`
   const paths = ['support.js', `${prefix}/support.js`, `${prefix}/bundle.js`, `${prefix}/custom-elements.json`]
   assert.equal(manifest.entrypoint, '/support.js')
   assert.equal(manifest.immutableEntrypoint, `/${prefix}/support.js`)

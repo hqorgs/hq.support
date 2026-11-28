@@ -204,6 +204,8 @@ hostname redirects to the site's canonical `/help` paths with the original
 query string. The asset hostname serves `/support.js` and `/widgets/*` from the
 same retained Stacks release. Staging uses `help.staging.hq.support` and
 `cdn.staging.hq.support`. Keep their DNS and TLS scoped to the staging host.
+The hosted manifest uses `version` for the npm package and `revision` for the
+immutable asset directory. Use `immutableEntrypoint` to pin a specific loader.
 
 Integrations importing from `https://cdn.hq.support/support.js` pass
 `endpoint: 'https://hq.support'` to `boot()` alongside their project ID. The

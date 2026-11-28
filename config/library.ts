@@ -16,5 +16,16 @@ export default {
     include: ['support/*.stx'],
     registry: 'npm',
     readme: 'resources/components/support/README.md',
+    hosted: {
+      outputDir: 'public/widgets',
+      base: '/widgets',
+      entry: 'public/support.js',
+      styles: ['resources/functions/support/loader-layout.css'],
+      loader: {
+        source: 'resources/functions/support/loader.ts',
+        exports: ['default', 'support', 'createSupport'],
+        define: { SUPPORT_ELEMENT_MODULE: JSON.stringify('./bundle.js') },
+      },
+    },
   }],
 } satisfies LibraryConfig

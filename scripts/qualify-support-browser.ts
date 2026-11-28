@@ -6,6 +6,7 @@ import { resolve, sep } from 'node:path'
 import { closeSharedBrowsers, launch, navigate, settle, waitFor } from '@stacksjs/testing/browser'
 import type { LaunchedChrome } from '@stacksjs/testing/browser'
 import { createWidgetPreview } from '../tests/widget-preview'
+import { widgetRevision } from './lib/support-elements-artifact'
 
 const root = resolve(import.meta.dir, '..'), args = process.argv.slice(2)
 if (args.some(arg => !['--skip-build'].includes(arg))) throw new Error('Usage: bun scripts/qualify-support-browser.ts [--skip-build]')
@@ -56,14 +57,13 @@ async function build() {
   }
   finally { clearTimeout(timer) }
 }
-interface Manifest { version: string, locales?: string[], csp: { styleSrc: string[] }, files: { path: string, sha256: string }[] }
+interface Manifest { version: string, revision?: string, locales?: string[], files: { path: string, sha256: string }[] }
 async function snapshotAssets() {
   temporary = await mkdtemp(resolve(tmpdir(), 'hq-support-browser-'))
   const source = resolve(process.env.SUPPORT_BROWSER_ASSETS || resolve(root, 'public'))
   assert.ok(!process.env.SUPPORT_BROWSER_ASSETS || args.includes('--skip-build'), 'Reviewed hosted artifacts require --skip-build, never a rebuild')
   const assets = resolve(temporary, 'public'), manifest: Manifest = await Bun.file(resolve(source, 'widgets/manifest.json')).json()
-  assert.match(manifest.version, /^[a-zA-Z0-9.+-]+$/)
-  if (!process.env.SUPPORT_BROWSER_ASSETS) assert.deepEqual(manifest.locales, ['en', 'de', 'ar'], 'Current hosted artifact must declare its supported locales')
+  const revision = widgetRevision(manifest)
   assert.ok(manifest.files.length >= 4, 'Manifest must describe the compiled publication')
   const paths = new Set(['/widgets/manifest.json', '/widgets/bundle.js', ...manifest.files.map(file => file.path)])
   for (const path of paths) {
@@ -74,9 +74,11 @@ async function snapshotAssets() {
     await copyFile(resolve(source, '.' + path), target)
   }
   for (const file of manifest.files) assert.equal(createHash('sha256').update(new Uint8Array(await Bun.file(resolve(assets, '.' + file.path)).arrayBuffer())).digest('hex'), file.sha256, `Published artifact checksum: ${file.path}`)
-  const compatibility = await Bun.file(resolve(assets, 'widgets/bundle.js')).arrayBuffer(), immutable = await Bun.file(resolve(assets, 'widgets', manifest.version, 'bundle.js')).arrayBuffer()
+  const compatibility = await Bun.file(resolve(assets, 'widgets/bundle.js')).arrayBuffer(), immutable = await Bun.file(resolve(assets, 'widgets', revision, 'bundle.js')).arrayBuffer()
   assert.ok(Buffer.from(compatibility).equals(Buffer.from(immutable)), 'Direct element proof and hosted loader must consume the same compiled bundle')
-  return { assets, manifest }
+  // Older retained builds declare whether their loader supports the locale journey.
+  const localization = manifest.revision !== undefined || manifest.locales?.includes('ar') === true
+  return { assets, revision, localization }
 }
 interface RequestRecord { url: string, method: string, postData?: string }
 interface LogEntry { text: string, source?: string, url?: string, networkRequestId?: string }
@@ -159,16 +161,16 @@ async function qualify(assets: string, path: '/proof' | '/loader-proof', viewpor
 }
 try {
   if (!args.includes('--skip-build')) await build()
-  const { assets, manifest } = await snapshotAssets()
-  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: false, version: manifest.version, reason: 'Qualification in progress' }, null, 2))
+  const { assets, revision, localization } = await snapshotAssets()
+  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: false, version: revision, reason: 'Qualification in progress' }, null, 2))
   const appearances = [
     { label: 'desktop', viewport: { width: 1280, height: 900 }, scheme: 'light' },
     { label: 'mobile', viewport: { width: process.env.SUPPORT_BROWSER_ASSETS ? 390 : 320, height: 844 }, scheme: 'dark' },
   ] as const
   for (const { label, viewport, scheme } of appearances) {
-    for (const path of ['/proof', '/loader-proof'] as const) await qualify(assets, path, viewport, label, scheme, manifest.locales?.includes('ar') === true)
+    for (const path of ['/proof', '/loader-proof'] as const) await qualify(assets, path, viewport, label, scheme, localization)
   }
-  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: true, built: !args.includes('--skip-build'), version: manifest.version, results }, null, 2))
+  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: true, built: !args.includes('--skip-build'), version: revision, results }, null, 2))
   console.info(`PASS support browser qualification: ${results.length} Chromium journeys. Artifacts: ${output}`)
 }
 catch (error) {

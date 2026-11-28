@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
 import { publishPreparedLibraryRelease } from '@stacksjs/actions/library/release-registry'
 import { launch, navigate, waitFor } from '@stacksjs/testing/browser'
-import { archivePayload, assertRealInstall, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload } from './lib/support-elements-artifact'
+import { archivePayload, assertRealInstall, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload, widgetRevision } from './lib/support-elements-artifact'
 import type { Payload } from './lib/support-elements-artifact'
 import { assertAlphaTagCanAdvance, readPublishedElements } from './lib/support-elements-registry'
 
@@ -52,7 +52,7 @@ async function readRelease(directory: string, version: string, expectedSha: stri
   const payload = await archivePayload(bytes); inspectPayload(payload, version); assert.deepEqual(payloadHashes(payload), release.files)
   const hosted = await directoryPayload(resolve(directory, 'hosted')); assert.deepEqual(payloadHashes(hosted), release.hosted)
   const manifest = JSON.parse(new TextDecoder().decode(hosted.get('widgets/manifest.json'))!)
-  assert.ok(Buffer.from(hosted.get(`widgets/${manifest.version}/bundle.js`)!).equals(Buffer.from(payload.get('dist/bundle.js')!)), 'Hosted loader and npm package must contain the same native bundle')
+  assert.ok(Buffer.from(hosted.get(`widgets/${widgetRevision(manifest)}/bundle.js`)!).equals(Buffer.from(payload.get('dist/bundle.js')!)), 'Hosted loader and npm package must contain the same native bundle')
   return { release, payload, hosted }
 }
 export async function verifyElementsConsumer(files: Payload, archive: string, version: string, registry: boolean) {
@@ -123,7 +123,7 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     const archive = new Uint8Array(await Bun.file(resolve(artifact, 'package.tgz')).arrayBuffer()), packaged = await archivePayload(archive)
     inspectPayload(packaged, version); assert.deepEqual(payloadHashes(packaged), payloadHashes(files))
     const manifest = await Bun.file(resolve(root, 'public/widgets/manifest.json')).json()
-    assert.equal(proof.version, manifest.version)
+    assert.equal(proof.version, widgetRevision(manifest))
     const hosted: Payload = new Map([['widgets/manifest.json', new Uint8Array(await Bun.file(resolve(root, 'public/widgets/manifest.json')).arrayBuffer())]])
     for (const file of manifest.files) { const bytes = new Uint8Array(await Bun.file(resolve(root, 'public', '.' + file.path)).arrayBuffer()); assert.equal(sha256(bytes), file.sha256); hosted.set(file.path.slice(1), bytes) }
     hosted.set('widgets/bundle.js', packaged.get('dist/bundle.js')!)

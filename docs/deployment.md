@@ -102,10 +102,26 @@ channel provider credentials, Stripe keys and webhook secrets encrypted using
 the native environment tooling. Keep private decryption keys in GitHub environment
 secrets. Never copy another application's full environment or database.
 
-The verified Porkbun credentials can manage hq.support. Reuse them through encrypted
-configuration. Snapshot the full DNS zone before cutover. The existing apex ALIAS
-and wildcard CNAME require explicit reconciliation: additive DNS synchronization
-does not replace existing records. Preserve unrelated NS, MX and TXT records.
+The verified Porkbun credentials can manage `hq.support`. Reuse them through
+encrypted configuration. Record a private snapshot of the zone before cutover.
+The production Buddy deploy publishes the exact application hostnames from
+`config/cloud.ts`. For the apex, the installed Porkbun driver removes the
+same-name parking ALIAS before writing and reading back the address records.
+[Porkbun parking record behavior](https://kb.porkbun.com/article/239-cname-alias-record-with-that-host-already-exists-error)
+
+Keep the wildcard parking fallback, nameserver delegation, and mail records in
+their existing scopes. Exact records for the site, API, www, Help Center, and CDN
+take precedence over wildcard synthesis. StatusHQ owns its separate hostname.
+`config/dns.ts` adds explicit records and skips conflicts. Define web routing in
+`config/cloud.ts` and use the Mail tenant settings for its managed records.
+[DNS wildcard matching](https://www.rfc-editor.org/rfc/rfc4592.html#section-3)
+
+After deploy, compare the authoritative A and, when configured, AAAA answers for
+the five application hosts with the attached Hetzner host. Check trusted HTTPS
+on each hostname and confirm the MX still resolves to `mail.hq.support`. If the
+Porkbun write or readback fails, stop cutover verification and compare the exact
+record with the snapshot before retrying. Keep the same-name parking ALIAS in
+the snapshot so it can be restored if address publication fails.
 
 ## Mail
 

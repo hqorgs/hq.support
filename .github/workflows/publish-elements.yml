@@ -107,7 +107,10 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm install --global npm@11.16.0 --ignore-scripts
+      - name: Install the reviewed npm client
+        run: |
+          npm install --global npm@12.2.3 --ignore-scripts
+          test "$(npm --version)" = 12.2.3
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Recheck CI ownership before publication
         id: source
@@ -127,6 +130,35 @@ jobs:
           path: storage/framework/runtime/support-elements-release
           run-id: ${{ inputs.ci_run_id }}
           github-token: ${{ github.token }}
+      - name: Verify npm trusted publishing authentication
+        shell: bash
+        run: |
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "::error::GitHub did not provide an OIDC identity for this job."
+            exit 1
+          fi
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          status=0
+          npm publish ./storage/framework/runtime/support-elements-release/package.tgz \
+            --registry=https://registry.npmjs.org/ --tag=alpha --access=public --ignore-scripts \
+            --fetch-retries=0 --fetch-timeout=15000 --dry-run --loglevel=verbose >"$log" 2>&1 || status=$?
+          if ! grep -Fq 'npm verbose oidc Successfully retrieved and set token' "$log"; then
+            exchange=$(awk 'index($0, "/oidc/token/exchange/package/") && $4 == "POST" && $5 ~ /^[1-5][0-9][0-9]$/ { code = $5 } END { print code }' "$log")
+            if [[ -n "$exchange" ]]; then
+              echo "::error::npm rejected the trusted-publisher exchange with HTTP $exchange. Check the publisher repository, workflow filename, and environment."
+            elif grep -Fq 'Failed to fetch id_token from GitHub' "$log"; then
+              echo "::error::GitHub could not issue an OIDC token for the npm audience."
+            else
+              echo "::error::npm could not verify the trusted-publisher exchange. Check the package settings and job identity."
+            fi
+            exit 1
+          fi
+          if [[ "$status" != 0 ]]; then
+            echo "::error::The npm dry run failed after a successful trusted-publisher exchange."
+            exit "$status"
+          fi
+          echo "npm accepted the trusted-publisher exchange for the retained archive."
       - name: Publish the original CI archive with npm trusted publishing
         run: bun --no-env-file scripts/support-elements-release.ts publish
       - name: Verify actual public npm bytes, strict install and browser consumers

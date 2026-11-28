@@ -19,6 +19,21 @@ that pgvector is available on the running PostgreSQL installation and enable it
 only in the app database before starting the generated migrations. On the shared
 production host, recheck pgvector whenever the Pantry PostgreSQL version changes.
 
+Use Buddy’s native cloud management dashboard opt-out on the isolated staging
+host. Set `TS_CLOUD_UI_DISABLE=1` in the deploy shell and leave
+`TS_CLOUD_UI_DOMAIN` unset. A staging rehearsal with existing DNS uses the
+approved staging env file and `--hold-dns`.
+
+```sh
+TS_CLOUD_UI_DISABLE=1 ./buddy deploy --staging --hold-dns --env-file /path/to/approved-staging.env
+```
+
+On the staging host, check that `rpx-cert-renew-hq-support-staging.timer` is
+active and `rpx-cert-renew-hq-support-staging.service` completed successfully.
+Confirm trusted HTTPS for the site, API, www, Help Center and CDN after gateway
+changes. The dashboard hostname has no staging DNS record and previously made
+the tenant renewal check fail. Production uses the attached Stacks gateway.
+
 The read-only GitHub Deploy preview runs Buddy without SSH or provider credentials.
 A real production deploy requires successful CI for the exact main commit and a
 matching qualification report. Store the reviewed JSON in the production

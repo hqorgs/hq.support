@@ -51,6 +51,7 @@ declare global {
   const typedFields: typeof autoImports.typedFields
   const inputType: typeof autoImports.inputType
   const ticketStates: typeof autoImports.ticketStates
+  const createTicketSharing: typeof autoImports.createTicketSharing
   const createTickets: typeof autoImports.createTickets
   const createUsage: typeof autoImports.createUsage
 }

@@ -30,6 +30,7 @@ export { createTeamSettings } from '../../../resources/functions/support/team-se
 export { createTicketConfiguration } from '../../../resources/functions/support/ticket-configuration'
 export { stored, normalizeType, fieldText, fieldInputs, typedFields, inputType, ticketStates } from '../../../resources/functions/support/ticket-fields'
 export type { TicketField, TicketState, TicketForm, TicketType } from '../../../resources/functions/support/ticket-fields'
+export { createTicketSharing } from '../../../resources/functions/support/ticket-sharing'
 export { createTickets } from '../../../resources/functions/support/tickets'
 export { createUsage } from '../../../resources/functions/support/usage'
 export { fetchWebAnalytics, fetchSalesAnalytics, fetchCampaignAnalytics, fetchEventAnalytics, recordAnalyticsEvent, useAnalytics } from '@stacksjs/defaults/functions/analytics.ts'

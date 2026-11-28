@@ -6,9 +6,9 @@
   "description": "Commercial identity and governance modules for HQ.support.",
   "license": "SEE LICENSE IN LICENSE.txt",
   "dependencies": {
-    "@stacksjs/auth": "^0.75.716",
-    "@stacksjs/socials": "^0.75.716",
-    "@stacksjs/types": "^0.75.716"
+    "@stacksjs/auth": "^0.75.717",
+    "@stacksjs/socials": "^0.75.717",
+    "@stacksjs/types": "^0.75.717"
   },
   "files": [
     "*.ts",

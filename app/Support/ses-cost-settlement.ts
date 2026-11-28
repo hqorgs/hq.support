@@ -67,10 +67,15 @@ export async function settleSesInvoice(input: unknown, approvedPreview: unknown,
       WHERE account_id = ? AND region = ? AND period = ? RETURNING id`, scope))!
     const prior = await one('SELECT * FROM support_ses_invoice_revisions WHERE pool_id = ? AND approval = ?', [pool.id, approval])
     if (prior) {
-      if (sesInvoiceApproval(invoice, String(prior.evidence_sha256)) !== approval)
+      const evidence = String(prior.evidence_sha256)
+      const legacyInvoice = { ...invoice, sourceSha256: undefined }
+      if (sesInvoiceApproval(invoice, evidence) !== approval && sesInvoiceApproval(legacyInvoice, evidence) !== approval)
         fail(409, 'ses_invoice_approval_changed', 'The invoice differs from the applied review.')
       return revisionView(prior, true)
     }
+
+    if (!invoice.sourceSha256)
+      fail(422, 'ses_invoice_source_required', 'Verify the original AWS CUR export before applying a new invoice revision.')
 
     const latest = await one('SELECT * FROM support_ses_invoice_revisions WHERE pool_id = ? ORDER BY id DESC LIMIT 1', [pool.id])
     if (String(latest?.approval ?? '') !== invoice.replaces)

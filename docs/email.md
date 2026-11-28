@@ -63,11 +63,29 @@ A timeout, 5xx or malformed acknowledgement becomes durable `unknown` unless a s
 
 For sends with an outbound event destination, the worker records the AWS account, Region, configuration set, and SNS topic before submission. The signed Send event retains the provider message ID and UTC send time against that recorded scope. An event arriving after the API acknowledgement can still supply billing evidence. The first matching witness is kept through concurrent callbacks and replays. Historical sends that lack dispatch scope can recover transport acceptance and retain their wallet hold.
 
-Use a finalized USD [AWS CUR 2.0 export](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-migrate.html) for a closed UTC month. Obtain the complete base outbound recipient usage for one usage account and Region devoted to these managed sends. Include applicable zero-cost recipient units. Record the invoice ID and the SHA-256 digest of the original export manifest. Retain the export and document the exact outbound SKU selection in the protected case record. For each pool, aggregate the verified base outbound send cost in decimal USD before converting the total once to whole microdollars. [AWS billing fields](https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2-line-item.html) · [SES pricing and billing units](https://aws.amazon.com/ses/pricing/)
+Use a finalized USD [AWS CUR 2.0 export](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-migrate.html) for a closed UTC month. Use gzip CSV and retain the original Manifest.json, every chunk it lists, and the reviewed export query in the private billing case. Download all chunks from the same delivery. Put them beside the manifest with their original names. Confirm that the account and Region are exclusive to these managed sends and that the query covers all SES activity for the account, including zero-cost recipient units. The manifest records the delivered rows. The export query and account review establish the scope. [AWS manifest fields](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-manifest.html)
 
-Exclude attachments and data transfer, inbound processing, plan fees, dedicated IPs, observability, taxes, credits, and unsupported adjustments from this allocation. Keep those amounts with the reviewed invoice. Confirm the pool's exclusive sending scope independently. A matching count alone provides a reconciliation check.
+The export query can limit the result to SES and the approved usage account. Use the actual usage account in place of the example ID. AWS can omit the net cost column when there are no discounts. Include the column when it is available.
 
-Save the normalized pool locally and run `./buddy support:ses-cost-preview --file <path>`.
+```sql
+SELECT identity_line_item_id, bill_invoice_id,
+       bill_billing_period_start_date, bill_billing_period_end_date,
+       line_item_usage_account_id, product_region_code, line_item_product_code,
+       line_item_operation, line_item_usage_type, line_item_line_item_type,
+       line_item_currency_code, line_item_usage_amount, line_item_unblended_cost,
+       line_item_net_unblended_cost
+FROM COST_AND_USAGE_REPORT
+WHERE line_item_product_code = 'AmazonSES'
+  AND line_item_usage_account_id = '123456789012'
+```
+
+Review base outbound usage for the account, Region, invoice and month. The verifier counts SES Send usage for the Recipients, Recipients-EC2, and plan Outbound-Email billing families, including zero-cost rows. It checks the original manifest hash, schema, distinct line items and total row count. It sums the selected decimal costs using net unblended values when present, then rounds the total once to the nearest microdollar. Keep attachments, data transfer, inbound processing, plan fees, dedicated IPs, observability, taxes, credits, and unsupported adjustments in the invoice case outside this recipient pool. [AWS billing fields](https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2-line-item.html) · [SES billing units](https://aws.amazon.com/ses/pricing/)
+
+Save the reviewed scope and totals as JSON. Preview it with the original export.
+
+```sh
+./buddy support:ses-cost-preview --file <review.json> --source <Manifest.json>
+```
 
 ```json
 {
@@ -83,17 +101,17 @@ Save the normalized pool locally and run `./buddy support:ses-cost-preview --fil
 }
 ```
 
-Version 1 splits the verified monthly base cost evenly across the signed recipients. Residual microdollars go to recipients in workspace ID and recorded evidence order. A mismatch returns `incomplete` with an empty allocation. A match reports the provider cost and total charge for each workspace, plus a digest over the normalized invoice and exact signed evidence. Preview preserves wallet balances and reservations.
+Version 1 splits the verified monthly base cost evenly across the signed recipients. Residual microdollars go to recipients in workspace ID and recorded evidence order. A mismatch returns `incomplete` with an empty allocation. A match reports the provider cost and total charge for each workspace, plus an approval digest that binds the reviewed invoice, the manifest and chunk bytes, and the exact signed send evidence. Preview preserves wallet balances and reservations.
 
-Apply an approved pool from the deployment's private Buddy CLI after reviewing the original finalized export, the invoice, and the preview. Keep the original manifest and the exact export data files with the protected billing case. The CLI consumes the operator-normalized pool.
+Apply an approved pool from the deployment's private Buddy CLI after reviewing the original finalized export, the invoice, and the preview. The write command recomputes the same source digest before checking the approval.
 
 ```sh
-./buddy support:ses-cost-settle --file <path> --approve <digest-from-preview> --reason <billing-case>
+./buddy support:ses-cost-settle --file <review.json> --source <Manifest.json> --approve <digest-from-preview> --reason <billing-case>
 ```
 
 Version 1 applies a 15% margin. Each workspace's charges for this account, Region and invoice period share one rounding to whole cents, using the same rule for later corrections. The transaction records the immutable invoice revision, settles the exact email reservations and records the ledger entries. Amounts above an original hold and changes after preview cause the transaction to roll back. A repeated approval returns its existing revision.
 
-For a late provider revision, normalize the new finalized manifest, set `replaces` to the current applied approval, and preview and apply the new file. All previously settled recipients must remain in the verified pool. Previously held sends may enter through their own signed evidence. The ledger retains the original entries and records the credit or debit difference. A stale revision cannot replace a newer one. Unverified sends retain their holds.
+For a late provider revision, retain the new finalized manifest and chunks, update the reviewed JSON, set `replaces` to the current applied approval, and preview and apply the new file. All previously settled recipients must remain in the verified pool. Previously held sends may enter through their own signed evidence. The ledger retains the original entries and records the credit or debit difference. A stale revision cannot replace a newer one. Unverified sends retain their holds.
 
 
 The app reuses the native `EmailSuppression` schema and `isSuppressed` lookup, with no generated unscoped CRUD endpoints. Missing suppression storage fails closed for managed email. Suppressed recipients are refused before send. Bounce/complaint feedback ingestion, suppression administration, outbound attachments, delivery tracking and sending-authorization delegation still need separate qualification. This adapter supports transactional agent replies, not broadcast campaigns.

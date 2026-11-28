@@ -14,19 +14,21 @@ export function normalizeSesInvoice(input: unknown, now: number) {
   const period = text(evidence.period, 'period', 7)
   const invoiceId = text(evidence.invoiceId, 'invoiceId', 120)
   const manifestSha256 = text(evidence.manifestSha256, 'manifestSha256', 64)
-  const { recipientUnits, costMicros, replaces = '' } = evidence
+  const { recipientUnits, costMicros, sourceSha256, replaces = '' } = evidence
   if (evidence.format !== format || evidence.currency !== 'USD' || !/^\d{12}$/.test(accountId) || !/^[a-z]{2}-[a-z]+-\d$/.test(region) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || !sha256.test(manifestSha256))
     fail(422, 'ses_invoice_scope_invalid', 'An AWS CUR 2.0 USD outbound invoice pool with an account, region, period and manifest digest is required.')
   if (typeof recipientUnits !== 'number' || !Number.isSafeInteger(recipientUnits) || recipientUnits < 0 || typeof costMicros !== 'number' || !Number.isSafeInteger(costMicros) || costMicros < 0 || (!recipientUnits && costMicros))
     fail(422, 'ses_invoice_total_invalid', 'Use whole recipient units and whole USD microdollars for the base send pool.')
   if (typeof replaces !== 'string' || (replaces !== '' && !sha256.test(replaces)))
     fail(422, 'ses_invoice_revision_invalid', 'Use the previous settlement approval for an invoice correction.')
+  if (sourceSha256 !== undefined && (typeof sourceSha256 !== 'string' || !sha256.test(sourceSha256)))
+    fail(422, 'ses_invoice_source_invalid', 'Use the verified digest of the original AWS CUR export.')
 
   const end = new Date(`${period}-01T00:00:00.000Z`)
   end.setUTCMonth(end.getUTCMonth() + 1)
   if (end.getTime() > now)
     fail(409, 'ses_invoice_period_open', 'Wait for the UTC billing month to close and the AWS invoice to finalize.')
-  return { format, accountId, region, period, invoiceId, manifestSha256, currency: 'USD' as const, recipientUnits, costMicros, replaces }
+  return { format, accountId, region, period, invoiceId, manifestSha256, currency: 'USD' as const, recipientUnits, costMicros, replaces, sourceSha256 }
 }
 type Invoice = ReturnType<typeof normalizeSesInvoice>
 

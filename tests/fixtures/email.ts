@@ -372,7 +372,7 @@ try {
   const peerHold = await reserveWallet(Number(otherWorkspace.id), `channel:${peerDelivery.public_id}`, 1, 'email', Number(other.id))
   const operator = 'Private fixture case SES-001'
   const counts = await previewSesOutboundCosts({ ...invoice, recipientUnits: 0, costMicros: 0 }, monthEnd.getTime())
-  const charge = { ...invoice, recipientUnits: counts.verifiedRecipients, costMicros: counts.verifiedRecipients * 1000 }
+  const charge = { ...invoice, recipientUnits: counts.verifiedRecipients, costMicros: counts.verifiedRecipients * 1000, sourceSha256: '1'.repeat(64) }
   const approve = async (value: typeof charge) => {
     const preview = await previewSesOutboundCosts(value, monthEnd.getTime())
     assert.equal(preview.state, 'matched')
@@ -392,6 +392,10 @@ try {
   await query('UPDATE support_channel_deliveries SET wallet_reservation_id = ? WHERE id = ?', [peerHold.public_id, peerDelivery.id])
   await assert.rejects(settleSesInvoice(charge, wrong, operator, monthEnd.getTime()), /changed after preview/)
   const approval = await approve(charge)
+  const withoutSource = { ...charge, sourceSha256: undefined }
+  await assert.rejects(settleSesInvoice(withoutSource, approval, operator, monthEnd.getTime()), /Verify the original AWS CUR export/)
+  await assert.rejects(settleSesInvoice({ ...charge, sourceSha256: '2'.repeat(64) }, approval, operator, monthEnd.getTime()), /changed after preview/)
+  assert.equal(await balance(project.workspace_id), before, 'unverified and changed source bytes leave the wallet unchanged')
   const settled = await Promise.all([settleSesInvoice(charge, approval, operator, monthEnd.getTime()), settleSesInvoice(charge, approval, operator, monthEnd.getTime())])
   assert.deepEqual(settled.map(result => result.replayed).sort(), [false, true])
   assert.equal(settled[0]!.chargedCents, 2, 'fractional sends share rounding within each workspace')
@@ -422,6 +426,20 @@ try {
   assert.equal(await balance(otherWorkspace.id), 99)
   assert.equal(Number((await one('SELECT COUNT(*) AS count FROM support_ses_invoice_revisions'))!.count), 3)
   assert.equal(Number((await one("SELECT COUNT(*) AS count FROM support_wallet_entries WHERE kind = 'settlement_adjustment'"))!.count), charge.recipientUnits + correction.recipientUnits)
+  const historical = { ...invoice, accountId: '000000000000', recipientUnits: 0, costMicros: 0, replaces: '' }
+  const emptyEvidence = digest('[]')
+  const historicalApproval = digest(JSON.stringify([historical, emptyEvidence]))
+  const historicalPool = await insert('support_ses_invoice_pools', {
+    account_id: historical.accountId, region, period,
+  })
+  await insert('support_ses_invoice_revisions', {
+    pool_id: historicalPool.id, approval: historicalApproval, replaces: '', format: invoice.format,
+    invoice_id: invoice.invoiceId, manifest_sha256: invoice.manifestSha256, evidence_sha256: emptyEvidence,
+    recipient_units: 0, cost_micros: 0, charged_cents: 0, reason: operator,
+  })
+  const historicalInvoiceReplay = await settleSesInvoice({ ...historical, sourceSha256: charge.sourceSha256 }, historicalApproval, operator, monthEnd.getTime())
+  assert.equal(historicalInvoiceReplay.replayed, true, 'a historical approval still replays when read with the verified source')
+  assert.equal(Number((await one('SELECT COUNT(*) AS count FROM support_ses_invoice_revisions WHERE pool_id = ?', [historicalPool.id]))!.count), 1)
   check(sends === sendsBeforeSettlement, 'invoice settlement and corrections never send another email')
   console.log(`PASS email HTTP and MIME (${checks} checks)`)
 }

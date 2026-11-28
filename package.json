@@ -92,6 +92,7 @@
     "@stacksjs/ts-cloud": "0.16.157",
     "@stacksjs/validation": "0.75.717",
     "@twilio/voice-sdk": "^2.19.0",
+    "csv-parse": "7.0.3",
     "libphonenumber-js": "^1.13.17",
     "stacks": "0.75.717",
     "twilio": "^6.3.1"

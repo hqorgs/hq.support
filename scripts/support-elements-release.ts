@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, resolve } from 'node:path'
 import { inspectInstalledLibraryPackage } from '@stacksjs/actions/library/installed'
 import { inspectLibraryRelease, retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
-import { publishPreparedLibraryRelease } from '@stacksjs/actions/library/release-registry'
+import { publishPreparedLibraryRelease, readbackLibraryRelease } from '@stacksjs/actions/library/release-registry'
 import { launch, navigate, waitFor } from '@stacksjs/testing/browser'
 import { archivePayload, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload, widgetRevision } from './lib/support-elements-artifact'
 import type { Payload } from './lib/support-elements-artifact'
-import { assertAlphaTagCanAdvance, readPublishedElements } from './lib/support-elements-registry'
+import { assertAlphaTagCanAdvance } from './lib/support-elements-registry'
 
 const root = resolve(import.meta.dir, '..'), generated = resolve(root, 'storage/framework/libs/packages/support-elements')
 const defaultArtifact = resolve(root, 'storage/framework/runtime/support-elements-release')
@@ -50,7 +50,7 @@ async function readRelease(directory: string, version: string, expectedSha: stri
   const digest = sha256(bytes)
   assert.equal(digest, release.archiveSha256)
   if (reviewedDigest) assert.equal(digest, reviewedDigest, 'The retained archive must match the reviewed SHA-256.')
-  const payload = await archivePayload(bytes); inspectPayload(payload, version); assert.deepEqual(payloadHashes(payload), release.files)
+  const payload = await archivePayload(bytes); inspectPayload(payload, version); assert.deepEqual(payloadHashes(payload), release.files, 'Retained archive payload differs from the reviewed file hashes.')
   const hosted = await directoryPayload(resolve(directory, 'hosted')); assert.deepEqual(payloadHashes(hosted), release.hosted)
   const manifest = JSON.parse(new TextDecoder().decode(hosted.get('widgets/manifest.json'))!)
   assert.ok(Buffer.from(hosted.get(`widgets/${widgetRevision(manifest)}/bundle.js`)!).equals(Buffer.from(payload.get('dist/bundle.js')!)), 'Hosted loader and npm package must contain the same native bundle')
@@ -165,14 +165,16 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     return release
   }
   const { release, payload, hosted } = await readRelease(artifact, version, expectedSha)
-  if (mode === 'publish' || mode === 'publish-dry-run') {
+  if (mode === 'publish' || mode === 'publish-dry-run' || mode === 'registry') {
     const checkout = await sha()
-    if (checkout === expectedSha) await reviewedConfig(version)
-    else {
-      assert.equal(process.env.GITHUB_REPOSITORY, 'stacksjs/hq.support')
-      assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
-      assert.equal(process.env.GITHUB_SHA, checkout, 'Historical publication must run from the current workflow checkout.')
-      assert.match(process.env.SUPPORT_ELEMENTS_ARCHIVE_SHA256 ?? '', /^[a-f0-9]{64}$/, 'Historical publication requires the reviewed archive SHA-256.')
+    if (mode !== 'registry') {
+      if (checkout === expectedSha) await reviewedConfig(version)
+      else {
+        assert.equal(process.env.GITHUB_REPOSITORY, 'stacksjs/hq.support')
+        assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
+        assert.equal(process.env.GITHUB_SHA, checkout, 'Historical publication must run from the current workflow checkout.')
+        assert.match(process.env.SUPPORT_ELEMENTS_ARCHIVE_SHA256 ?? '', /^[a-f0-9]{64}$/, 'Historical publication requires the reviewed archive SHA-256.')
+      }
     }
     const source = { repository: 'stacksjs/hq.support', commit: expectedSha }
     const temporary = await mkdtemp(resolve(tmpdir(), 'hq-support-retained-release-'))
@@ -193,6 +195,14 @@ export async function releaseCommand(mode: string, artifact: string, version: st
         }],
       })
       assert.equal(candidate.packages[0]?.archive.sha256, release.archiveSha256)
+      if (mode === 'registry') {
+        const receipt = await readbackLibraryRelease(directory, { source, verifierCommit: checkout, retryDelayMs: 5000, maxArchiveBytes: 10 * 1024 * 1024 })
+        const published = receipt.packages[0]
+        assert.ok(published, 'Stacks must verify the retained Messenger package in the public registry')
+        const outcome = await verifyElementsConsumer(payload, '', version, true)
+        await Bun.write(resolve(artifact, 'registry-report.json'), JSON.stringify({ version, sourceSha: expectedSha, verifierSha: checkout, archiveSha256: release.archiveSha256, tags: published.tags, ...outcome }, null, 2))
+        return outcome
+      }
       const dryRun = mode === 'publish-dry-run'
       if (!dryRun) await assertAlphaTagCanAdvance(version)
       const receipt = await publishPreparedLibraryRelease(directory, {
@@ -211,11 +221,7 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     await materialize(siteWidgetPayload(hosted), resolve(root, 'public'))
     return { version, sourceSha: release.sourceSha }
   }
-  assert.equal(mode, 'registry', 'Expected inspect, prepare, restore, verify, stage-site, publish-dry-run, publish or registry')
-  const { published, tags } = await readPublishedElements(release)
-  const outcome = await verifyElementsConsumer(published, '', version, true)
-  await Bun.write(resolve(artifact, 'registry-report.json'), JSON.stringify({ version, sourceSha: expectedSha, verifierSha: await sha(), archiveSha256: release.archiveSha256, tags, ...outcome }, null, 2))
-  return outcome
+  assert.fail('Expected inspect, prepare, restore, verify, stage-site, publish-dry-run, publish or registry')
 }
 if (import.meta.main) {
   const [mode = 'inspect', artifact = defaultArtifact, version = process.env.SUPPORT_ELEMENTS_VERSION || '', source = process.env.SUPPORT_ELEMENTS_SOURCE_SHA || process.env.GITHUB_SHA || ''] = process.argv.slice(2)

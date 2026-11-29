@@ -33,10 +33,10 @@
         "@stacksjs/sms": "0.75.719",
         "@stacksjs/socials": "0.75.719",
         "@stacksjs/storage": "0.75.719",
-        "@stacksjs/stx": "0.2.961",
+        "@stacksjs/stx": "0.2.962",
         "@stacksjs/support": "0.75.719",
         "@stacksjs/telephony": "0.75.719",
-        "@stacksjs/ts-cloud": "0.16.157",
+        "@stacksjs/ts-cloud": "0.16.158",
         "@stacksjs/validation": "0.75.719",
         "@twilio/voice-sdk": "^2.19.0",
         "csv-parse": "7.0.3",
@@ -46,11 +46,11 @@
       },
       "devDependencies": {
         "@actions/expressions": "0.3.62",
-        "@stacksjs/components": "0.2.961",
+        "@stacksjs/components": "0.2.962",
         "@stacksjs/testing": "0.75.719",
         "@stacksjs/types": "0.75.719",
         "better-dx": "^0.2.40",
-        "bun-plugin-stx": "0.2.961",
+        "bun-plugin-stx": "0.2.962",
         "xml-crypto": "^6.4.0"
       },
       "system": {

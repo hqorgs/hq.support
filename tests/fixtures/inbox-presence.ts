@@ -158,9 +158,28 @@ try {
   streamAbort.abort()
   await streamReader.cancel().catch(() => undefined)
   await Promise.allSettled(extraStreams.map(response => response.body?.cancel()))
-  const reopened = await openStream(AbortSignal.timeout(5000))
-  assert.equal(reopened.status, 200)
-  await reopened.body?.cancel()
+  // Client cancellation can complete before the server processes the disconnect.
+  // Keep the replacement streams open so the test accounts for all four slots.
+  const reopened: Response[] = []
+  const streamCount = extraStreams.length + 1
+  const reconnectDeadline = performance.now() + 5000
+  const reconnectSignal = AbortSignal.timeout(5000)
+  try {
+    while (reopened.length < streamCount && performance.now() < reconnectDeadline) {
+      const response = await openStream(reconnectSignal)
+      if (response.status === 429) {
+        assert.equal((await response.json()).error.code, 'typing_stream_limit')
+        await Bun.sleep(25)
+        continue
+      }
+      assert.equal(response.status, 200)
+      reopened.push(response)
+    }
+    assert.equal(reopened.length, streamCount, 'all cancelled typing streams release their slots')
+  }
+  finally {
+    await Promise.allSettled(reopened.map(response => response.body?.cancel()))
+  }
   const agentStatus = (sequence: number, path = presence) => http(path, teammate.token, payload(otherTab, sequence, 'viewing'))
   const whileComposing = await agentStatus(3)
   assert.equal(whileComposing.data.customerTyping, true)

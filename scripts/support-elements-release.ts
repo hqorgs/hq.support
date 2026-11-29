@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, rm, copyFile, lstat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { resolve } from 'node:path'
+import { delimiter, dirname, resolve } from 'node:path'
 import { inspectInstalledLibraryPackage } from '@stacksjs/actions/library/installed'
-import { retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
+import { inspectLibraryRelease, retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
 import { publishPreparedLibraryRelease } from '@stacksjs/actions/library/release-registry'
 import { launch, navigate, waitFor } from '@stacksjs/testing/browser'
 import { archivePayload, directoryPayload, elements, inspectPayload, materialize, packageName, payloadHashes, sha256, siteWidgetPayload, widgetRevision } from './lib/support-elements-artifact'
@@ -125,13 +125,21 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     let archive: Uint8Array
     try {
       const directory = resolve(temporary, 'candidate')
-      const candidate = await retainLibraryRelease({
-        directory,
-        source: { repository: 'stacksjs/hq.support', commit: expectedSha },
-        tag: 'alpha',
+      const source = { repository: 'stacksjs/hq.support', commit: expectedSha }
+      const plan = {
+        directory, source, tag: 'alpha',
         packages: [{ name: packageName, version, dir: generated, access: 'public', registry: 'npm', tarballFiles: files.size }],
+      }
+      // Stacks finds its packer on PATH. Scope the invoked Bun to the child.
+      await command([process.execPath, '--no-env-file', '--eval', `
+        import { retainLibraryRelease } from '@stacksjs/actions/library/release-artifacts'
+        await retainLibraryRelease(JSON.parse(process.env.SUPPORT_ELEMENTS_PACK_PLAN))
+      `], root, 120000, {
+        PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
+        SUPPORT_ELEMENTS_PACK_PLAN: JSON.stringify(plan),
       })
-      assert.equal(candidate.toolchain.packerVersion, Bun.version, 'Put the pinned Bun version on PATH for Stacks packaging')
+      const candidate = await inspectLibraryRelease(directory, source)
+      assert.equal(candidate.toolchain.packerVersion, Bun.version, 'Stacks must retain the archive with the current Bun version')
       const retained = candidate.packages[0]?.archive
       assert.ok(retained, 'Stacks must retain the Messenger package archive')
       archive = new Uint8Array(await Bun.file(resolve(directory, retained.path)).arrayBuffer())

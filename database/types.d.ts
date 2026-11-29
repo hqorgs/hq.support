@@ -1870,6 +1870,22 @@ declare module '@stacksjs/database' {
       company: string
       attributes: string
     }
+    support_conversation_merges: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      project_id: number | bigint
+      secondary_id: number | bigint
+      primary_id: number | bigint
+      merged_by: number | bigint
+      previous_status: "open" | "closed" | "snoozed"
+      previous_routing_reason: string
+      previous_snoozed_until: number | bigint | null
+      undone_by: number | bigint | null
+      undone_at: number | bigint | null
+    }
     support_conversation_reads: {
       // columns
       id: number
@@ -1886,6 +1902,7 @@ declare module '@stacksjs/database' {
       id: number
       created_at: string
       updated_at: string | null
+      merged_into_id: number | bigint | null
       resolved_at: number | bigint
       snoozed_until: number | bigint | null
       continued_from_id: number | bigint | null
@@ -1929,6 +1946,25 @@ declare module '@stacksjs/database' {
       enabled: number
       revision: number | bigint
       question: string
+    }
+    support_customer_org_members: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      project_id: number | bigint
+      organization_id: number | bigint
+      contact_id: number | bigint
+    }
+    support_customer_organizations: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      project_id: number | bigint
+      name: string
     }
     support_customer_presences: {
       // columns
@@ -2277,12 +2313,28 @@ declare module '@stacksjs/database' {
       digest: string
       kind: string
     }
+    support_phone_agent_dials: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      call_id: number | bigint
+      agent_id: number | bigint
+      revoked_at: number | bigint
+      finished_at: number | bigint
+      available_at: number | bigint
+      lease_until: number | bigint
+      progress_revision: number | bigint
+      last_error: string
+    }
     support_phone_calls: {
       // columns
       id: number
       created_at: string
       updated_at: string | null
       assigned_agent_id: number | bigint | null
+      tracks_agent_dials: number
       child_sid: string | null
       transfer_at: number | bigint
       reserved_cents: number | bigint
@@ -2318,6 +2370,9 @@ declare module '@stacksjs/database' {
       duration_seconds: number | bigint
       provider_cost_micros: number | bigint | null
       ai_cost_micros: number | bigint | null
+      ai_billing_scope: string
+      ai_stream_opened_at: number | bigint
+      ai_stream_closed_at: number | bigint
       settled_at: number | bigint
       transcript: string
       notice: string
@@ -2544,6 +2599,16 @@ declare module '@stacksjs/database' {
       name: string
       active: number
     }
+    support_ticket_org_grants: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      project_id: number | bigint
+      ticket_id: number | bigint
+      organization_id: number | bigint
+    }
     support_ticket_relations: {
       // columns
       id: number
@@ -2654,6 +2719,28 @@ declare module '@stacksjs/database' {
       period: string
       meter: string
       used: number | bigint
+    }
+    support_voice_cost_revisions: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      workspace_id: number | bigint
+      project_id: number | bigint
+      call_id: number | bigint
+      billing_scope: string
+      day: string
+      format: string
+      approval: string
+      replaces: string
+      source_sha256: string
+      input_sha256: string
+      receipt_sha256: string
+      cost_micros: number | bigint
+      charged_cents: number | bigint
+      wallet_delta_cents: number | bigint
+      operator: string
+      reason: string
     }
     support_wallet_entries: {
       // columns

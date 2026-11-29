@@ -121,15 +121,34 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     // These validated library files are public, non-executable assets. Bun
     // preserves their modes in the archive, so use one mode across build hosts.
     await Promise.all([...files.keys()].map(path => chmod(resolve(generated, path), 0o644)))
-    await rm(artifact, { recursive: true, force: true }); await mkdir(artifact, { recursive: true })
-    await command([process.execPath, 'pm', 'pack', '--filename', resolve(artifact, 'package.tgz'), '--ignore-scripts'], generated)
-    const archive = new Uint8Array(await Bun.file(resolve(artifact, 'package.tgz')).arrayBuffer()), packaged = await archivePayload(archive)
+    const temporary = await mkdtemp(resolve(tmpdir(), 'hq-support-native-pack-'))
+    let archive: Uint8Array
+    try {
+      const directory = resolve(temporary, 'candidate')
+      const candidate = await retainLibraryRelease({
+        directory,
+        source: { repository: 'stacksjs/hq.support', commit: expectedSha },
+        tag: 'alpha',
+        packages: [{ name: packageName, version, dir: generated, access: 'public', registry: 'npm', tarballFiles: files.size }],
+      })
+      assert.equal(candidate.toolchain.packerVersion, Bun.version, 'Put the pinned Bun version on PATH for Stacks packaging')
+      const retained = candidate.packages[0]?.archive
+      assert.ok(retained, 'Stacks must retain the Messenger package archive')
+      archive = new Uint8Array(await Bun.file(resolve(directory, retained.path)).arrayBuffer())
+    }
+    finally {
+      await rm(temporary, { recursive: true, force: true })
+    }
+    const packaged = await archivePayload(archive)
     inspectPayload(packaged, version); assert.deepEqual(payloadHashes(packaged), payloadHashes(files))
     const manifest = await Bun.file(resolve(root, 'public/widgets/manifest.json')).json()
     assert.equal(proof.version, widgetRevision(manifest))
     const hosted: Payload = new Map([['widgets/manifest.json', new Uint8Array(await Bun.file(resolve(root, 'public/widgets/manifest.json')).arrayBuffer())]])
     for (const file of manifest.files) { const bytes = new Uint8Array(await Bun.file(resolve(root, 'public', '.' + file.path)).arrayBuffer()); assert.equal(sha256(bytes), file.sha256); hosted.set(file.path.slice(1), bytes) }
     hosted.set('widgets/bundle.js', packaged.get('dist/bundle.js')!)
+    await rm(artifact, { recursive: true, force: true })
+    await mkdir(artifact, { recursive: true })
+    await Bun.write(resolve(artifact, 'package.tgz'), archive)
     await materialize(hosted, resolve(artifact, 'hosted')); await copyFile(resolve(root, 'storage/framework/runtime/support-browser/report.json'), resolve(artifact, 'browser-report.json'))
     const release: Release = { schemaVersion: 1, name: packageName, version, sourceSha: expectedSha, archiveSha256: sha256(archive), files: payloadHashes(packaged), hosted: payloadHashes(hosted), packer: `bun-${Bun.version}` }
     await Bun.write(resolve(artifact, 'release.json'), JSON.stringify(release, null, 2) + '\n')

@@ -112,12 +112,12 @@ describe('reviewed publication source', () => {
 test('read-only workflow wires the current verifier to the verified historical candidate', async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL('../../.github/workflows/verify-elements-registry.yml', import.meta.url)).text()) as VerificationWorkflow
   expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
-  expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(['source_sha', 'ci_run_id', 'version'])
+  expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(['source_sha', 'ci_run_id', 'version', 'archive_sha256'])
   expect(workflow.permissions).toEqual({ contents: 'read', actions: 'read' })
   const job = workflow.jobs.verify
   expect(Object.keys(workflow.jobs)).toEqual(['verify'])
   expect(job.if).toBe("github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'")
-  expect(job.env).toEqual({ SUPPORT_ELEMENTS_CI_RUN: '${{ inputs.ci_run_id }}', SUPPORT_ELEMENTS_VERSION: '${{ inputs.version }}', SUPPORT_ELEMENTS_SOURCE_SHA: '${{ inputs.source_sha }}', CHROME_PATH: '/usr/bin/google-chrome' })
+  expect(job.env).toEqual({ SUPPORT_ELEMENTS_CI_RUN: '${{ inputs.ci_run_id }}', SUPPORT_ELEMENTS_VERSION: '${{ inputs.version }}', SUPPORT_ELEMENTS_SOURCE_SHA: '${{ inputs.source_sha }}', SUPPORT_ELEMENTS_ARCHIVE_SHA256: '${{ inputs.archive_sha256 }}', CHROME_PATH: '/usr/bin/google-chrome' })
   const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'))
   expect(checkout?.with).toEqual({ ref: '${{ github.sha }}', 'persist-credentials': false })
   const download = job.steps.find(step => step.uses?.startsWith('actions/download-artifact@'))

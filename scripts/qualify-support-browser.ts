@@ -10,6 +10,8 @@ import { widgetRevision } from './lib/support-elements-artifact'
 
 const root = resolve(import.meta.dir, '..'), args = process.argv.slice(2)
 if (args.some(arg => !['--skip-build'].includes(arg))) throw new Error('Usage: bun scripts/qualify-support-browser.ts [--skip-build]')
+// Retained alpha.0 through alpha.6 support individual ticket status.
+const legacyTicketHistory = Boolean(process.env.SUPPORT_BROWSER_ASSETS) && /^0\.1\.0-alpha\.[0-6]$/.test(process.env.SUPPORT_ELEMENTS_VERSION || '')
 const output = resolve(process.env.SUPPORT_BROWSER_ARTIFACTS || resolve(root, 'storage/framework/runtime/support-browser'))
 const children = new Set<ReturnType<typeof Bun.spawn>>()
 let browser: LaunchedChrome | undefined, preview: Awaited<ReturnType<typeof createWidgetPreview>> | undefined, temporary = '', stopping = false
@@ -87,6 +89,7 @@ async function qualify(assets: string, path: '/proof' | '/loader-proof', viewpor
   preview = await createWidgetPreview({ port: 0, assetsDirectory: assets, native: false })
   const origin = preview.server.url.origin
   const url = new URL(path, origin)
+  if (legacyTicketHistory && path === '/proof') url.searchParams.set('ticketHistory', 'single')
   if (localization && path === '/loader-proof') {
     url.searchParams.set('localization', '1')
     // Distribution checks also qualify retained artifacts from older source.
@@ -170,7 +173,7 @@ try {
   for (const { label, viewport, scheme } of appearances) {
     for (const path of ['/proof', '/loader-proof'] as const) await qualify(assets, path, viewport, label, scheme, localization)
   }
-  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: true, built: !args.includes('--skip-build'), version: revision, results }, null, 2))
+  await Bun.write(resolve(output, 'report.json'), JSON.stringify({ passed: true, built: !args.includes('--skip-build'), version: revision, ticketHistory: legacyTicketHistory ? 'single' : 'paginated', results }, null, 2))
   console.info(`PASS support browser qualification: ${results.length} Chromium journeys. Artifacts: ${output}`)
 }
 catch (error) {

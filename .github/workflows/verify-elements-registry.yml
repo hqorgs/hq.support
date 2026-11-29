@@ -12,8 +12,12 @@ on:
         required: true
         type: string
       version:
-        description: Exact published alpha version, for example 0.1.0-alpha.0
+        description: Exact published alpha version, for example 0.1.0-alpha.1
         required: true
+        type: string
+      archive_sha256:
+        description: Reviewed archive SHA-256, required for archives packed by Bun 1.4.4
+        required: false
         type: string
 
 permissions:
@@ -29,6 +33,7 @@ jobs:
       SUPPORT_ELEMENTS_CI_RUN: ${{ inputs.ci_run_id }}
       SUPPORT_ELEMENTS_VERSION: ${{ inputs.version }}
       SUPPORT_ELEMENTS_SOURCE_SHA: ${{ inputs.source_sha }}
+      SUPPORT_ELEMENTS_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
       CHROME_PATH: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v6

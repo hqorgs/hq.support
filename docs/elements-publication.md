@@ -53,17 +53,18 @@ Version metadata and tarball URLs can become readable at different times after u
 
 ## Read-only verification of an existing publication
 
-Dispatch `.github/workflows/verify-elements-registry.yml` on current reviewed `main` with an explicit historical `source_sha`, successful source `ci_run_id`, and exact published `version`. For the initial alpha these are:
+Dispatch `.github/workflows/verify-elements-registry.yml` on current reviewed `main` with an explicit historical `source_sha`, successful source `ci_run_id`, and exact published `version`. Supply `archive_sha256` for a reviewed Bun 1.4.4 archive. For the currently published alpha, use these values while its CI artifact is retained:
 
 ```text
-source_sha: f2faf6f414e257b80d0a648dbe723572fe17a51b
-ci_run_id: 43623581540
-version: 0.1.0-alpha.0
+source_sha: 53d8a7528c273cf59e5d2cecccddc6f30a9e4d33
+ci_run_id: 44951740948
+version: 0.1.0-alpha.1
+archive_sha256: 50370c514fdd5e3bb1ab1b3e235e4011ca3ec0b02ca62ab22862e81c73251b9a
 ```
 
 The checkout is the dispatch's `github.sha`, so historical source cannot select executable verifier code. `verify-elements-registry-source.ts` imports the existing `assertElementsCiRun` and validates the original same-repository main push, exact source SHA, workflow path, completed success, and unique unexpired candidate. The candidate's own workflow-run ID, repository IDs, branch and source SHA must match. The workflow downloads that checked artifact ID from the original run and uses its original `release.json`, archive and hosted assets directly. It neither restores a publication directory nor rebuilds a candidate. The existing publisher's current-main/current-SHA gate remains unchanged.
 
-The workflow uses only `contents: read` and `actions: read`. Its GitHub token is scoped to CI/artifact reads; public npm verification needs no npm credential. No publication, version/tag rewrite, provider request, DNS mutation or host deployment is involved. Runner-provided Chrome executes all six public package imports and the four existing hosted-loader journeys against the retained original bundle.
+The workflow uses only `contents: read` and `actions: read`. Its GitHub token is scoped to CI/artifact reads; public npm verification needs no npm credential. No publication, version/tag rewrite, provider request, DNS mutation or host deployment is involved. Runner-provided Chrome executes all six public package imports and the four existing hosted-loader journeys against the retained original bundle. The browser report checks individual ticket status on early alphas and exercises private ticket history starting with alpha.7.
 
 `source-report.json` records source CI, artifact ID, immutable `sourceSha` and current `verifierSha` separately. A completed registry report also records both revisions and the canonical archive hash. The artifact archive and release provenance keep the historical source SHA. Reports and browser evidence are retained even when a later step fails. A green source gate alone does not establish a green registry/browser result. Native CI runs the registry boundary and workflow ownership tests through `./buddy test`, and `bun run typecheck:elements` checks the verifier scripts and their tests.
 

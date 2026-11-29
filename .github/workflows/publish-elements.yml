@@ -31,6 +31,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-existing-publisher:
+    if: github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/codex/npm-publisher-credential-check' && !inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the existing npm release credential
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::error::This workflow has no configured npm release token."
+            exit 1
+          fi
+          cfg=$(mktemp)
+          log=$(mktemp)
+          trap 'rm -f "$cfg" "$log"' EXIT
+          printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$cfg"
+          if npm whoami --userconfig="$cfg" --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=15000 > "$log" 2>&1; then
+            echo "npm accepted the configured release credential."
+          else
+            code=$(awk '/npm (ERR!|error) code / { print $NF; exit }' "$log")
+            echo "::error::npm rejected the configured release credential (${code:-unavailable})."
+            exit 1
+          fi
   verify:
     if: github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

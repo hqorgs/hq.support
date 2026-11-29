@@ -12,7 +12,7 @@ import { injectGlobalAutoImports } from '@stacksjs/server'
 import { route } from '@stacksjs/router'
 import { Storage } from '@stacksjs/storage'
 import { generateStaticSite } from '@stacksjs/stx/ssg'
-import { launch, navigate, waitFor, closeSharedBrowsers } from '@stacksjs/testing/browser'
+import { click as clickReady, launch, navigate, waitFor, closeSharedBrowsers } from '@stacksjs/testing/browser'
 import { insert, one, query } from '../../app/Support/database'
 import { seedNewerImportRuns } from './import-history'
 
@@ -214,12 +214,19 @@ try {
   const editManual = async (name: string) => { await evaluate(`Array.from(document.querySelectorAll('tr')).find(row=>row.querySelector('td')?.textContent === ${JSON.stringify(name)})?.querySelector('button').click()`); await waitFor(() => evaluate(`document.querySelector('#edit-inbox-active') !== null`), 15000, { label: 'Inbox edit form' }) }
   await editManual('Manual review'); await input('#edit-inbox-name', 'Manual review paused'); await evaluate(`document.querySelector('#edit-inbox-active').click()`); await click('Save inbox settings'); await text('Inbox settings saved.')
   check(!Boolean((await one('SELECT active FROM support_team_inboxes WHERE id = ?', [manual.id]))!.active), 'owner can deactivate an inbox without changing the active default')
-  await editManual('Manual review paused'); await evaluate(`document.querySelector('#edit-inbox-active').click()`); await click('Save inbox settings'); await waitFor(async () => Boolean((await one('SELECT active FROM support_team_inboxes WHERE id = ?', [manual.id]))!.active), 15000, { label: 'Inbox reactivated' })
+  await editManual('Manual review paused')
+  await evaluate(`document.querySelector('#edit-inbox-active').click()`)
+  await clickReady(cdp, { selector: 'button', text: 'Save inbox settings' })
+  await text('Inbox settings saved.')
+  await waitFor(async () => Boolean((await one('SELECT active FROM support_team_inboxes WHERE id = ?', [manual.id]))!.active), 15000, { label: 'Inbox reactivated' })
   check(Boolean((await one('SELECT is_default FROM support_team_inboxes WHERE id = ?', [inbox.id]))!.is_default), 'inactive inbox recovery preserves the other project default')
   const emptyTeam = (await one('SELECT id FROM support_teams WHERE workspace_id = ? AND name = ?', [workspace.id, 'Browser-created team']))!
-  await input('#support-team', String(emptyTeam.id)); await click('Disable team and release assignments'); await text('Team disabled.')
+  await input('#support-team', String(emptyTeam.id))
+  await clickReady(cdp, { selector: 'button', text: 'Disable team and release assignments' })
+  await text('Team disabled.')
   check(!Boolean((await one('SELECT active FROM support_teams WHERE id = ?', [emptyTeam.id]))!.active), 'owner deactivates an empty team through the actual native action')
-  await click('Reactivate team'); await text('Team reactivated.')
+  await clickReady(cdp, { selector: 'button', text: 'Reactivate team' })
+  await text('Team reactivated.')
   check(Boolean((await one('SELECT active FROM support_teams WHERE id = ?', [emptyTeam.id]))!.active), 'inactive team has an actionable reactivation path')
   await mkdir(artifacts, { recursive: true }); const settingsImage = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); await Bun.write(resolve(artifacts, 'team-settings.png'), Buffer.from(settingsImage.data, 'base64'))
   // Remove the owner again so later capacity behavior has one eligible agent.

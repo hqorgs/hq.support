@@ -7,7 +7,7 @@ export default defineCommand({
   description: 'Compare a reviewed AWS SES outbound invoice pool with signed local send evidence.',
   options: {
     '--file <path>': { description: 'Path to the reviewed AWS CUR 2.0 pool JSON.' },
-    '--source <path>': { description: 'Path to the original Manifest.json beside all its gzip CSV chunks.' },
+    '--source <path>': { description: 'Path to the original AWS Data Exports manifest beside its gzip CSV chunks.' },
   },
   async handle(options) {
     if (typeof options.file !== 'string' || !options.file) throw new TypeError('Provide a normalized AWS SES invoice pool with --file.')

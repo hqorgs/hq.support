@@ -63,7 +63,9 @@ A timeout, 5xx or malformed acknowledgement becomes durable `unknown` unless a s
 
 For sends with an outbound event destination, the worker records the AWS account, Region, configuration set, and SNS topic before submission. The signed Send event retains the provider message ID and UTC send time against that recorded scope. An event arriving after the API acknowledgement can still supply billing evidence. The first matching witness is kept through concurrent callbacks and replays. Historical sends that lack dispatch scope can recover transport acceptance and retain their wallet hold.
 
-Use a finalized USD [AWS CUR 2.0 export](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-migrate.html) for a closed UTC month. Use gzip CSV and retain the original Manifest.json, every chunk it lists, and the reviewed export query in the private billing case. Download all chunks from the same delivery. Put them beside the manifest with their original names. Confirm that the account and Region are exclusive to these managed sends and that the query covers all SES activity for the account, including zero-cost recipient units. The manifest records the delivered rows. The export query and account review establish the scope. [AWS manifest fields](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-manifest.html)
+Use a finalized USD AWS CUR 2.0 export for a closed UTC month. The latest manifest is at `<prefix>/<export-name>/metadata/BILLING_PERIOD=YYYY-MM/<export-name>-Manifest.json`. Retain the manifest, the gzip CSV chunks it lists, and the reviewed export query in the private billing case. Download the chunks from that delivery and put them next to the local manifest with their original filenames. [AWS export delivery](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-export-delivery.html)
+
+Check that the selected usage rows have an AWS invoice ID. A successful delivery can contain no invoice rows while usage is still being reported. Confirm that the account and Region are exclusive to these managed sends and that the query covers all SES activity for the account, including zero-cost recipient units. The manifest records the delivered rows. The export query and account review establish the scope. [AWS invoice finalization](https://docs.aws.amazon.com/cur/latest/userguide/view-finalized-cur.html) · [AWS manifest fields](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-manifest.html)
 
 The export query can limit the result to SES and the approved usage account. Use the actual usage account in place of the example ID. AWS can omit the net cost column when there are no discounts. Include the column when it is available.
 
@@ -84,7 +86,7 @@ Review base outbound usage for the account, Region, invoice and month. The verif
 Save the reviewed scope and totals as JSON. Preview it with the original export.
 
 ```sh
-./buddy support:ses-cost-preview --file <review.json> --source <Manifest.json>
+./buddy support:ses-cost-preview --file ./review.json --source ./billing-export-Manifest.json
 ```
 
 ```json
@@ -106,7 +108,7 @@ Version 1 splits the verified monthly base cost evenly across the signed recipie
 Apply an approved pool from the deployment's private Buddy CLI after reviewing the original finalized export, the invoice, and the preview. The write command recomputes the same source digest before checking the approval.
 
 ```sh
-./buddy support:ses-cost-settle --file <review.json> --source <Manifest.json> --approve <digest-from-preview> --reason <billing-case>
+./buddy support:ses-cost-settle --file ./review.json --source ./billing-export-Manifest.json --approve <digest-from-preview> --reason <billing-case>
 ```
 
 Version 1 applies a 15% margin. Each workspace's charges for this account, Region and invoice period share one rounding to whole cents, using the same rule for later corrections. The transaction records the immutable invoice revision, settles the exact email reservations and records the ledger entries. Amounts above an original hold and changes after preview cause the transaction to roll back. A repeated approval returns its existing revision.

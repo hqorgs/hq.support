@@ -7,7 +7,7 @@ export default defineCommand({
   description: 'Apply an approved finalized SES billing pool or correction to the scoped wallet holds.',
   options: {
     '--file <path>': { description: 'Path to the reviewed AWS CUR 2.0 pool JSON.' },
-    '--source <path>': { description: 'Path to the original Manifest.json beside all its gzip CSV chunks.' },
+    '--source <path>': { description: 'Path to the original AWS Data Exports manifest beside its gzip CSV chunks.' },
     '--approve <digest>': { description: 'Exact approval digest from the read-only cost preview.' },
     '--reason <text>': { description: 'Protected case reference and reason for this invoice revision.' },
   },

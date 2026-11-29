@@ -3,7 +3,62 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'bun:test'
-import { captureIntercomBundle, writeIntercomCapture } from '../../app/Support/intercom-capture'
+import { captureIntercomBundle, inventoryIntercomConversations, writeIntercomCapture } from '../../app/Support/intercom-capture'
+
+const firstInventoryPage = Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1), source: { body: 'private message' } }))
+const inventoryCursor = 'cursor-for-page-two=='
+
+test('lists Intercom IDs across regional cursors and writes a private capture plan', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'intercom-inventory-'))
+  try {
+    const requests: (string | null)[] = []
+    const { archive, summary } = await inventoryIntercomConversations('au', {
+      token: 'inventory-fixture',
+      async transport(url, init) {
+        expect(url.origin + url.pathname).toBe('https://api.au.intercom.io/conversations')
+        expect(init.method).toBe('GET')
+        expect(init.redirect).toBe('error')
+        expect(new Headers(init.headers).get('authorization')).toBe('Bearer inventory-fixture')
+        expect(new Headers(init.headers).get('intercom-version')).toBe('2.18')
+        expect(url.searchParams.get('per_page')).toBe('100')
+        requests.push(url.searchParams.get('starting_after'))
+        const page = requests.length
+        const pages = { page, per_page: '100', total_pages: 2, ...(page === 1 ? { next: { page: 2, starting_after: inventoryCursor } } : {}) }
+        const conversations = page === 1 ? firstInventoryPage : [{ id: '9007199254740993' }]
+        return Response.json({ type: 'conversation.list', conversations, pages, total_count: 101 })
+      },
+    })
+    expect(requests).toEqual([null, inventoryCursor])
+    expect(summary).toEqual({ region: 'au', conversations: 101, pages: 2 })
+    expect(JSON.parse(archive)).toEqual({ region: 'au', conversations: [...firstInventoryPage.map(item => item.id), '9007199254740993'] })
+    const path = join(directory, 'plan.json')
+    await writeIntercomCapture(path, archive)
+    expect((await stat(path)).mode & 0o777).toBe(0o600)
+    await expect(writeIntercomCapture(path, '{}')).rejects.toThrow()
+    expect(await readFile(path, 'utf8')).toBe(archive)
+  }
+  finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('refuses an incomplete or changing Intercom inventory', async () => {
+  const first = { type: 'conversation.list', conversations: firstInventoryPage, total_count: 101, pages: { page: 1, per_page: 100, total_pages: 2, next: { page: 2, starting_after: inventoryCursor } } }
+  for (const changes of [
+    { conversations: [] },
+    { conversations: [{ id: '1' }] },
+    { conversations: [{ id: '101' }], total_count: 102 },
+    { conversations: [{ id: '101' }], pages: { page: 2, next: { page: 3, starting_after: inventoryCursor } } },
+  ]) {
+    let requests = 0
+    await expect(inventoryIntercomConversations('us', { token: 'fixture', async transport() {
+      const response = ++requests === 1 ? first : { ...first, pages: { page: 2 }, ...changes }
+      return Response.json(response)
+    } })).rejects.toThrow()
+    expect(requests).toBe(2)
+  }
+  await expect(inventoryIntercomConversations('us', { token: 'fixture', async transport() {
+    return Response.json({ type: 'conversation.list', conversations: [], total_count: 0, pages: null })
+  } })).resolves.toMatchObject({ summary: { conversations: 0, pages: 1 } })
+})
 
 test('captures selected Intercom pages and private local attachments without following cursor or attachment hosts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'intercom-capture-'))

@@ -11,6 +11,19 @@ contact IDs retrieve the original contact profile and custom attributes. Supply 
 workspace’s regional read credential through `INTERCOM_ACCESS_TOKEN` in the process
 environment. Keep the plan, downloaded files, and resulting archive outside source control.
 
+Buddy can inventory the conversation IDs visible to that workspace credential and
+write a private plan for review. It checks the final count and refuses duplicate
+IDs or a broken cursor chain. Its output contains only IDs and the region. Take
+the inventory during a quiet window and compare the count with the approved source
+export, since cursor pagination does not freeze the workspace. Review the IDs before
+capturing histories. The inventory supports up to 50,000 IDs. Split the reviewed
+selection into capture plans of at most 5,000 total records, and split further
+when transcripts or attachments reach the byte limit. [Intercom list API](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/conversations/listconversations) · [Intercom pagination](https://developers.intercom.com/docs/build-an-integration/learn-more/rest-apis/pagination)
+
+```sh
+./buddy support:intercom-inventory --region eu --output /private/rehearsal/plan.json
+```
+
 ```json
 {
   "region": "us",

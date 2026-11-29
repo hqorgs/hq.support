@@ -14,6 +14,8 @@ const attachmentHosts = {
 
 const pageSize = 100
 const maximumPages = limits.maximumPaginatedParts / pageSize
+const maximumInventoryRecords = 50_000
+const conversationIdPattern = /^\d{1,200}$/
 const sourceId = /^[a-z\d_.:-]{1,200}$/i
 type RecordValue = Record<string, unknown>
 type Transport = (url: URL, init: RequestInit) => Promise<Response>
@@ -67,10 +69,15 @@ function attachmentKey(location: Location) {
   return JSON.stringify([location.conversationId, location.partId, location.index])
 }
 
+function intercomRegion(value: unknown): Region {
+  if (typeof value !== 'string' || !Object.hasOwn(hosts, value)) throw new Error('Intercom region must be us, eu, or au.')
+  return value as Region
+}
+
 function capturePlan(input: unknown) {
-  const { region = 'us', conversations, contacts = [], files = [] } = record(input)
-  if (typeof region !== 'string' || !Object.hasOwn(hosts, region)) throw new Error('Intercom region must be us, eu, or au.')
-  const conversationIds = ids(conversations, /^\d{1,200}$/, 'conversations')
+  const { region: requestedRegion = 'us', conversations, contacts = [], files = [] } = record(input)
+  const region = intercomRegion(requestedRegion)
+  const conversationIds = ids(conversations, conversationIdPattern, 'conversations')
   const contactIds = ids(contacts, sourceId, 'contacts')
   if (!conversationIds.length || conversationIds.length + contactIds.length > limits.records)
     throw new Error(`Select at least one conversation and at most ${limits.records} total records per capture.`)
@@ -87,7 +94,7 @@ function capturePlan(input: unknown) {
     if (selections.has(key)) throw new Error('A source attachment position may appear only once in a capture plan.')
     selections.set(key, path)
   }
-  return { region: region as Region, conversationIds, contactIds, selections }
+  return { region, conversationIds, contactIds, selections }
 }
 
 async function readIntercomObject(response: Response) {
@@ -109,29 +116,83 @@ async function readIntercomObject(response: Response) {
   catch { throw new Error('Intercom returned an invalid JSON object.') }
 }
 
+function intercomReader(region: Region, token: string, transport: Transport = globalThis.fetch) {
+  if (!token || !/^\S+$/.test(token)) throw new Error('Supply the Intercom access token through INTERCOM_ACCESS_TOKEN.')
+  return async (path: string, query: Record<string, string>) => {
+    const url = new URL(`/${path}`, hosts[region])
+    url.search = new URLSearchParams(query).toString()
+    const response = await transport(url, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30_000),
+      headers: { accept: 'application/json', authorization: `Bearer ${token}`, 'Intercom-Version': '2.18' },
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error(`Intercom ${path} returned HTTP ${response.status}.`)
+    }
+    return await readIntercomObject(response)
+  }
+}
+
+export async function inventoryIntercomConversations(requestedRegion: unknown, { token, transport }: { token: string, transport?: Transport }) {
+  const region = intercomRegion(requestedRegion)
+  const read = intercomReader(region, token, transport)
+  const conversations = new Set<string>()
+  const cursors = new Set<string>()
+  let cursor: string | undefined
+  let expectedCount: number | undefined
+  let page = 0
+  while (true) {
+    page++
+    const list = await read('conversations', { per_page: String(pageSize), ...(cursor ? { starting_after: cursor } : {}) })
+    const count = list.total_count
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > maximumInventoryRecords)
+      throw new Error(`Intercom inventory requires a total count from 0 to ${maximumInventoryRecords}.`)
+    if (expectedCount !== undefined && count !== expectedCount) throw new Error('Intercom inventory changed while it was being listed. Take a fresh inventory.')
+    expectedCount = count
+    if (list.type !== 'conversation.list' || !Array.isArray(list.conversations) || list.conversations.length > pageSize)
+      throw new Error('Intercom returned an invalid conversation list.')
+    for (const item of list.conversations) {
+      const { id } = record(item)
+      if (typeof id !== 'string' || !conversationIdPattern.test(id)) throw new Error('Intercom returned an invalid conversation ID.')
+      if (conversations.has(id)) throw new Error('Intercom inventory repeated a conversation ID. Take a fresh inventory.')
+      conversations.add(id)
+    }
+    const lastPage = Math.max(1, Math.ceil(count / pageSize))
+    const pages = list.pages == null && page === 1 && lastPage === 1 ? {} : record(list.pages)
+    if ((pages.page !== undefined && pages.page !== page) || (pages.per_page !== undefined && Number(pages.per_page) !== pageSize)
+      || (pages.total_pages !== undefined && pages.total_pages !== lastPage && !(count === 0 && pages.total_pages === 0)))
+      throw new Error('Intercom returned inconsistent conversation list pages.')
+    if (page >= lastPage) {
+      if (pages.next != null || conversations.size !== count) throw new Error('Intercom inventory did not match its declared count.')
+      break
+    }
+    const next = record(pages.next)
+    const after = next.starting_after
+    if (next.page !== page + 1 || typeof after !== 'string' || !after || after.length > 4096 || /\s/.test(after) || cursors.has(after)
+      || conversations.size !== page * pageSize)
+      throw new Error('Intercom did not provide a complete conversation list cursor sequence.')
+    cursors.add(after)
+    cursor = after
+  }
+
+  const plan = { region, conversations: [...conversations] }
+  const archive = JSON.stringify(plan)
+  if (Buffer.byteLength(archive) > limits.bytes) throw new Error('Intercom conversation ID inventory exceeds the plan size limit.')
+  return { archive, summary: { region, conversations: conversations.size, pages: page } }
+}
+
 export async function captureIntercomBundle(input: unknown, { token, directory, transport, downloadAttachments = false, fetchAttachment }: {
   token: string, directory: string, transport?: Transport, downloadAttachments?: boolean, fetchAttachment?: typeof fetchPublicUrl,
 }) {
   const plan = capturePlan(input)
-  if (!token || !/^\S+$/.test(token)) throw new Error('Supply the Intercom access token through INTERCOM_ACCESS_TOKEN.')
-  const request = transport ?? globalThis.fetch
+  const read = intercomReader(plan.region, token, transport)
   let retainedBytes = 0
   function reserveBytes(value: unknown) {
     retainedBytes += Buffer.byteLength(JSON.stringify(value))
     if (retainedBytes > limits.bytes) throw new Error('Split the selection into smaller migration bundles.')
   }
   async function retrieve(path: string, id: string, query: Record<string, string>) {
-    const url = new URL(`/${path}/${encodeURIComponent(id)}`, hosts[plan.region])
-    url.search = new URLSearchParams(query).toString()
-    const response = await request(url, {
-      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30_000),
-      headers: { accept: 'application/json', authorization: `Bearer ${token}`, 'Intercom-Version': '2.18' },
-    })
-    if (!response.ok) {
-      await response.body?.cancel()
-      throw new Error(`Intercom ${path}/${id} returned HTTP ${response.status}.`)
-    }
-    const result = await readIntercomObject(response)
+    const result = await read(`${path}/${encodeURIComponent(id)}`, query)
     if (String(result.id) !== id) throw new Error(`Intercom returned a different record for ${path}/${id}.`)
     reserveBytes(result)
     return result

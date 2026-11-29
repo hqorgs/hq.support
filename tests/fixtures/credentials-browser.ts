@@ -3,7 +3,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { generateStaticSite } from '@stacksjs/stx/ssg'
-import { launch, navigate, waitFor, closeSharedBrowsers } from '@stacksjs/testing/browser'
+import { launch, navigate, waitFor, click, closeSharedBrowsers } from '@stacksjs/testing/browser'
 import { one } from '../../app/Support/database'
 
 /** Production STX/controller, real native HTTP/auth/SQL; only response loss is injected. */
@@ -51,32 +51,31 @@ export async function qualifyCredentialSettings(input: { api: string, browserCoo
       else await session.send('Fetch.continueRequest', { requestId: event.requestId })
     })
     await navigate(cdp, origin + '/_fixture/sign-in', { quietMs: 100, timeoutMs: 20000 })
-    await waitFor(() => cdp.evaluate(`document.querySelector('[aria-label="Rotate key ${input.keyId}"]') !== null`), 15000, { label: 'Owner settings key metadata', intervalMs: 50 })
-    check(await cdp.evaluate(`document.querySelector('#settings-project').value === ${JSON.stringify(input.project)} && !document.querySelector('button[aria-label="Rotate key ${input.keyId}"]').disabled`), 'native browser owner sees scoped metadata controls')
-    await cdp.evaluate(`document.querySelector('[aria-label="Rotate key ${input.keyId}"]').click()`)
+    check(await waitFor(() => cdp.evaluate(`document.querySelector('#settings-project')?.value === ${JSON.stringify(input.project)} && document.querySelector('button[aria-label="Rotate key ${input.keyId}"]')?.disabled === false`), 15000, { label: 'Enabled owner key controls for the selected project', intervalMs: 50 }), 'native browser owner sees scoped metadata controls')
+    await click(cdp, `button[aria-label="Rotate key ${input.keyId}"]`)
     await waitFor(() => cdp.evaluate(`document.querySelector('#rotated-key')?.value.length === 64`), 15000, { label: 'Once-shown replacement key', intervalMs: 50 })
     const replacement = (await one('SELECT id FROM support_api_keys WHERE project_id = ? ORDER BY id DESC LIMIT 1', [input.projectId]))!
     check(await cdp.evaluate(`(async()=>{const key=document.querySelector('#rotated-key').value; const result=await fetch('/api/v1/projects/${input.project}/sessions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({externalId:'browser-rotated-key'})}); return result.status===200 && !JSON.stringify({...localStorage,...sessionStorage}).includes(key)})()`), 'replacement key works and is absent from browser persistence')
     const old = await fetch(input.api + `/api/v1/projects/${input.project}/sessions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${input.oldKey}` }, body: JSON.stringify({ externalId: 'browser-revoked-key' }) })
     check(old.status === 401, 'browser rotation revokes the old key for new native requests')
-    await cdp.evaluate(`document.querySelector('[aria-label="Revoke key ${replacement.id}"]').click()`)
+    await click(cdp, `button[aria-label="Revoke key ${replacement.id}"]`)
     await waitFor(() => cdp.evaluate(`!document.querySelector('[aria-label="Revoke key ${replacement.id}"]') && !document.querySelector('#rotated-key')`), 15000, { label: 'Browser revoke and secret cleanup', intervalMs: 50 })
     check(Number((await one('SELECT revoked_at FROM support_api_keys WHERE id = ?', [replacement.id]))!.revoked_at) > 0, 'browser revoke persists the native revocation')
-    await cdp.evaluate(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Generate a new key pair').click()`)
+    await click(cdp, { selector: 'button', text: 'Generate a new key pair' })
     await waitFor(() => cdp.evaluate(`document.querySelector('#write-key')?.value.length === 64 && document.querySelector('#read-key')?.value.length === 64`), 15000, { label: 'Native pair once-only browser display', intervalMs: 50 })
     const read = (await one("SELECT id FROM support_api_keys WHERE project_id = ? AND scope = 'read' AND revoked_at = 0 ORDER BY id DESC LIMIT 1", [input.projectId]))!
     dropNextRotation = true
-    await cdp.evaluate(`document.querySelector('[aria-label="Rotate key ${read.id}"]').click()`)
+    await click(cdp, `button[aria-label="Rotate key ${read.id}"]`)
     await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('button')).some(button=>button.textContent==='Retry key operation')`), 15000, { label: 'Lost committed response recovery control', intervalMs: 50 })
     const lostReplacement = (await one('SELECT id FROM support_api_keys WHERE project_id = ? ORDER BY id DESC LIMIT 1', [input.projectId]))!
-    await cdp.evaluate(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Retry key operation').click()`)
+    await click(cdp, { selector: 'button', text: 'Retry key operation' })
     await waitFor(() => cdp.evaluate(`document.body.textContent.includes('This operation already completed.') && !Array.from(document.querySelectorAll('button')).some(button=>button.textContent==='Retry key operation')`), 15000, { label: 'Metadata-only retry after lost response', intervalMs: 50 })
     check(await cdp.evaluate(`!document.querySelector('#rotated-key') && !document.querySelector('#write-key') && document.body.textContent.includes('Replacement #${lostReplacement.id} is active.')`), 'lost response retry reveals metadata and explicit recovery without replaying a secret')
     check(String((await one('SELECT id FROM support_api_keys WHERE project_id = ? ORDER BY id DESC LIMIT 1', [input.projectId]))!.id) === String(lostReplacement.id) && drops === 1, 'browser retry has no duplicate key issuance')
-    await cdp.evaluate(`document.querySelector('[aria-label="Rotate key ${lostReplacement.id}"]').click()`)
+    await click(cdp, `button[aria-label="Rotate key ${lostReplacement.id}"]`)
     await waitFor(() => cdp.evaluate(`document.querySelector('#rotated-key')?.value.length === 64`), 15000, { label: 'Explicit recovery rotation', intervalMs: 50 })
     check(await cdp.evaluate(`document.querySelector('label[for="rotated-key"]').textContent.includes('read')`), 'explicit browser recovery retains the read scope')
-    await cdp.evaluate(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Hide key').click()`)
+    await click(cdp, { selector: 'button', text: 'Hide key' })
     await waitFor(() => cdp.evaluate(`!document.querySelector('#rotated-key')`), 5000, { label: 'Secret explicitly hidden', intervalMs: 50 })
     const artifacts = resolve(root, 'storage/framework/runtime/credential-browser')
     await mkdir(artifacts, { recursive: true })

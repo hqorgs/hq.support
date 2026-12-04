@@ -419,7 +419,7 @@ export function createInbox() {
     return data
   }
 
-  async function load() {
+  async function load(requestedProject = '') {
     clearRetentionEvidence()
     error.set('')
     loading.set(true)
@@ -431,7 +431,11 @@ export function createInbox() {
       projects.set(data.projects || [])
       needsWorkspace.set(!data.workspaces?.length)
       if (data.projects?.length) {
-        project.set(String(data.projects[0].public_id || data.projects[0].id))
+        const matched = requestedProject
+          ? data.projects.find((item: Project) => String(item.public_id || item.id) === requestedProject)
+          : undefined
+        const chosen = matched || data.projects[0]
+        project.set(String(chosen.public_id || chosen.id))
         activeProject = project()
         await refresh()
         updateLiveInbox()

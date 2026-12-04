@@ -170,7 +170,7 @@ a{transition:color .15s}
 .auth-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:38px;max-width:440px;width:100%;margin-inline-start:auto}
 .auth-card h2{font-size:23px;margin-bottom:30px}
 .auth-card label{font-size:12px;display:block;font-weight:550;margin:18px 0 9px}
-.auth-card input:not([type=checkbox]){width:100%;min-height:46px;border:1px solid var(--line-strong);border-radius:8px;padding:12px;font-size:13px;color:var(--ink);background:var(--paper)}
+.auth-card input:not([type=checkbox]),.auth-card select{width:100%;min-height:46px;border:1px solid var(--line-strong);border-radius:8px;padding:12px;font-size:13px;color:var(--ink);background:var(--paper)}
 .auth-card .remember-label{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:400;color:var(--muted);margin:18px 0 24px}
 .auth-card input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0}
 .auth-card .button{width:100%;margin-top:24px}

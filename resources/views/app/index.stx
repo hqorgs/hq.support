@@ -34,7 +34,8 @@ const draft = inbox.draft
 const visibility = inbox.visibility
 const workspaceName = inbox.workspaceName
 const projectName = inbox.projectName
-onMount(() => { inbox.setupDetails(); inbox.setupPresence(); return inbox.load() })
+const requestedProject = useSearchParams().get('project') || ''
+onMount(() => { inbox.setupDetails(); inbox.setupPresence(); return inbox.load(requestedProject) })
 onDestroy(() => inbox.destroy())
 async function selectConversation(item: Parameters<typeof inbox.select>[0]) {
   if (await inbox.select(item)) {

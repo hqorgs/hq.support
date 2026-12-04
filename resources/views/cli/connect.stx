@@ -1,0 +1,86 @@
+<script server>
+const pageTitle = 'Connect an app'
+const pageDescription = 'Approve a Buddy CLI connection to your HQ.support workspace.'
+const pageRobots = 'noindex, nofollow'
+const pageReferrer = 'no-referrer'
+</script>
+<script client>
+import { createSupportConnect } from '../../functions/support/connect'
+
+const params = useSearchParams()
+const code = params.get('code') || ''
+const connect = createSupportConnect(code)
+const confirmCode = connect.confirmCode
+const workspaceId = connect.workspaceId
+
+onMount(() => {
+  void connect.load()
+})
+onDestroy(() => connect.destroy())
+
+async function submitApproval() {
+  const outcome = await connect.approve()
+  if (outcome === 'unauthenticated') navigate(connect.signInHref, { replace: true })
+}
+</script>
+@extends('default')
+@section('content')
+<section class="grid gap-12 grid-cols-1 md:grid-cols-2 mx-auto px-6 max-w-7xl auth-layout">
+  <div class="auth-intro">
+    <span class="brand-mark" aria-hidden="true">h</span>
+    <h1>Connect your app.</h1>
+    <p>Confirm the code shown in your terminal to issue project keys for Buddy.</p>
+    <div class="auth-principle">
+      <i class="i-hugeicons-lock-key" aria-hidden="true"></i>
+      <p>Loading this page creates nothing. Keys are only issued when you confirm the code from your terminal.</p>
+    </div>
+  </div>
+  <div class="auth-card">
+    <div :if="connect.error()" class="auth-error" role="alert">{{ connect.error() }}</div>
+
+    <div :if="connect.status() === 'loading'">
+      <h2>Checking connection...</h2>
+      <p class="auth-help">Verifying your Buddy connection request.</p>
+    </div>
+
+    <div :if="connect.status() === 'invalid'">
+      <h2>Missing connection code</h2>
+      <p class="auth-help">Open this page from <code>buddy hq:connect supporthq</code> in your terminal.</p>
+      <a class="button button-outline" href="/app">Go to inbox</a>
+    </div>
+
+    <div :if="connect.status() === 'unauthenticated'">
+      <h2>Sign in to approve</h2>
+      <p class="auth-help">Sign in to your HQ.support account and you will return right here to confirm the code from your terminal.</p>
+      <a class="button button-teal" :href="connect.signInHref">Sign in</a>
+      <p class="auth-alternate">New to HQ.support? <a :href="connect.registerHref">Create an account</a></p>
+    </div>
+
+    <div :if="connect.status() === 'unavailable'">
+      <h2>Connection link expired</h2>
+      <p class="auth-help">This link has expired, was already used, or could not be found. Run <code>buddy hq:connect supporthq</code> again to start a new one.</p>
+      <a class="button button-outline" href="/app">Go to inbox</a>
+    </div>
+
+    <form :if="connect.status() === 'ready'" @submit.prevent="submitApproval()">
+      <h2>Approve {{ connect.appName() }}</h2>
+      <p class="auth-help">Signed in as <strong>{{ connect.userEmail() || 'your account' }}</strong>. Enter the confirmation code printed in your terminal.</p>
+      <div :if="connect.workspaces().length > 1">
+        <label for="connect-workspace">Workspace</label>
+        <select id="connect-workspace" name="workspaceId" x-model="workspaceId" :disabled="connect.pending()">
+          <option :for="ws in connect.workspaces()" :value="String(ws.id)">{{ ws.name }}</option>
+        </select>
+      </div>
+      <label for="confirm-code">Terminal confirmation code</label>
+      <input id="confirm-code" name="confirmCode" x-model.trim="confirmCode" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX" required maxlength="32" :disabled="connect.pending()">
+      <button class="button button-teal" type="submit" :disabled="connect.pending()">{{ connect.pending() ? 'Approving...' : 'Approve connection' }}</button>
+    </form>
+
+    <div :if="connect.status() === 'approved'">
+      <h2>Connected {{ connect.connected()?.name || connect.appName() }}</h2>
+      <p class="auth-help">Return to your terminal. Buddy is saving your project ID and API keys automatically.</p>
+      <a class="button button-teal" :href="connect.connected()?.id ? `/app?project=${encodeURIComponent(connect.connected()?.id || '')}` : '/app'">Open inbox</a>
+    </div>
+  </div>
+</section>
+@endsection

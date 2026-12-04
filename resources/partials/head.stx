@@ -14,6 +14,8 @@ interface InheritedContext {
   pageTitle?: string
   pageDescription?: string
   canonicalPath?: string
+  pageRobots?: string
+  pageReferrer?: string
 }
 
 const appName = config.app.name || 'My App'
@@ -27,6 +29,8 @@ const headTitle = typeof pageTitle !== 'undefined' && pageTitle ? `${pageTitle} 
 const headDescription = typeof pageDescription !== 'undefined' && pageDescription ? pageDescription : `${appName} is up and running.`
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? canonicalPath : ''
 const canonicalUrl = siteUrl && headPath ? `${siteUrl}${headPath}` : ''
+const headRobots = typeof pageRobots !== 'undefined' && pageRobots ? pageRobots : ''
+const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageReferrer : ''
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,6 +38,12 @@ const canonicalUrl = siteUrl && headPath ? `${siteUrl}${headPath}` : ''
 <meta name="theme-color" content="#141a18" media="(prefers-color-scheme: dark)">
 <title>{{ headTitle }}</title>
 <meta name="description" content="{{ headDescription }}">
+@if(headRobots)
+  <meta name="robots" content="{{ headRobots }}">
+@endif
+@if(headReferrer)
+  <meta name="referrer" content="{{ headReferrer }}">
+@endif
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:site_name" content="{{ appName }}">
 <meta property="og:type" content="website">

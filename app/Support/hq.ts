@@ -15,7 +15,7 @@ export async function adapter(): Promise<HqServiceAdapter<HqUser>> {
   const driver = resolvedDatabaseConfig().driver
   return {
     service: 'supporthq',
-    approveUrl: code => `${base()}/connect?code=${encodeURIComponent(code)}`,
+    approveUrl: code => `${base()}/cli/connect?code=${encodeURIComponent(code)}`,
     upgradeUrl: `${base()}/pricing`,
     codes: sqlConnectCodeStore({ unsafe: (sql, values) => query(sql, values) }, { dialect: driver === 'postgres' ? 'postgres' : 'sqlite' }),
     async provision(user, request) {
@@ -27,7 +27,7 @@ export async function adapter(): Promise<HqServiceAdapter<HqUser>> {
         if (!project) project = await createProject(Number(owner.id), request.app)
         await query('UPDATE support_projects SET buddy_connected_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [Date.now(), new Date().toISOString(), project.id, owner.id])
         const keys = await issueKeys(project)
-        return { project: { id: String(project.public_id), name: String(project.name) }, ...keys, dashboardUrl: `${base()}/inbox?project=${project.public_id}` }
+        return { project: { id: String(project.public_id), name: String(project.name) }, ...keys, dashboardUrl: `${base()}/app?project=${project.public_id}` }
       })
     },
     authenticateReadKey: readPrincipal,
@@ -48,5 +48,11 @@ export async function hq() { return createHqService(await adapter()) }
 export async function approve(code: string, typed: string, user: HqUser) {
   // Native route throttle limits guesses by the signed-in identity before this call.
   if (!await confirmationMatches(code, typed)) fail(422, 'confirmation_mismatch', 'Enter the confirmation code printed by Buddy.')
-  return await (await hq()).approveConnect(code, user, typed)
+  const result = await (await hq()).approveConnect(code, user, typed)
+  if (!result.ok) {
+    if (result.reason === 'confirmation_mismatch') fail(422, 'confirmation_mismatch', 'Enter the confirmation code printed by Buddy.')
+    if (result.reason === 'already_approved') fail(409, 'already_approved', 'This connection link was already approved. Run buddy hq:connect supporthq again for a new one.')
+    fail(410, 'expired', 'This connection link has expired. Run buddy hq:connect supporthq again to start a new one.')
+  }
+  return result
 }

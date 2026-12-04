@@ -78,6 +78,7 @@ export function createAutomations() {
     if (data.nodes[0]) selectNode(data.nodes[0])
   }
   function addNode() {
+    if (nodeDirty()) return
     if (nodes().length >= 50) { workspace.error.set('A workflow supports at most 50 steps.'); return }
     let index = nodes().length + 1
     while (nodes().some(node => node.id === `step_${index}`)) index++
@@ -109,6 +110,7 @@ export function createAutomations() {
   }
   function discardNode() { const node = nodes().find(item => item.id === nodeId()); if (node) selectNode(node) }
   function applyJson() {
+    if (nodeDirty()) return
     try {
       const value = JSON.parse(json())
       if (!value || !Array.isArray(value.nodes) || !value.nodes.length || typeof value.start !== 'string' || value.nodes.some((node: Node) => !node.id || !nodeTypes.includes(node.type))) throw new Error('Invalid graph')
@@ -141,7 +143,7 @@ export function createAutomations() {
     const result = await workspace.run(() => workspace.request(workspace.projectPath(`/automation-runs/${run.id}`)), workspace.pending)
     if (result) runDetail.set(result)
   }
-  async function changeProject() { selected.set(null); editorOpen.set(false); nodes.set([]); nodeId.set(''); nodeBaseline.set(''); runs.set([]); runDetail.set(null); baseline.set(''); await load() }
+  async function changeProject() { workflows.set([]); agents.set([]); executionAvailable.set(false); selected.set(null); editorOpen.set(false); nodes.set([]); nodeId.set(''); nodeBaseline.set(''); runs.set([]); runDetail.set(null); baseline.set(''); await load() }
   function discard() { if (selected()) select(selected()); else { editorOpen.set(false); nodeId.set(''); nodeBaseline.set('') } }
   return { workspace, agents, nodeDirty, discardNode, workflows, selected, name, event, start, nodes, nodeId, nodeType, next, text, seconds, assignee, tag, nodeTitle, status, conditionField, operator, comparison, yes, no, tool, attributeKey, attributeValue, nodeTypes, json, editorOpen, executionAvailable, dirty, runs, runDetail, load, boot, select, selectNode, addNode, removeNode, applyNode, applyJson, save, publish, pause, viewRun, changeProject, discard }
 }

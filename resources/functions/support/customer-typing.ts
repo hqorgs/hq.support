@@ -40,7 +40,12 @@ export function createCustomerTyping(send: SendPresence) {
   function listen() {
     const visibility = useEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stop() }, { target: document })
     const pagehide = useEventListener('pagehide', stop)
-    return () => { visibility.remove(); pagehide.remove() }
+    return () => {
+      clearTimeout(idle)
+      idle = undefined
+      visibility.remove()
+      pagehide.remove()
+    }
   }
 
   return { input, listen, stop }

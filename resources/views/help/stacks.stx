@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Connect your Stacks app'
 const pageDescription = 'Verify the app you own to unlock the Stacks tier.'
+const canonicalPath = '/help/stacks'
 </script>
 @extends('default')
 @section('content')

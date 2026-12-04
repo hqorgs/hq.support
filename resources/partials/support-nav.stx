@@ -1,12 +1,18 @@
+<script server>
+interface InheritedContext {
+  pageTitle?: string
+}
+const currentNav = typeof pageTitle !== 'undefined' && pageTitle ? String(pageTitle) : ''
+</script>
 <nav class="console-nav" aria-label="Support workspace">
-<a href="/app"><i class="i-hugeicons-inbox" aria-hidden="true"></i>Inbox</a>
-<a href="/app/tickets"><i class="i-hugeicons-ticket-01" aria-hidden="true"></i>Tickets</a>
-<a href="/app/knowledge"><i class="i-hugeicons-book-open-01" aria-hidden="true"></i>Knowledge</a>
-<a href="/app/automations"><i class="i-hugeicons-workflow-circle-01" aria-hidden="true"></i>Automations</a>
-<a href="/app/phone"><i class="i-hugeicons-call" aria-hidden="true"></i>Phone</a>
-<a href="/app/customer-satisfaction"><i class="i-hugeicons-star" aria-hidden="true"></i>Satisfaction</a>
-<a href="/app/reports"><i class="i-hugeicons-chart-histogram" aria-hidden="true"></i>Reports</a>
-<a href="/app/usage"><i class="i-hugeicons-wallet-01" aria-hidden="true"></i>Usage and credit</a>
-<a href="/app/team-settings"><i class="i-hugeicons-user-group" aria-hidden="true"></i>Teams</a>
-<a href="/app/settings"><i class="i-hugeicons-settings-01" aria-hidden="true"></i>Settings</a>
+<a href="/app" @if(currentNav === 'Inbox')aria-current="page"@endif><i class="i-hugeicons-inbox" aria-hidden="true"></i>Inbox</a>
+<a href="/app/tickets" @if(currentNav === 'Tickets' || currentNav === 'Ticket configuration')aria-current="page"@endif><i class="i-hugeicons-ticket-01" aria-hidden="true"></i>Tickets</a>
+<a href="/app/knowledge" @if(currentNav === 'Knowledge')aria-current="page"@endif><i class="i-hugeicons-book-open-01" aria-hidden="true"></i>Knowledge</a>
+<a href="/app/automations" @if(currentNav === 'Automations')aria-current="page"@endif><i class="i-hugeicons-workflow-circle-01" aria-hidden="true"></i>Automations</a>
+<a href="/app/phone" @if(currentNav === 'Phone')aria-current="page"@endif><i class="i-hugeicons-call" aria-hidden="true"></i>Phone</a>
+<a href="/app/customer-satisfaction" @if(currentNav === 'Customer satisfaction')aria-current="page"@endif><i class="i-hugeicons-star" aria-hidden="true"></i>Satisfaction</a>
+<a href="/app/reports" @if(currentNav === 'Reports')aria-current="page"@endif><i class="i-hugeicons-chart-histogram" aria-hidden="true"></i>Reports</a>
+<a href="/app/usage" @if(currentNav === 'Usage and credit')aria-current="page"@endif><i class="i-hugeicons-wallet-01" aria-hidden="true"></i>Usage and credit</a>
+<a href="/app/team-settings" @if(currentNav === 'Teams and routing')aria-current="page"@endif><i class="i-hugeicons-user-group" aria-hidden="true"></i>Teams</a>
+<a href="/app/settings" @if(currentNav === 'Workspace settings')aria-current="page"@endif><i class="i-hugeicons-settings-01" aria-hidden="true"></i>Settings</a>
 </nav>

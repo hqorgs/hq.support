@@ -1,5 +1,5 @@
 import supportLayoutCss from './loader-layout.css' with { type: 'text' }
-import { messengerLocale } from './messenger-locale'
+import { messengerDirection, messengerLocale } from './messenger-locale'
 
 export { supportLayoutCss }
 
@@ -28,7 +28,7 @@ interface MessengerElement extends HTMLElement {
   track(event: { event: string, attributes?: Record<string, unknown> }): Promise<{ id: string, accepted: boolean }>
   shutdown(): void
 }
-interface LauncherElement extends HTMLElement { unread: number, setLocale(locale: string, label?: string): void }
+interface LauncherElement extends HTMLElement { unread: number, expanded: boolean, setLocale(locale: string, label?: string): void }
 
 // Replaced by the artifact builder, relative to this hosted ESM entry.
 declare const SUPPORT_ELEMENT_MODULE: string
@@ -66,8 +66,13 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     if (current !== generation) return
     await customElements.whenDefined('hq-support-messenger')
     if (current !== generation) return
+    if (!options.externalLauncher) {
+      await customElements.whenDefined('hq-support-launcher')
+      if (current !== generation) return
+    }
     const mounted = document.createElement('div')
     mounted.setAttribute('data-hq-support', '')
+    mounted.dir = messengerDirection(locale)
     if (options.inline ?? controllerOptions.inline ?? !!controllerOptions.container) mounted.setAttribute('data-inline', '')
     if (options.externalLauncher) mounted.setAttribute('data-external-launcher', '')
     const root = mounted.attachShadow({ mode: 'open' })
@@ -99,10 +104,14 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     }
     const open = () => openMessenger?.()
     const unread = (event: Event) => { if (button) button.unread = Number((event as CustomEvent).detail?.count || 0) }
-    const show = () => panel.setAttribute('data-open', '')
+    const show = () => {
+      panel.setAttribute('data-open', '')
+      if (button) button.expanded = true
+    }
     const restoreFocus = () => {
       focusRequest++
       panel.removeAttribute('data-open')
+      if (button) button.expanded = false
       if (opener) (opener.isConnected ? opener : focusTarget())?.focus({ preventScroll: true })
       opener = undefined
     }
@@ -129,23 +138,29 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     // Customer identity goes straight to the method. It is never serialized into markup.
     const connection = { url: api.href.replace(/\/$/, ''), project: options.project, locale }
     const resume = options.resumeAnonymousSession && !options.sessionToken
-    if (!resume) {
-      await instance.boot({ ...connection, token: options.sessionToken })
-      return
-    }
-    const key = `hq-support:anonymous:${api.href}:${options.project}`
-    let saved: string | undefined
-    try { saved = sessionStorage.getItem(key) ?? undefined } catch { /* Storage is optional. */ }
     try {
-      await instance.boot({ ...connection, token: saved })
+      if (!resume) {
+        await instance.boot({ ...connection, token: options.sessionToken })
+        return
+      }
+      const key = `hq-support:anonymous:${api.href}:${options.project}`
+      let saved: string | undefined
+      try { saved = sessionStorage.getItem(key) ?? undefined } catch { /* Storage is optional. */ }
+      try {
+        await instance.boot({ ...connection, token: saved })
+      }
+      catch (error) {
+        if (!saved || (error as { code?: string }).code !== 'invalid_session' || current !== generation) throw error
+        try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
+        await instance.boot(connection)
+      }
+      if (current === generation && instance.sessionToken) {
+        try { sessionStorage.setItem(key, instance.sessionToken) } catch { /* Storage is optional. */ }
+      }
     }
     catch (error) {
-      if (!saved || (error as { code?: string }).code !== 'invalid_session' || current !== generation) throw error
-      try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
-      await instance.boot(connection)
-    }
-    if (current === generation && instance.sessionToken) {
-      try { sessionStorage.setItem(key, instance.sessionToken) } catch { /* Storage is optional. */ }
+      if (current === generation) shutdown()
+      throw error
     }
   }
   function active() { if (!messenger) throw new Error('Boot support before using this method.'); return messenger }
@@ -154,8 +169,11 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
   async function update(options: SupportUpdateOptions) {
     const instance = active()
     const locale = options.locale ? messengerLocale(options.locale) : undefined
-    if (locale) updateLauncherLocale?.(locale)
     await instance.update({ token: options.sessionToken, locale })
+    if (locale) {
+      updateLauncherLocale?.(locale)
+      if (host) host.dir = messengerDirection(locale)
+    }
   }
   async function track(event: string, attributes?: Record<string, unknown>) { if (!event?.trim()) throw new Error('Tracking requires an event name.'); return active().track({ event, attributes }) }
   function on(name: string, listener: EventListener) { events.addEventListener(name, listener); return () => events.removeEventListener(name, listener) }

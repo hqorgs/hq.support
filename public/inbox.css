@@ -12,6 +12,7 @@
 .icon-button:hover{background:#edf1eb;color:#126d60}
 .list-heading select{border:0;background:transparent;color:#62715c;font-size:11px;width:100%;margin-top:7px;margin-bottom:23px;padding:4px 0;cursor:pointer}
 .search-field{display:flex;gap:8px;align-items:center;padding:9px 11px;background:#fff;border:1px solid #dfe7dd;border-radius:7px;font-size:14px;color:#8b988d}
+.search-field:focus-within{outline:3px solid #68bcab;outline-offset:2px}
 .search-field input{min-width:0;border:0;background:transparent;font-size:11px;color:#20332f;outline:none;width:100%}
 .inbox-filters{padding:0 16px 15px}
 .inbox-filters button{font-size:11px;border:0;background:transparent;border-radius:6px;color:#62715c;padding:7px 10px}
@@ -56,6 +57,7 @@
 .composer-heading select{font-size:11px;border:0;background:transparent;color:#365838;font-weight:550;cursor:pointer}
 .composer-heading>span{font-size:9px;color:#62715c}
 .reply-composer textarea{width:100%;border:0;resize:none;min-height:110px;background:transparent;font-size:12px;line-height:1.7;padding:8px 18px;color:#2f4a2d}
+.reply-composer textarea:focus-visible{outline:3px solid #68bcab;outline-offset:-3px}
 .reply-composer textarea::placeholder{color:#62715c}
 .composer-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid #f1f3ed}
 .composer-footer>span{font-size:9px;color:#62715c}

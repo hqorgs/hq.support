@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Start with a workspace'
 const pageDescription = 'Your workspace keeps your team, projects, and conversations together.'
+const canonicalPath = '/help/getting-started'
 </script>
 @extends('default')
 @section('content')

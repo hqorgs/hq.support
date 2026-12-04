@@ -86,10 +86,10 @@ export function createInboxReplay(request: FetchResponse, refresh: (signal: Abor
     })
   }
 
-  function rejected(status: number, body: ReplayReply) {
+  function rejected(status: number) {
     if (status !== 403 && status !== 404) return false
     stop()
-    if (body.error?.code === 'forbidden' || body.error?.code === 'not_found') revoked()
+    revoked()
     return true
   }
 
@@ -97,7 +97,7 @@ export function createInboxReplay(request: FetchResponse, refresh: (signal: Abor
     if (!session.snapshotCursor) {
       const response = await read(session, 'snapshot', {})
       if (active !== session) return
-      if (rejected(response.status, response.body) || !response.ok) return
+      if (rejected(response.status) || !response.ok) return
       session.snapshotCursor = readCursor(response.body.checkpoint)
     }
     const applied = await refresh(session.controller.signal)
@@ -123,7 +123,7 @@ export function createInboxReplay(request: FetchResponse, refresh: (signal: Abor
       if (!before) { await snapshot(session); return }
       const response = await read(session, 'replay', { checkpoint: before })
       if (active !== session) return
-      if (rejected(response.status, response.body)) return
+      if (rejected(response.status)) return
       if (response.body.snapshotRequired) {
         session.cursor = undefined
         session.stream?.close()
@@ -132,7 +132,15 @@ export function createInboxReplay(request: FetchResponse, refresh: (signal: Abor
         return
       }
       const cursor = readCursor(response.body.cursor)
-      if (!response.ok || !cursor || cursor.incarnation !== before.incarnation || cursor.seq <= before.seq) return
+      if (!response.ok || !cursor) return
+      if (cursor.incarnation !== before.incarnation) {
+        session.cursor = undefined
+        session.stream?.close()
+        session.stream = undefined
+        await snapshot(session)
+        return
+      }
+      if (cursor.seq <= before.seq) return
       // Keep the old checkpoint until the authenticated inbox applied its fresh state.
       if (!await refresh(session.controller.signal) || active !== session) return
       session.cursor = cursor

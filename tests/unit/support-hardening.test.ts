@@ -2,8 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { configureBillingGateway, isCheckoutAvailable } from '../../app/Support/billing'
 import { textProvider } from '../../app/Support/channel-providers'
 import { insert } from '../../app/Support/database'
+import { knowledgeText } from '../../app/Support/knowledge'
 import { createAutomations } from '../../resources/functions/support/automations'
 import { createSupportConsole } from '../../resources/functions/support/console'
+import { createInboxReplay } from '../../resources/functions/support/inbox-replay'
+import { messengerDate } from '../../resources/functions/support/messenger-locale'
+import { createReports } from '../../resources/functions/support/reports'
+import { createSavedReplyEditor, createSavedReplyList } from '../../resources/functions/support/saved-replies'
+import { typedFields } from '../../resources/functions/support/ticket-fields'
 import { createUsage } from '../../resources/functions/support/usage'
 
 describe('support hardening regressions', () => {
@@ -159,5 +165,128 @@ describe('support hardening regressions', () => {
     finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  test('knowledgeText strips self-closing svg, math, and iframe tags without crashing', async () => {
+    const output = await knowledgeText('<p>Hello</p><svg/><math/><iframe/><div>World</div><script>alert(1)</script>', 'html')
+    expect(output).toContain('Hello')
+    expect(output).toContain('World')
+    expect(output).not.toContain('alert')
+  })
+
+  test('typedFields trims whitespace before numeric checks and validates enum options', () => {
+    const fields = [
+      { key: 'amount', label: 'Amount', type: 'number' as const, required: false, visibility: 'customer' as const },
+      { key: 'tier', label: 'Tier', type: 'enum' as const, required: true, visibility: 'customer' as const, options: ['starter', 'growth'] },
+    ]
+    expect(typedFields(fields, { amount: '   ', tier: ' starter ' })).toEqual({ amount: null, tier: 'starter' })
+    expect(() => typedFields(fields, { amount: '12', tier: 'invalid' })).toThrow('Tier needs a valid option.')
+  })
+
+  test('messengerDate and reports duration guard invalid values safely', () => {
+    expect(messengerDate('en', '')).toBe('')
+    expect(messengerDate('en', 'not-a-timestamp')).toBe('')
+    expect(messengerDate('en', '2026-12-03T12:00:00Z')).not.toBe('')
+
+    const reports = createReports()
+    expect(reports.duration(null)).toBe('No data')
+    expect(reports.duration(Number.NaN)).toBe('No data')
+    expect(reports.duration(Number.POSITIVE_INFINITY)).toBe('No data')
+    expect(reports.duration(500)).toContain('500')
+    reports.workspace.destroy()
+  })
+
+  test('console clears selected project on 401 session expiration', async () => {
+    const originalFetch = globalThis.fetch
+    let authed = true
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url === '/api/support/me') {
+        return new Response(JSON.stringify({
+          user: { id: 1, name: 'Chris', email: 'chris@stacksjs.com' },
+          workspaces: [{ id: 10, name: 'Workspace A', plan: 'starter', role: 'owner' }],
+          projects: [{ id: 1, public_id: 'proj_a', name: 'Project A', workspace_id: 10 }],
+        }), { status: 200 })
+      }
+      if (!authed) return new Response(JSON.stringify({ error: { message: 'Session expired.' } }), { status: 401 })
+      return new Response('{}', { status: 200 })
+    }) as typeof fetch
+
+    try {
+      const consoleState = createSupportConsole()
+      await consoleState.boot()
+      expect(consoleState.ready()).toBe(true)
+      expect(consoleState.project()).toBe('proj_a')
+
+      authed = false
+      await expect(consoleState.request('/api/support/projects/proj_a/reports')).rejects.toThrow('Session expired.')
+      expect(consoleState.ready()).toBe(false)
+      expect(consoleState.project()).toBe('')
+      consoleState.destroy()
+    }
+    finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('inbox replay invokes revoked on unstructured 403 responses', async () => {
+    let revokedCount = 0
+    const replay = createInboxReplay(
+      async () => new Response('Forbidden', { status: 403 }),
+      async () => true,
+      () => { revokedCount++ },
+    )
+    try {
+      replay.start('proj_a')
+      await new Promise(resolve => setTimeout(resolve, 25))
+      expect(revokedCount).toBe(1)
+    }
+    finally {
+      replay.stop()
+    }
+  })
+
+  test('saved reply list deduplicates paginated items and editor clears busy if availability drops', async () => {
+    let page = 0
+    const list = createSavedReplyList(
+      () => 'proj_a',
+      () => true,
+      async () => {
+        page++
+        if (page === 1) {
+          return {
+            replies: [
+              { id: '1', name: 'First', body: 'Hello', revision: 1 },
+              { id: '2', name: 'Second', body: 'World', revision: 1 },
+            ],
+            nextCursor: '2',
+          }
+        }
+        return {
+          replies: [
+            { id: '2', name: 'Second', body: 'World', revision: 1 },
+            { id: '3', name: 'Third', body: 'Again', revision: 1 },
+          ],
+          nextCursor: null,
+        }
+      },
+    )
+    await list.load(false)
+    await list.load(true)
+    expect(list.items().map(item => item.id)).toEqual(['1', '2', '3'])
+
+    let available = true
+    const editor = createSavedReplyEditor(
+      () => 'proj_a',
+      () => available,
+      async () => {
+        available = false
+        return { reply: { id: '4', name: 'Draft', body: 'Body', revision: 1 } }
+      },
+    )
+    editor.name.set('Draft')
+    editor.body.set('Body')
+    await editor.submit()
+    expect(editor.busy()).toBe(false)
   })
 })

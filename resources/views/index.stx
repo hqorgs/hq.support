@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'HQ.support | Customer support you can run yourself'
 const pageDescription = 'Bring customer conversations, tickets, and help content together with HQ.support, an open-source helpdesk built on Stacks.'
+const canonicalPath = '/'
 </script>
 <script client>
 import { connectSiteMessenger } from '../functions/support/site-messenger'
@@ -96,10 +97,11 @@ onDestroy(() => {
 <div class="site-chat-launcher">
   <p :if="chatUnavailable()" class="site-chat-status" role="status">Chat is unavailable right now. <a href="/help">Visit the help center</a>.</p>
   <button type="button" id="site-chat" class="site-chat-button" @click="openChat($event)"
-    :aria-label="connecting() ? 'Connecting to support chat' : chatOpen() ? 'Close support chat' : 'Open support chat'"
+    aria-haspopup="dialog"
+    :aria-label="connecting() ? 'Connecting to support chat' : chatOpen() ? 'Close support chat' : unread() > 0 ? 'Open support chat, ' + unread() + ' unread messages' : 'Open support chat'"
     :aria-expanded="chatOpen() ? 'true' : 'false'" :aria-disabled="connecting()">
     <i :class="chatOpen() ? 'i-hugeicons-cancel-01' : 'i-hugeicons-message-01'" aria-hidden="true"></i>
-    <span :if="unread() > 0" class="site-chat-unread" role="status">{{ unread() }}<span class="sr-only"> unread support messages</span></span>
+    <span :if="unread() > 0" class="site-chat-unread" aria-hidden="true">{{ unread() }}</span>
   </button>
 </div>
 @endsection

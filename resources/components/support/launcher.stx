@@ -1,5 +1,5 @@
 <script component type="application/json">
-{"tag":"hq-support-launcher","shadowDOM":"open","properties":{"label":{"type":"string","default":"Contact support"},"unread":{"type":"number","default":0},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"textDirection":{"type":"string","attribute":false,"reflect":false,"default":"ltr"},"unreadLabel":{"type":"string","attribute":false,"reflect":false,"default":"Unread messages"}},"events":{"opened":{"description":"Customer requests the messenger"}}}
+{"tag":"hq-support-launcher","shadowDOM":"open","properties":{"label":{"type":"string","default":"Contact support"},"unread":{"type":"number","default":0},"expanded":{"type":"boolean","default":false,"attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"textDirection":{"type":"string","attribute":false,"reflect":false,"default":"ltr"},"unreadLabel":{"type":"string","attribute":false,"reflect":false,"default":"Unread messages"}},"events":{"opened":{"description":"Customer requests the messenger"}}}
 </script>
 <script client>
 import { messengerDirection, messengerLocale, messengerText } from '../../functions/support/messenger-locale'
@@ -16,11 +16,11 @@ function open() {
 }
 </script>
 <template>
-  <button id="support-launcher" type="button" @click="open" lang="{{ this.locale }}" dir="{{ this.textDirection }}" aria-label="{{ this.label }}">
+  <button id="support-launcher" type="button" @click="open" lang="{{ this.locale }}" dir="{{ this.textDirection }}" aria-haspopup="dialog" aria-expanded="{{ this.expanded ? 'true' : 'false' }}" aria-label="{{ this.unread > 0 ? this.label + ', ' + this.unread + ' ' + this.unreadLabel : this.label }}">
     <span class="mark" aria-hidden="true">h</span>
     <span>{{ this.label }}</span>
     @if(this.unread > 0)
-      <strong aria-label="{{ this.unreadLabel }}">{{ this.unread }}</strong>
+      <strong aria-hidden="true">{{ this.unread }}</strong>
     @endif
   </button>
 </template>

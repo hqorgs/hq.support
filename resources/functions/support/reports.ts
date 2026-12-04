@@ -29,7 +29,7 @@ export function createReports() {
   }
   function total(rows?: Aggregate[]) { return totalCount(rows ?? []).toLocaleString() }
   function duration(ms: number | null) {
-    if (ms === null) return 'No data'
+    if (ms === null || !Number.isFinite(ms)) return 'No data'
     if (ms < 1_000) return new Intl.NumberFormat(undefined, { style: 'unit', unit: 'millisecond' }).format(ms)
     const [unit, scale] = ms < 60_000 ? ['second', 1_000] as const : ms < 3_600_000 ? ['minute', 60_000] as const : ['hour', 3_600_000] as const
     return new Intl.NumberFormat(undefined, { style: 'unit', unit, maximumFractionDigits: 1 }).format(ms / scale)

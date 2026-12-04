@@ -27,5 +27,8 @@ export function messengerDirection(locale: MessengerLocale): 'rtl' | 'ltr' {
 }
 
 export function messengerDate(locale: MessengerLocale, timestamp: string): string {
-  return formatDateTime(timestamp, 'medium', 'short', locale)
+  if (!timestamp) return ''
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return ''
+  return formatDateTime(date, 'medium', 'short', locale)
 }

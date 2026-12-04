@@ -97,7 +97,7 @@ export function createPhone() {
     if (disposed) return
     clearInterval(timer)
     timer = setInterval(() => {
-      if ((typeof document === 'undefined' || document.visibilityState !== 'hidden') && !workspace.loading() && !workspace.pending()) void refresh(false)
+      if ((typeof document === 'undefined' || document.visibilityState !== 'hidden') && workspace.ready() && !workspace.loading() && !workspace.pending()) void refresh(false)
     }, 5000)
   }
   async function enable() {

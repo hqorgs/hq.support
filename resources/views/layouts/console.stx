@@ -9,7 +9,7 @@
 <body class="min-h-[100dvh] antialiased text-[#20332f] bg-[#fafbf9]">
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="console-shell">
-<header class="console-topbar"><a href="/" class="wordmark"><span class="brand-mark">h</span>hq<span class="muted">.support</span></a><a href="/help">Help center <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a></header>
+<header class="console-topbar"><a href="/" class="wordmark" aria-label="HQ.support home"><span class="brand-mark" aria-hidden="true">h</span>hq<span class="muted">.support</span></a><a href="/help">Help center <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a></header>
 @include('support-nav')
 <main id="main" tabindex="-1" class="console-content">@yield('content')</main>
 </div>

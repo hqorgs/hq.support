@@ -15,16 +15,20 @@ onMount(async () => {
     const slug = params.get('slug') || ''
     if (!project || !slug) throw new Error('Choose an article from your project help center.')
     const response = await fetch('/api/help/projects/' + encodeURIComponent(project) + '/articles/' + encodeURIComponent(slug) + '?locale=' + encodeURIComponent(params.get('locale') || 'en'), { signal: abort.signal, cache: 'no-store', credentials: 'omit' })
-    const result = await response.json()
+    const result = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(result.error?.message || result.message || 'This article is unavailable.')
+    if (!result?.article || typeof result.article !== 'object') throw new Error('This article is unavailable.')
     article.set(result.article)
   }
-  catch (failure) { if (failure instanceof Error && failure.name !== 'AbortError') error.set(failure.message || 'This article could not be loaded.') }
-  finally { pending.set(false) }
+  catch (failure) {
+    if (abort?.signal.aborted || (failure instanceof Error && failure.name === 'AbortError')) return
+    error.set(failure instanceof Error && failure.message ? failure.message : 'This article could not be loaded.')
+  }
+  finally { if (!abort?.signal.aborted) pending.set(false) }
 })
 onDestroy(() => abort?.abort())
 </script>
 @extends('default')
 @section('content')
-<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Article</a><h1 class="mt-6">{{ article()?.title || 'Help article' }}</h1><p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p></header><p :if="pending()" role="status" class="availability">Loading the published article...</p><p :if="error()" role="alert" class="auth-error">{{ error() }}</p><article :if="article()" class="public-article-body" :lang="article()?.locale" dir="auto">{{ article()?.body }}</article></div>
+<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Article</a><h1 class="mt-6" :lang="article()?.locale" dir="auto">{{ article()?.title || 'Help article' }}</h1><p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p></header><p :if="pending()" role="status" class="availability">Loading the published article...</p><p :if="error()" role="alert" class="auth-error">{{ error() }}</p><article :if="article()" class="public-article-body" :lang="article()?.locale" dir="auto">{{ article()?.body }}</article></div>
 @endsection

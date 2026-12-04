@@ -11,7 +11,7 @@
   <a href="#main" class="skip-link">Skip to content</a>
   <header class="flex items-center justify-between mx-auto px-6 max-w-7xl site-header">
     <a href="/" class="wordmark" aria-label="HQ.support home">
-<span class="brand-mark">h</span>hq<span class="muted">.support</span>
+<span class="brand-mark" aria-hidden="true">h</span>hq<span class="muted">.support</span>
 </a>
     <nav class="flex gap-7 items-center" aria-label="Main navigation">
 <a href="/pricing">Pricing</a>

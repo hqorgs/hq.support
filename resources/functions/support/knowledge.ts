@@ -29,8 +29,9 @@ export function createKnowledge() {
   const publicLink = derived(() => selected()?.status === 'published' && selected()?.visibility === 'public' ? `/help/article?project=${encodeURIComponent(workspace.project())}&slug=${encodeURIComponent(selected()!.slug)}&locale=${encodeURIComponent(selected()!.locale)}` : '')
   async function load() {
     if (!workspace.project() || dirty()) return
+    const selectedProject = workspace.project()
     const result = await workspace.run(() => workspace.request(workspace.projectPath(`/knowledge?q=${encodeURIComponent(query())}`)))
-    if (result) articles.set(result.articles || [])
+    if (result && selectedProject === workspace.project()) articles.set(result.articles || [])
   }
   async function refreshCapabilities() {
     const project = workspace.project(), current = ++capabilityVersion
@@ -81,7 +82,7 @@ export function createKnowledge() {
       else indexError.set(results[1].reason instanceof Error ? results[1].reason.message : 'Index status could not be loaded.')
     }
   }
-  async function changeProject() { selectionVersion++; capabilityVersion++; editorOpen.set(false); selected.set(null); revisions.set([]); indexStatus.set(null); indexError.set(''); capabilities.set(null); articles.set([]); baseline.set(''); await Promise.allSettled([load(), refreshCapabilities()]) }
+  async function changeProject() { selectionVersion++; capabilityVersion++; capabilityLoading.set(false); capabilityError.set(''); editorOpen.set(false); selected.set(null); revisions.set([]); indexStatus.set(null); indexError.set(''); capabilities.set(null); articles.set([]); baseline.set(''); await Promise.allSettled([load(), refreshCapabilities()]) }
   async function discard() { if (selected()) await select(selected()); else { editorOpen.set(false); baseline.set('') } }
   async function save() {
     if (workspace.pending() || !workspace.canManage()) return

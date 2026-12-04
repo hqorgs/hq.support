@@ -33,10 +33,14 @@ export function createSupportConsole() {
       csrf = ''
       if (!disposed) {
         ready.set(false)
+        project.set('')
         projects.set([])
         workspaces.set([])
         user.set(null)
       }
+    }
+    else if (response.status === 403 || response.status === 419) {
+      csrf = ''
     }
     if (!response.ok) throw new Error(data.error?.message || data.message || (typeof data.error === 'string' ? data.error : '') || `Request failed (${response.status}).`)
     return data

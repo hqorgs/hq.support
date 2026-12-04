@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Help center'
 const pageDescription = 'Set up your HQ.support workspace, connect your app, and understand billing and customer sessions.'
+const canonicalPath = '/help'
 </script>
 @extends('default')
 @section('content')

@@ -10,7 +10,7 @@ export function fieldInputs(fields: TicketField[], values: Record<string, unknow
 export function typedFields(fields: TicketField[], values: Record<string, string>): Record<string, unknown> {
   const output: Record<string, unknown> = {}
   for (const field of fields) {
-    const raw = values[field.key] ?? ''
+    const raw = (values[field.key] ?? '').trim()
     if (raw === '') { if (field.required) throw new Error(`${field.label} is required.`); output[field.key] = null; continue }
     if (field.type === 'number' || field.type === 'integer') {
       const value = Number(raw)
@@ -18,6 +18,7 @@ export function typedFields(fields: TicketField[], values: Record<string, string
       output[field.key] = value
     }
     else if (field.type === 'boolean') { if (!['true', 'false'].includes(raw)) throw new Error(`${field.label} needs a yes or no answer.`); output[field.key] = raw === 'true' }
+    else if (field.type === 'enum') { if (field.options?.length && !field.options.includes(raw)) throw new Error(`${field.label} needs a valid option.`); output[field.key] = raw }
     else output[field.key] = raw
   }
   return output

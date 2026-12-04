@@ -10,7 +10,7 @@ export function createInboxPresence(request: RequestPresence, openStream: Reques
   const viewers = state<InboxViewer[]>([])
   const customerTyping = state(false)
   const latestReply = state('0')
-  let path = '', tabId = '', sequence = 0, composing = false
+  let path = '', tabId = '', sequence = 0, composing = false, present = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let idle: ReturnType<typeof setTimeout> | undefined
   let active: AbortController | undefined
@@ -37,7 +37,9 @@ export function createInboxPresence(request: RequestPresence, openStream: Reques
     return { ...options, method: 'POST', body: JSON.stringify({ tabId, sequence: ++sequence, state: status }) }
   }
   function leave(target: string) {
-    if (target) void request(target + '/presence', payload('away', { keepalive: true })).catch(() => undefined)
+    if (!target || !present) return
+    present = false
+    void request(target + '/presence', payload('away', { keepalive: true })).catch(() => undefined)
   }
 
   async function refreshTyping(target: string) {
@@ -65,7 +67,10 @@ export function createInboxPresence(request: RequestPresence, openStream: Reques
       endpoint: target + '/typing/stream',
       async request(endpoint, init) {
         const response = await openStream(endpoint, { ...init, method: 'POST' })
-        if (typingStream === stream && response.status === 404) stream.close()
+        if (typingStream === stream && (response.status === 403 || response.status === 404)) {
+          stream.close()
+          typingStream = undefined
+        }
         return response
       },
       onConnected: refresh,
@@ -81,6 +86,7 @@ export function createInboxPresence(request: RequestPresence, openStream: Reques
     const controller = new AbortController(), target = path
     const revision = typingRevision, readsTyping = !typingRequest
     active = controller
+    present = true
     try {
       const result = await request<PresenceState>(target + '/presence', payload(composing ? 'composing' : 'viewing', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]) }))
       if (active !== controller || path !== target) return
@@ -113,8 +119,10 @@ export function createInboxPresence(request: RequestPresence, openStream: Reques
     cancel()
     latestReply.set('0')
     if (sendLeave) leave(previous)
+    else present = false
   }
   function start(target: string, baseline: string) {
+    if (path) stop(path !== target)
     if (!tabId) tabId = crypto.randomUUID()
     path = target
     latestReply.set(baseline)

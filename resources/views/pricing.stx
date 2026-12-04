@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Pricing'
 const pageDescription = 'Transparent HQ.support pricing for hosted workspaces, verified Stacks apps, and self hosted installations.'
+const canonicalPath = '/pricing'
 </script>
 @extends('default')
 @section('content')

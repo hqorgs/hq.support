@@ -57,7 +57,13 @@ export function createSavedReplyList(project: () => string, available: () => boo
         || (result.nextCursor !== null && (typeof result.nextCursor !== 'string' || !/^\d+$/.test(result.nextCursor)))) {
         throw new Error('Saved replies could not be confirmed.')
       }
-      items.set(more ? [...items(), ...result.replies] : result.replies)
+      if (more) {
+        const seen = new Set(items().map(item => item.id))
+        items.set([...items(), ...result.replies.filter(item => !seen.has(item.id))])
+      }
+      else {
+        items.set(result.replies)
+      }
       cursor.set(result.nextCursor)
     }
     catch (failure) {
@@ -141,7 +147,7 @@ export function createSavedReplyEditor(project: () => string, available: () => b
       if (isCurrent()) error.set(failure instanceof Error ? failure.message : 'Saved reply could not be updated.')
     }
     finally {
-      if (isCurrent()) busy.set(false)
+      if (current === generation) busy.set(false)
     }
   }
 

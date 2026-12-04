@@ -77,7 +77,7 @@ async function request(id = '', cursor = '') {
   this._abort?.abort()
   const controller = new AbortController()
   this._abort = controller
-  const identity = this._identity
+  let identity = this._identity
   const isCurrent = () => this._abort === controller && this.identity() === identity
   this.pending = true
   this.notice = ''
@@ -92,7 +92,11 @@ async function request(id = '', cursor = '') {
     const response = await fetch(this.apiUrl.replace(/\/$/, '') + path + suffix, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'origin', signal: controller.signal, headers: { Authorization: 'Bearer ' + this.sessionToken } })
     const data: TicketResponse = await response.json().catch(() => ({}))
     if (!isCurrent()) return
-    if (response.status === 401) this.sessionToken = ''
+    if (response.status === 401) {
+      this.sessionToken = ''
+      identity = this.identity()
+      this._identity = identity
+    }
     if (!response.ok) throw new Error(data.error?.message || data.message || 'Tickets could not be loaded.')
 
     if (id) {
@@ -197,7 +201,7 @@ async function submitFollowUp(event: Event) {
     this._followUp = { ticket, body, idempotencyKey: crypto.randomUUID() }
   const controller = new AbortController()
   this._abort = controller
-  const identity = this._identity
+  let identity = this._identity
   const isCurrent = () => this._abort === controller && this.identity() === identity && !controller.signal.aborted
   this.pending = true
   this.notice = ''
@@ -210,7 +214,11 @@ async function submitFollowUp(event: Event) {
     })
     const data: TicketResponse = await response.json().catch(() => ({}))
     if (!isCurrent()) return
-    if (response.status === 401) this.sessionToken = ''
+    if (response.status === 401) {
+      this.sessionToken = ''
+      identity = this.identity()
+      this._identity = identity
+    }
     if (!response.ok || !data.conversationId) throw new Error(data.error?.message || data.message || 'Your follow-up could not be sent.')
     this.followUpDraft = ''
     this._followUp = undefined
@@ -304,14 +312,14 @@ button+h2{margin-top:14px}small{font-size:12px;color:#53665d}p{line-height:1.5}
 .description{white-space:pre-wrap;overflow-wrap:anywhere}strong{font-weight:650}
 ul{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px}
 button{font:inherit;border:1px solid #cddbd3;border-radius:9px;background:#fff;color:#126d60;padding:9px 12px;cursor:pointer}
-button+button{margin-inline-start:6px}button:disabled{opacity:.5}
+button+button{margin-inline-start:6px}button:disabled{opacity:.5;cursor:not-allowed}
 .history-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .history-search{display:grid;gap:8px;margin-bottom:14px}
 .history-search label{display:grid;gap:4px}
 .history-search input,.history-search select,.history-search textarea{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #cddbd3;border-radius:8px;font:inherit;color:inherit;background:#fff}
 .history-search button{justify-self:start}
 .history-filters button{margin:0}.history-filters button[aria-pressed="true"]{background:#e9f6f0;color:#10584c;border-color:#76ac99}
-button:focus-visible,h2:focus-visible{outline:3px solid #68bcab;outline-offset:3px}
+button:focus-visible,h2:focus-visible,.history-search input:focus-visible,.history-search select:focus-visible,.history-search textarea:focus-visible{outline:3px solid #68bcab;outline-offset:3px}
 .ticket{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;min-height:44px}
 .ticket span{overflow-wrap:anywhere}.ticket small{flex-shrink:0}
 p:empty{margin:0}

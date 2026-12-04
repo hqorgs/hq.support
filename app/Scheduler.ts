@@ -34,6 +34,8 @@ export default function (): void {
   // schedule.command('echo "Daily maintenance complete"').daily()
 }
 
-process.on('SIGINT', () => {
+const shutdown = () => {
   schedule.gracefulShutdown().then(() => process.exit(0))
-})
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

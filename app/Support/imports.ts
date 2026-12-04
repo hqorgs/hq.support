@@ -370,8 +370,17 @@ export async function processImportBatch(id: unknown, options: { batchSize?: num
         const report = { entity_type: item.type, external_id: typeof sourceId === 'string' || typeof sourceId === 'number' ? String(sourceId).slice(0, 200) : '(missing)', status: recordStatus, target_id: outcome.id ?? 0, error_code: review?.code || '', message: review?.message || outcome.message || '', source_payload: JSON.stringify(item.payload) }
         if (previous) await query('UPDATE support_import_records SET status = ?, target_id = ?, error_code = ?, message = ?, source_payload = ?, updated_at = ? WHERE id = ?', [report.status, report.target_id, report.error_code, report.message, report.source_payload, new Date().toISOString(), previous.id])
         else await insert('support_import_records', { workspace_id: run.workspace_id, project_id: run.project_id, import_run_id: run.id, position: cursor, ...report })
-        const totals = await query('SELECT status, COUNT(*) AS count FROM support_import_records WHERE import_run_id = ? GROUP BY status', [run.id])
-        const countOf = (state: string) => Number(totals.find(row => row.status === state)?.count || 0), imported = countOf('imported'), skipped = countOf('skipped'), failed = countOf('needs_review'), complete = cursor + 1 >= records.length
+        const previousStatus = previous ? String(previous.status) : null
+        let imported = Number(run.imported || 0), skipped = Number(run.skipped || 0), failed = Number(run.failed || 0)
+        if (previousStatus !== report.status) {
+          if (previousStatus === 'imported') imported = Math.max(0, imported - 1)
+          else if (previousStatus === 'skipped') skipped = Math.max(0, skipped - 1)
+          else if (previousStatus === 'needs_review') failed = Math.max(0, failed - 1)
+          if (report.status === 'imported') imported++
+          else if (report.status === 'skipped') skipped++
+          else if (report.status === 'needs_review') failed++
+        }
+        const complete = cursor + 1 >= records.length
         await query('UPDATE support_import_runs SET cursor = ?, processed = ?, imported = ?, skipped = ?, failed = ?, status = ?, lease_until = ?, updated_at = ? WHERE id = ? AND lease_token = ?', [cursor + 1, imported + skipped + failed, imported, skipped, failed, complete ? failed ? 'needs_review' : 'completed' : 'running', complete ? 0 : Date.now() + importLimits.leaseMs, new Date().toISOString(), run.id, claimed.lease_token])
         return true
       })
@@ -388,7 +397,8 @@ export async function processImportBatch(id: unknown, options: { batchSize?: num
     return { advanced, run: runView((await one('SELECT * FROM support_import_runs WHERE id = ?', [runId]))!) }
   }
   catch (error) {
-    await query('UPDATE support_import_runs SET status = ?, lease_until = 0, last_error = ? WHERE id = ? AND lease_token = ?', [error instanceof SupportError ? 'needs_review' : 'ready', error instanceof SupportError ? error.message : 'Import worker failed. Native worker may retry.', runId, claimed.lease_token])
+    const isReview = error instanceof SupportError
+    await query('UPDATE support_import_runs SET status = ?, lease_until = ?, last_error = ? WHERE id = ? AND lease_token = ?', [isReview ? 'needs_review' : 'ready', isReview ? 0 : Date.now() + 60_000, isReview ? error.message : 'Import worker failed. Native worker may retry.', runId, claimed.lease_token])
     throw error
   }
 }
@@ -427,9 +437,12 @@ export async function controlImport(project: Row, principal: ImportPrincipal, id
   })
 }
 export async function recoverImportRuns(limit = 10) {
-  const rows = await query("SELECT id FROM support_import_runs WHERE status IN ('ready', 'running') AND lease_until <= ? ORDER BY id LIMIT ?", [Date.now(), Math.min(50, Math.max(1, limit))])
+  const rows = await query("SELECT id FROM support_import_runs WHERE status IN ('ready', 'running') AND lease_until <= ? ORDER BY lease_until ASC, id ASC LIMIT ?", [Date.now(), Math.min(50, Math.max(1, limit))])
   let advanced = 0
-  for (const row of rows) advanced += (await processImportBatch(row.id)).advanced
+  for (const row of rows) {
+    try { advanced += (await processImportBatch(row.id)).advanced }
+    catch { /* Per-run isolation prevents one broken archive from starving subsequent runs. */ }
+  }
   return { advanced, runs: rows.length }
 }
 

@@ -105,6 +105,7 @@ export async function indexArticle(project: Row, id: unknown, options: { client?
       if (batch.inputTokens === null || batch.inputTokens <= 0) usageReported = false
       else reportedTokens += batch.inputTokens
     }
+    if (vectors.length !== parts.length || !vectors[0]?.length) fail(502, 'embedding_invalid', 'Embedding provider returned an incomplete vector batch.')
     return await workspaceTransaction(Number(project.workspace_id), async () => {
       const source = await one('SELECT * FROM support_knowledge_sources WHERE id = ? AND project_id = ? AND workspace_id = ?', [prepared.source.id, project.id, project.workspace_id])
       const article = await one('SELECT * FROM support_articles WHERE id = ? AND project_id = ? AND workspace_id = ?', [articleId, project.id, project.workspace_id])
@@ -132,7 +133,7 @@ export async function retrieveKnowledge(project: Row, question: string, language
   const internal = principal.kind === 'agent'
   if (internal) await member(principal.userId, Number(project.workspace_id))
   if (principal.kind === 'customer' && !await one('SELECT id FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [principal.contactId, project.id, project.workspace_id])) fail(403, 'forbidden', 'Knowledge access denied.')
-  const rows = await query(`SELECT s.id AS source_id, ki.embedding_model, ki.dimensions, a.* FROM support_knowledge_sources s JOIN support_knowledge_indexes ki ON ki.id = s.active_index_id AND ki.source_id = s.id JOIN support_articles a ON a.id = s.article_id AND a.project_id = s.project_id AND a.workspace_id = s.workspace_id WHERE s.workspace_id = ? AND s.project_id = ? AND s.language = ? AND a.locale = ? AND s.publication = 'published' AND a.status = 'published' AND s.permission_granted = ? AND s.deleted_at = 0 AND s.current_revision = a.revision AND s.active_index_id > 0${internal ? '' : " AND s.audience = 'public' AND a.visibility = 'public'"} ORDER BY s.id LIMIT 10001`, [project.workspace_id, project.id, language, language, true])
+  const rows = await query(`SELECT s.id AS source_id, s.article_id, ki.embedding_model, ki.dimensions FROM support_knowledge_sources s JOIN support_knowledge_indexes ki ON ki.id = s.active_index_id AND ki.source_id = s.id JOIN support_articles a ON a.id = s.article_id AND a.project_id = s.project_id AND a.workspace_id = s.workspace_id WHERE s.workspace_id = ? AND s.project_id = ? AND s.language = ? AND a.locale = ? AND s.publication = 'published' AND a.status = 'published' AND s.permission_granted = ? AND s.deleted_at = 0 AND s.current_revision = a.revision AND s.active_index_id > 0${internal ? '' : " AND s.audience = 'public' AND a.visibility = 'public'"} ORDER BY s.id LIMIT 10001`, [project.workspace_id, project.id, language, language, true])
   if (rows.length > 10000) fail(503, 'source_limit', 'This retrieval adapter supports up to 10,000 authorized sources per query.')
   const selected = dialect()
   let client: ConfiguredEmbeddingClient | undefined
@@ -145,15 +146,24 @@ export async function retrieveKnowledge(project: Row, question: string, language
   const normalized = question.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(term => !new Set('a an the i me my we our you your it is are was be do does did how what when where can could to of for in on at and or please help'.split(' ')).has(term)).join(' ') ?? ''
   if (!normalized) return { articles: [], retrievalMode: mode }
   const hits = await store.search({ scope: { workspaceId: String(project.workspace_id), projectId: String(project.id), audience: internal ? 'internal' : 'public', language, allowedSourceIds: rows.map(row => String(row.source_id)) }, query: normalized, ...(vector ? { vector, embeddingModel: client!.model } : {}), limit: 8 })
-  const articles = []
+  const matched: Array<{ source: Row, hit: (typeof hits)[number] }> = []
+  const bySource = new Map(rows.map(row => [String(row.source_id), row]))
   const seen = new Set<string>()
   for (const hit of hits) {
     if (hit.distance !== null && hit.distance > 0.5) continue
     if (seen.has(hit.sourceId)) continue
-    const row = rows.find(candidate => String(candidate.source_id) === hit.sourceId)
-    if (row) { articles.push({ ...row, body: hit.content, indexRevision: hit.revision }); seen.add(hit.sourceId) }
-    if (articles.length === 4) break
+    const source = bySource.get(hit.sourceId)
+    if (source) { matched.push({ source, hit }); seen.add(hit.sourceId) }
+    if (matched.length === 4) break
   }
+  if (!matched.length) return { articles: [], retrievalMode: mode }
+  const articleIds = matched.map(item => Number(item.source.article_id))
+  const loaded = await query(`SELECT * FROM support_articles WHERE workspace_id = ? AND project_id = ? AND id IN (${articleIds.map(() => '?').join(', ')})`, [project.workspace_id, project.id, ...articleIds])
+  const byArticle = new Map(loaded.map(row => [String(row.id), row]))
+  const articles = matched.flatMap(({ source, hit }) => {
+    const article = byArticle.get(String(source.article_id))
+    return article ? [{ ...source, ...article, body: hit.content, indexRevision: hit.revision }] : []
+  })
   return { articles, retrievalMode: mode }
 }
 /** Permission revocation and source removal are synchronous with chunk deletion. Caller owns transaction. */
@@ -170,11 +180,16 @@ export async function knowledgeIndexTick(limit = 10) {
     const article = await one("SELECT * FROM support_articles WHERE id = ? AND project_id = ? AND workspace_id = ? AND status = 'published'", [project.article_id, project.id, project.workspace_id])
     if (article && !await one('SELECT id FROM support_knowledge_sources WHERE article_id = ? AND project_id = ?', [article.id, project.id])) await invalidateArticleIndex(project, article)
   })
-  const candidates = await query("SELECT s.article_id, p.* FROM support_knowledge_sources s LEFT JOIN support_knowledge_indexes ki ON ki.id = s.active_index_id JOIN support_projects p ON p.id = s.project_id AND p.workspace_id = s.workspace_id WHERE s.publication = 'published' AND s.permission_granted = ? AND s.deleted_at = 0 AND (s.active_index_id = 0 OR ki.dimensions = 0) AND s.indexing_lease_until <= ? ORDER BY s.id LIMIT ?", [true, Date.now(), Math.min(50, Math.max(1, limit))])
+  const selected = dialect()
+  const needsIndexCondition = selected === 'sqlite' ? 's.active_index_id = 0' : '(s.active_index_id = 0 OR ki.dimensions = 0)'
+  const candidates = await query(`SELECT s.id AS source_id, s.article_id, p.* FROM support_knowledge_sources s LEFT JOIN support_knowledge_indexes ki ON ki.id = s.active_index_id JOIN support_projects p ON p.id = s.project_id AND p.workspace_id = s.workspace_id WHERE s.publication = 'published' AND s.permission_granted = ? AND s.deleted_at = 0 AND ${needsIndexCondition} AND s.indexing_lease_until <= ? ORDER BY s.indexing_lease_until ASC, s.id ASC LIMIT ?`, [true, Date.now(), Math.min(50, Math.max(1, limit))])
   let indexed = 0, deferred = 0
   for (const project of candidates) {
     try { await indexArticle(project, project.article_id); indexed++ }
-    catch { deferred++ }
+    catch {
+      await query('UPDATE support_knowledge_sources SET indexing_lease_until = ? WHERE id = ? AND indexing_lease_until <= ?', [Date.now() + 60_000, project.source_id, Date.now()]).catch(() => undefined)
+      deferred++
+    }
   }
   return { indexed, deferred }
 }

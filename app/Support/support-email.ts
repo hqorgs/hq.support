@@ -112,11 +112,12 @@ export function supportEmailProvider(dependencies: EmailDependencies = {}): Chan
       if (Array.isArray(payload.attachmentIds) && payload.attachmentIds.length) fail(422, 'email_outbound_media_pending', 'Email attachment sending is not qualified yet.')
     },
     estimate(config) {
+      const normalizedFrom = emailAddress(config.fromAddress)
       const evidence = String(object(config._verification).receipt || ''), match = /^ses:(\d{12}):([a-z0-9-]+):(.+)$/.exec(evidence)
-      if (!match) fail(503, 'email_identity_unverified', 'Verify this exact SES sender before reserving delivery.')
+      if (!match || match[3] !== normalizedFrom) fail(503, 'email_identity_unverified', 'Verify this exact SES sender before reserving delivery.')
       let all: Row
       try { all = object(JSON.parse(process.env.SUPPORT_EMAIL_POLICIES || '{}')) } catch { fail(503, 'email_unconfigured', 'Configure operator email pricing.') }
-      const policy = Object.values(all).map(object).find(row => Array.isArray(row.fromAddresses) && row.fromAddresses.map(String).includes(String(config.fromAddress)))
+      const policy = Object.values(all).map(object).find(row => Array.isArray(row.fromAddresses) && row.fromAddresses.some(addr => { try { return emailAddress(addr) === normalizedFrom } catch { return false } }))
       const rate = Number(policy?.maxMicrosPerMessage)
       if (!Number.isSafeInteger(rate) || rate <= 0 || !policy?.rateVersion) fail(503, 'email_unconfigured', 'Configure an exact versioned maximum provider reserve.')
       return rate

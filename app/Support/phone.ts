@@ -158,7 +158,9 @@ export async function endPhoneCall(project: Row, reference: string, dependencies
     const { channel, credentials } = await phoneContext(call)
     const ended = await (await phoneProvider(channel, credentials, dependencies)).endCall(String(call.provider_sid), ['queued', 'ringing', 'pending'].includes(String(call.status)) ? 'canceled' : 'completed', { operationKey: `end:${call.public_id}` })
     if (ended.sid !== call.provider_sid) fail(503, 'phone_write_uncertain', 'Provider call ownership could not be confirmed.')
-    await query('UPDATE support_phone_calls SET status = ?, ended_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [ended.status, Date.now(), new Date().toISOString(), call.id, call.workspace_id])
+    await workspaceTransaction(Number(call.workspace_id), async () => {
+      await query('UPDATE support_phone_calls SET status = ?, ended_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [ended.status, Date.now(), new Date().toISOString(), call.id, call.workspace_id])
+    })
   }
   return { call: callView(await publicPhoneCall(reference)) }
 }
@@ -166,7 +168,7 @@ export async function takeOverPhoneCall(project: Row, reference: string, userId:
   await member(userId, Number(project.workspace_id))
   const call = await phoneCall(project, reference)
   if (!call.provider_sid || terminalCall(call.status) || Number(call.consent_at) <= 0 || Number(call.deadline_at) <= Date.now()) fail(409, 'call_ended', 'This call cannot be transferred.')
-  await workspaceTransaction(Number(call.workspace_id), async () => {
+  const prior = await workspaceTransaction(Number(call.workspace_id), async () => {
     await member(userId, Number(call.workspace_id))
     const current = await publicPhoneCall(reference)
     if (terminalCall(current.status) || Number(current.consent_at) <= 0 || Number(current.deadline_at) <= Date.now())
@@ -175,9 +177,19 @@ export async function takeOverPhoneCall(project: Row, reference: string, userId:
     if (Number(dial?.revoked_at) > 0) fail(403, 'forbidden', 'Phone access for this agent has been revoked.')
     const unusedAi = current.stream_state === 'pending'
     await query("UPDATE support_phone_calls SET assigned_agent_id = ?, mode = 'agent', transfer_at = ?, ai_cost_micros = ?, stream_state = ? WHERE id = ? AND workspace_id = ?", [userId, Date.now(), unusedAi ? 0 : current.ai_cost_micros, unusedAi ? 'handed-off' : current.stream_state, call.id, call.workspace_id])
+    return { mode: current.mode, assignedAgentId: current.assigned_agent_id, transferAt: current.transfer_at, aiCostMicros: current.ai_cost_micros, streamState: current.stream_state }
   })
   const { channel, credentials } = await phoneContext(call)
-  await (await phoneProvider(channel, credentials, dependencies)).redirectCall(String(call.provider_sid), { url: `${call.callback_origin}/api/phone/calls/${call.public_id}/agent` }, { operationKey: `takeover:${call.public_id}:${userId}` })
+  try {
+    await (await phoneProvider(channel, credentials, dependencies)).redirectCall(String(call.provider_sid), { url: `${call.callback_origin}/api/phone/calls/${call.public_id}/agent` }, { operationKey: `takeover:${call.public_id}:${userId}` })
+  }
+  catch (error) {
+    // Clear transfer_at when redirect never succeeded so reconciliation cannot wedge waiting for nonexistent child legs.
+    await workspaceTransaction(Number(call.workspace_id), async () => {
+      await query('UPDATE support_phone_calls SET assigned_agent_id = ?, mode = ?, transfer_at = ?, ai_cost_micros = ?, stream_state = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [prior.assignedAgentId, prior.mode, prior.transferAt, prior.aiCostMicros, prior.streamState, new Date().toISOString(), call.id, call.workspace_id])
+    }).catch(() => undefined)
+    throw error
+  }
   return { call: callView(await publicPhoneCall(reference)) }
 }
 export async function browserPhoneToken(project: Row, channelId: unknown, userId: number) {

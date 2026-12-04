@@ -26,7 +26,7 @@ export async function drainOutbox(deliver: DeliveryHandler, options: { limit?: n
   const { kinds } = options
   if (kinds?.length === 0) return result
   const kindFilter = kinds ? ` AND kind IN (${kinds.map(() => '?').join(', ')})` : ''
-  const candidates = await query(`SELECT id FROM support_outbox WHERE status IN ('pending', 'processing') AND available_at <= ? AND lease_until <= ?${kindFilter} ORDER BY id ASC LIMIT ?`, [now(), now(), ...(kinds ?? []), limit])
+  const candidates = await query(`SELECT id FROM support_outbox WHERE status IN ('pending', 'processing') AND available_at <= ? AND lease_until <= ?${kindFilter} ORDER BY available_at ASC, id ASC LIMIT ?`, [now(), now(), ...(kinds ?? []), limit])
   for (const candidate of candidates) {
     const claimed = await claimOutbox(Number(candidate.id), now(), leaseMs)
     if (!claimed) continue
@@ -46,7 +46,7 @@ export async function drainOutbox(deliver: DeliveryHandler, options: { limit?: n
         await query("UPDATE support_outbox SET status = 'delivered', provider_receipt = ?, delivered_at = ?, lease_until = 0, last_error = '', updated_at = ? WHERE id = ? AND lease_token = ?", [outcome.receipt, now(), new Date(now()).toISOString(), claimed.id, claimed.lease_token])
       }
       else {
-        const delay = Math.min(86400000, Math.max(1000, outcome.retryAfterMs ?? 1000 * 2 ** Math.min(Number(claimed.attempts), 16)))
+        const delay = Math.min(86_400_000, Math.max(1000, outcome.retryAfterMs ?? 1000 * 2 ** Math.min(Number(claimed.attempts), 17)))
         await query("UPDATE support_outbox SET status = 'pending', available_at = ?, lease_until = 0, last_error = ?, updated_at = ? WHERE id = ? AND lease_token = ?", [now() + delay, outcome.reason.slice(0, 2000), new Date(now()).toISOString(), claimed.id, claimed.lease_token])
       }
       result[outcome.status]++
@@ -83,9 +83,15 @@ export async function processInbound(id: unknown, handler: (record: Row) => Prom
   if (!row) return { processed: false }
   let outcome = 'processed', error = ''
   try { await handler(row) }
-  catch { outcome = 'pending'; error = 'Inbound processing deferred. Payload retained for recovery.' }
-  await workspaceTransaction(Number(row.workspace_id), async () => {
-    await query('UPDATE support_inbound SET status = ?, lease_until = 0, available_at = ?, last_error = ?, updated_at = ? WHERE id = ? AND lease_token = ?', [outcome, outcome === 'pending' ? now + 60000 : now, error, new Date(now).toISOString(), row.id, row.lease_token])
+  catch (caught) {
+    outcome = 'pending'
+    error = 'Inbound processing deferred. Payload retained for recovery.'
+    if (process.env.APP_ENV === 'test') console.error('[support-inbound]', caught)
+  }
+  const attempts = Number(row.attempts) + 1
+  const delay = Math.min(3_600_000, 60_000 * 2 ** Math.min(Math.max(0, attempts - 1), 6))
+  const updated = await workspaceTransaction(Number(row.workspace_id), async () => {
+    return await query('UPDATE support_inbound SET status = ?, lease_until = 0, available_at = ?, last_error = ?, updated_at = ? WHERE id = ? AND lease_token = ? RETURNING id', [outcome, outcome === 'pending' ? now + delay : now, error, new Date(now).toISOString(), row.id, row.lease_token])
   })
-  return { processed: outcome === 'processed' }
+  return { processed: outcome === 'processed' && updated.length > 0 }
 }

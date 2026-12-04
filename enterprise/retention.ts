@@ -91,7 +91,7 @@ function redact(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, ['body', 'answer', 'subject', 'description', 'title'].includes(key) && typeof item === 'string' ? retentionMarker : redact(item)]))
 }
 /** Reply URLs may name a predecessor. Only top-level committed receipt destinations own content. */
-async function redactReceipts(workspaceId: number, projectId: unknown, conversationId: unknown, apply = true) {
+async function redactReceipts(workspaceId: number, projectId: unknown, conversationIds: Set<number>, apply = true) {
   const highWater = Number((await one('SELECT MAX(id) AS id FROM support_idempotency WHERE workspace_id = ? AND project_id = ?', [workspaceId, projectId]))?.id || 0)
   let cursor = 0
   while (cursor < highWater) {
@@ -110,9 +110,12 @@ async function redactReceipts(workspaceId: number, projectId: unknown, conversat
         const receiptId = (value: unknown) => { try { return identifier(value) } catch { fail(503, 'retention_receipt_invalid', 'A stored operation receipt has a malformed destination.') } }
         const destination = receiptId(hasMessage ? message.conversation_id : convo.id)
         if (hasMessage && hasConversation && destination !== receiptId(convo.id)) fail(503, 'retention_receipt_invalid', 'A stored operation receipt has inconsistent destinations.')
-        matches = destination === Number(conversationId)
+        matches = conversationIds.has(destination)
       }
-      else matches = String(record.operation).startsWith(`reply:${conversationId}:`)
+      else {
+        const replyMatch = /^reply:(\d+):/.exec(String(record.operation))
+        matches = Boolean(replyMatch && conversationIds.has(Number(replyMatch[1])))
+      }
       if (apply && matches) await query('UPDATE support_idempotency SET response = ? WHERE id = ? AND workspace_id = ? AND project_id = ?', [JSON.stringify(redact(parsed)), record.id, workspaceId, projectId])
       cursor = Number(record.id)
     }
@@ -121,44 +124,72 @@ async function redactReceipts(workspaceId: number, projectId: unknown, conversat
 
 /** Opt-in closed-thread content retention. Relational records and accounting stay intact. */
 export async function applyRetention(workspaceId: number, actorId: number | null = null, now = Date.now()) {
-  return await workspaceTransaction(workspaceId, async () => {
+  const initial = await workspaceTransaction(workspaceId, async () => {
     const policy = await retentionPolicy(workspaceId)
-    if (!policy?.enabled) return { processed: 0, skipped: 0 }
+    if (!policy?.enabled) return null
     requireEnterprise(await workspace(workspaceId), 'retention')
     const rows = await candidates(workspaceId, Number(policy.days), 25, now)
     // Validate every eligible project's bounded receipt pages before any physical file deletion.
-    // The workspace lock keeps these receipts unchanged until the SQL transaction finishes.
-    for (const projectId of new Set(rows.map(row => row.project_id))) await redactReceipts(workspaceId, projectId, 0, false)
-    let processed = 0, skipped = 0
-    for (const row of rows) {
-      // Lock the thread against a concurrent reopen while its content is removed.
-      await query('UPDATE support_conversations SET id = id WHERE id = ? AND workspace_id = ?', [row.id, workspaceId])
-      const current = await one("SELECT * FROM support_conversations WHERE id = ? AND workspace_id = ? AND status = 'closed'", [row.id, workspaceId])
-      if (!current || Number(new Date(String(current.updated_at ?? current.created_at))) >= now - Number(policy.days) * 86400000) { skipped++; continue }
-      const files = await query("SELECT * FROM support_attachments WHERE workspace_id = ? AND conversation_id = ? AND status != 'deleted'", [workspaceId, row.id])
-      if (files.some(file => !['stored', 'deleting'].includes(String(file.status)) || Number(file.lease_until) > now)) { skipped++; continue }
-      const project = await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [row.project_id, workspaceId])
-      if (!project) fail(503, 'retention_inconsistent', 'Retention project ownership could not be verified.')
-      await redactReceipts(workspaceId, row.project_id, row.id)
-      // Native removal verifies storage deletion and releases the exact byte charge.
-      for (const file of files) await removeAttachment(project, file.id)
-      await query('UPDATE support_messages SET body = ? WHERE workspace_id = ? AND conversation_id = ?', [retentionMarker, workspaceId, row.id])
-      await query('UPDATE support_tickets SET title = ?, description = ? WHERE workspace_id = ? AND conversation_id = ?', [retentionMarker, retentionMarker, workspaceId, row.id])
-      await query('UPDATE support_conversations SET subject = ? WHERE workspace_id = ? AND id = ?', [retentionMarker, workspaceId, row.id])
-      const ai = await query("SELECT id, response FROM support_ai_runs WHERE workspace_id = ? AND conversation_id = ? AND status != 'pending'", [workspaceId, row.id])
-      for (const record of ai) if (record.response) await query('UPDATE support_ai_runs SET response = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(redact(JSON.parse(String(record.response)))), record.id, workspaceId])
-      const calls = await query('SELECT id FROM support_phone_calls WHERE workspace_id = ? AND conversation_id = ?', [workspaceId, row.id])
-      for (const call of calls) {
-        await query('UPDATE support_phone_calls SET transcript = ? WHERE id = ? AND workspace_id = ?', [retentionMarker, call.id, workspaceId])
-        const tools = await query('SELECT id, result FROM support_phone_tool_results WHERE workspace_id = ? AND call_id = ?', [workspaceId, call.id])
-        for (const tool of tools) await query('UPDATE support_phone_tool_results SET result = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(redact(JSON.parse(String(tool.result)))), tool.id, workspaceId])
-      }
-      await audit(workspaceId, actorId, 'retention.conversation.redacted', row.id, { attachments: files.length, days: policy.days })
-      processed++
-    }
-    await query('UPDATE support_enterprise_retention_policies SET last_run_at = ? WHERE workspace_id = ?', [now, workspaceId])
-    return { processed, skipped, batchLimit: 25 }
+    for (const projectId of new Set(rows.map(row => row.project_id))) await redactReceipts(workspaceId, projectId, new Set(), false)
+    return { policy, rows }
   })
+  if (!initial) return { processed: 0, skipped: 0 }
+  const { policy, rows } = initial
+  let processed = 0, skipped = 0
+  const byProject = new Map<number, Row[]>()
+  for (const row of rows) {
+    const pid = Number(row.project_id)
+    byProject.set(pid, [...(byProject.get(pid) || []), row])
+  }
+  for (const [projectId, projectRows] of byProject) {
+    const project = await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [projectId, workspaceId])
+    if (!project) fail(503, 'retention_inconsistent', 'Retention project ownership could not be verified.')
+    const redactedIds = new Set<number>()
+    for (const row of projectRows) {
+      // Phase 1: lock, verify eligibility, and collect attachment IDs to remove outside the redaction transaction.
+      const prepared = await workspaceTransaction(workspaceId, async () => {
+        await query('UPDATE support_conversations SET id = id WHERE id = ? AND workspace_id = ?', [row.id, workspaceId])
+        const current = await one("SELECT * FROM support_conversations WHERE id = ? AND workspace_id = ? AND status = 'closed'", [row.id, workspaceId])
+        if (!current || Number(new Date(String(current.updated_at ?? current.created_at))) >= now - Number(policy.days) * 86400000) return null
+        const files = await query("SELECT id, status, lease_until FROM support_attachments WHERE workspace_id = ? AND conversation_id = ? AND status != 'deleted'", [workspaceId, row.id])
+        if (files.some(file => !['stored', 'deleting'].includes(String(file.status)) || Number(file.lease_until) > now)) return null
+        return files.map(file => file.id)
+      })
+      if (!prepared) { skipped++; continue }
+      // Phase 2: remove physical attachments outside the content-redaction transaction (each manages its own commit/delete).
+      for (const fileId of prepared) await removeAttachment(project, fileId, { allowMerged: true })
+      // Phase 3: atomically redact this conversation's text rows and write its audit event.
+      const committed = await workspaceTransaction(workspaceId, async () => {
+        await query('UPDATE support_conversations SET id = id WHERE id = ? AND workspace_id = ?', [row.id, workspaceId])
+        const current = await one("SELECT * FROM support_conversations WHERE id = ? AND workspace_id = ? AND status = 'closed'", [row.id, workspaceId])
+        if (!current || Number(new Date(String(current.updated_at ?? current.created_at))) >= now - Number(policy.days) * 86400000) return false
+        await query('UPDATE support_messages SET body = ? WHERE workspace_id = ? AND conversation_id = ?', [retentionMarker, workspaceId, row.id])
+        await query('UPDATE support_tickets SET title = ?, description = ? WHERE workspace_id = ? AND conversation_id = ?', [retentionMarker, retentionMarker, workspaceId, row.id])
+        await query('UPDATE support_conversations SET subject = ? WHERE workspace_id = ? AND id = ?', [retentionMarker, workspaceId, row.id])
+        const ai = await query("SELECT id, response FROM support_ai_runs WHERE workspace_id = ? AND conversation_id = ? AND status != 'pending'", [workspaceId, row.id])
+        for (const record of ai) if (record.response) await query('UPDATE support_ai_runs SET response = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(redact(JSON.parse(String(record.response)))), record.id, workspaceId])
+        const calls = await query('SELECT id FROM support_phone_calls WHERE workspace_id = ? AND conversation_id = ?', [workspaceId, row.id])
+        for (const call of calls) {
+          await query('UPDATE support_phone_calls SET transcript = ? WHERE id = ? AND workspace_id = ?', [retentionMarker, call.id, workspaceId])
+          const tools = await query('SELECT id, result FROM support_phone_tool_results WHERE workspace_id = ? AND call_id = ?', [workspaceId, call.id])
+          for (const tool of tools) await query('UPDATE support_phone_tool_results SET result = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(redact(JSON.parse(String(tool.result)))), tool.id, workspaceId])
+        }
+        await audit(workspaceId, actorId, 'retention.conversation.redacted', row.id, { attachments: prepared.length, days: policy.days })
+        return true
+      })
+      if (committed) { redactedIds.add(Number(row.id)); processed++ }
+      else skipped++
+    }
+    if (redactedIds.size > 0) {
+      await workspaceTransaction(workspaceId, async () => {
+        await redactReceipts(workspaceId, projectId, redactedIds, true)
+      })
+    }
+  }
+  await workspaceTransaction(workspaceId, async () => {
+    await query('UPDATE support_enterprise_retention_policies SET last_run_at = ? WHERE workspace_id = ?', [now, workspaceId])
+  })
+  return { processed, skipped, batchLimit: 25 }
 }
 export async function retentionTick() {
   const policies = await query('SELECT workspace_id FROM support_enterprise_retention_policies WHERE enabled = ? ORDER BY last_run_at, id LIMIT 20', [true])
@@ -166,8 +197,8 @@ export async function retentionTick() {
   for (const policy of policies) {
     try { const result = await applyRetention(Number(policy.workspace_id)); outcomes.push({ workspaceId: Number(policy.workspace_id), processed: result.processed }) }
     catch (error) {
+      await query('UPDATE support_enterprise_retention_policies SET last_run_at = ? WHERE workspace_id = ?', [Date.now(), policy.workspace_id]).catch(() => undefined)
       if (error instanceof SupportError && error.status === 402) {
-        await query('UPDATE support_enterprise_retention_policies SET last_run_at = ? WHERE workspace_id = ?', [Date.now(), policy.workspace_id])
         outcomes.push({ workspaceId: Number(policy.workspace_id), skipped: true })
       }
       else outcomes.push({ workspaceId: Number(policy.workspace_id), failed: true })

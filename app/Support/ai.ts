@@ -87,7 +87,8 @@ export async function answerQuestion(project: Row, id: unknown, input: Row, acto
     if (!customer) await assertCopilotBudget(Number(project.workspace_id), minimum, period)
     else {
       const owner = await entitled(Number(project.workspace_id)), current = await conversation(project, thread.id, customer)
-      if (Number(current.ai_turns) >= billingPolicy.aiMaxTurns || Number(current.ai_tokens) + minimum > billingPolicy.aiMaxTokens) fail(402, 'ai_unit_limit', 'This AI conversation reached its turn or token limit.')
+      const providerAttempts = Number((await one("SELECT COUNT(*) AS count FROM support_ai_runs WHERE project_id = ? AND conversation_id = ? AND status = 'succeeded' AND actual_tokens > 0", [project.id, thread.id]))?.count ?? 0)
+      if (Number(current.ai_turns) >= billingPolicy.aiMaxTurns || providerAttempts >= billingPolicy.aiMaxTurns || Number(current.ai_tokens) + minimum > billingPolicy.aiMaxTokens) fail(402, 'ai_unit_limit', 'This AI conversation reached its turn or token limit.')
       const limit = limitsFor(owner.plan as Plan).ai
       if (current.ai_charged_period !== period && limit !== null && await usage(Number(owner.id), 'ai', period) >= limit) fail(402, 'ai_limit', 'AI conversation allowance reached.')
     }
@@ -176,7 +177,7 @@ export async function answerQuestion(project: Row, id: unknown, input: Row, acto
       if (reservation && result.handoff) await release(run, 'handoff')
       if (reservation && !result.handoff && !customer) await settleCopilot(Number(project.workspace_id), String(run.period), reservation, actualTokens)
       if (reservation && !result.handoff && customer) await query('UPDATE support_conversations SET ai_tokens = ai_tokens - ? + ? WHERE id = ? AND project_id = ?', [reservation, actualTokens, thread.id, project.id])
-      await query("UPDATE support_ai_runs SET status = 'succeeded', actual_tokens = ?, response = ?, updated_at = ? WHERE id = ? AND owner_token = ?", [actualTokens, JSON.stringify(result), new Date().toISOString(), run.id, run.owner_token])
+      await query("UPDATE support_ai_runs SET status = 'succeeded', error_code = '', actual_tokens = ?, response = ?, updated_at = ? WHERE id = ? AND owner_token = ?", [actualTokens, JSON.stringify(result), new Date().toISOString(), run.id, run.owner_token])
       return result
     })
   }

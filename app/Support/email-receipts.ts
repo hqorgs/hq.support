@@ -168,13 +168,14 @@ export async function processEmailReceipt(id: unknown, dependencies: EmailDepend
   catch (error) {
     const code = String(object(error).code || '')
     if (['email_source_bound', 'email_address_invalid'].includes(code)) quarantined = true
-    await query('UPDATE support_email_receipts SET status = ?, lease_until = 0, last_error = ? WHERE id = ? AND lease_token = ?', [quarantined ? 'quarantined' : 'pending', quarantined ? code || 'email_content_quarantine' : 'Email processing deferred; signed source remains retained.', row.id, row.lease_token])
+    const backoff = quarantined ? 0 : Date.now() + 60_000
+    await query('UPDATE support_email_receipts SET status = ?, lease_until = ?, last_error = ? WHERE id = ? AND lease_token = ?', [quarantined ? 'quarantined' : 'pending', backoff, quarantined ? code || 'email_content_quarantine' : 'Email processing deferred; signed source remains retained.', row.id, row.lease_token])
     return { processed: false, quarantined }
   }
 }
 export async function recoverEmailReceipts(dependencies: EmailDependencies = {}) {
-  const rows = await query("SELECT id FROM support_email_receipts WHERE status IN ('pending', 'processing') AND lease_until <= ? ORDER BY id LIMIT 100", [Date.now()])
-  for (const row of rows) await processEmailReceipt(row.id, dependencies)
+  const rows = await query("SELECT id FROM support_email_receipts WHERE status IN ('pending', 'processing') AND lease_until <= ? ORDER BY lease_until ASC, id ASC LIMIT 100", [Date.now()])
+  for (const row of rows) await processEmailReceipt(row.id, dependencies).catch(() => undefined)
   return { checked: rows.length }
 }
 export async function validateEmailMedia(channel: Row, config: Row, record: Row, media: unknown) {

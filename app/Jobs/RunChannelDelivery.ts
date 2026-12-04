@@ -1,6 +1,9 @@
 import { Job } from '@stacksjs/queue'
 import { applyChannelInbound, dispatchChannelDelivery, pollDiscordChannel, recoverChannelWork } from '../Support/managed-channels'
+import { registerSupportEmail } from '../Support/support-email'
 import { one, query } from '../Support/database'
+
+registerSupportEmail()
 
 export default new Job({
   name: 'RunChannelDelivery', description: 'Deliver qualified text channels and recover durable inbox and cost checkpoints.',

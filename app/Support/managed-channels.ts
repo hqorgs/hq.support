@@ -277,8 +277,8 @@ export async function applyChannelInbound(id: unknown, dependencies: ChannelDepe
 }
 export async function recoverChannelWork(dependencies: ChannelDependencies = {}) {
   const now = Date.now()
-  const dispatches = await query("SELECT id FROM support_channel_deliveries WHERE lease_until <= ? AND (status = 'dispatching' OR (status = 'pending' AND available_at <= ?)) ORDER BY id LIMIT 100", [now, now])
-  for (const row of dispatches) await dispatchChannelDelivery(Number(row.id), dependencies)
+  const dispatches = await query("SELECT id FROM support_channel_deliveries WHERE lease_until <= ? AND (status = 'dispatching' OR (status = 'pending' AND available_at <= ?)) ORDER BY available_at ASC, id ASC LIMIT 100", [now, now])
+  for (const row of dispatches) await dispatchChannelDelivery(Number(row.id), dependencies).catch(() => undefined)
 
   // Invoice-only holds have no per-message receipt to poll.
   const providers = channelReceiptProviders()
@@ -308,8 +308,8 @@ export async function recoverChannelWork(dependencies: ChannelDependencies = {})
     await reconcileChannelDelivery(project, row.public_id, dependencies).catch(() => undefined)
     receiptPolls++
   }
-  const incoming = await query("SELECT id FROM support_inbound WHERE provider LIKE 'channel:%' AND status <> 'processed' AND lease_until <= ? AND available_at <= ? ORDER BY id LIMIT 100", [Date.now(), Date.now()])
-  for (const row of incoming) await applyChannelInbound(row.id, dependencies)
+  const incoming = await query("SELECT id FROM support_inbound WHERE provider LIKE 'channel:%' AND status <> 'processed' AND lease_until <= ? AND available_at <= ? ORDER BY available_at ASC, id ASC LIMIT 100", [Date.now(), Date.now()])
+  for (const row of incoming) await applyChannelInbound(row.id, dependencies).catch(() => undefined)
   return { deliveries: dispatches.length + receiptPolls, inbound: incoming.length }
 }
 

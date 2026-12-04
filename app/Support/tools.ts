@@ -37,8 +37,12 @@ export async function executeSupportTool(callPublicId: string, toolCallId: strin
       result = { articles: found.articles }
     }
     else if (name === 'create_ticket') {
-      const ticket = await insert('support_tickets', { workspace_id: current.workspace_id, project_id: current.project_id, contact_id: contact.id, conversation_id: current.conversation_id, title: text(args.title, 'title', 200), description: text(args.description, 'description', 10000) })
-      result = { ticket: { id: String(ticket.id), title: ticket.title, status: ticket.status } }
+      const createdCount = Number((await one("SELECT COUNT(*) AS count FROM support_phone_tool_results WHERE workspace_id = ? AND call_id = ? AND name = 'create_ticket'", [call.workspace_id, call.id]))?.count ?? 0)
+      if (createdCount >= 3) result = { error: 'ticket_rate_limit' }
+      else {
+        const ticket = await insert('support_tickets', { workspace_id: current.workspace_id, project_id: current.project_id, contact_id: contact.id, conversation_id: current.conversation_id, title: text(args.title, 'title', 200), description: text(args.description, 'description', 10000) })
+        result = { ticket: { id: String(ticket.id), title: ticket.title, status: ticket.status } }
+      }
     }
     else if (name === 'request_human') {
       await query("UPDATE support_phone_calls SET mode = 'handoff-requested', updated_at = ? WHERE id = ? AND workspace_id = ?", [new Date().toISOString(), current.id, current.workspace_id])

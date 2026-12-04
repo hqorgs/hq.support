@@ -61,7 +61,7 @@ export async function settleVoiceCosts(input: unknown, source: Uint8Array, appro
     const timestamp = new Date()
     await query(`
       UPDATE support_phone_calls SET ai_cost_micros = ?, updated_at = ?,
-        last_error = CASE WHEN last_error = 'realtime_usage_pending' THEN '' ELSE last_error END,
+        last_error = CASE WHEN last_error IN ('realtime_usage_pending', 'handoff-requested') THEN '' ELSE last_error END,
         settled_at = CASE WHEN provider_cost_micros IS NOT NULL AND settled_at = 0 THEN ? ELSE settled_at END
       WHERE id = ? AND workspace_id = ? AND project_id = ?
     `, [evidence.costMicros, timestamp.toISOString(), timestamp.getTime(), row.id, workspaceId, projectId])

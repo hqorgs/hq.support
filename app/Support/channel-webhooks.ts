@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import type { RequestInstance } from '@stacksjs/types'
 import type { ChannelDependencies } from './channel-providers'
 import type { Row } from './database'
@@ -62,7 +63,10 @@ export async function textChannelWebhook(request: RequestInstance, operation: 'i
   }
   const config = await channelConfig(channel)
   if (operation === 'challenge') {
-    if (!['messenger', 'instagram'].includes(String(channel.provider)) || request.get('hub.mode') !== 'subscribe' || request.get('hub.verify_token') !== config.verifyToken) fail(403, 'provider_challenge_refused', 'Provider verification token did not match.')
+    const submitted = typeof request.get('hub.verify_token') === 'string' ? String(request.get('hub.verify_token')) : ''
+    const expected = typeof config.verifyToken === 'string' ? config.verifyToken : ''
+    const match = expected.length > 0 && timingSafeEqual(createHash('sha256').update(submitted).digest(), createHash('sha256').update(expected).digest())
+    if (!['messenger', 'instagram'].includes(String(channel.provider)) || request.get('hub.mode') !== 'subscribe' || !match) fail(403, 'provider_challenge_refused', 'Provider verification token did not match.')
     return new Response(text(request.get('hub.challenge'), 'provider challenge', 2000), { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
   }
   const raw = await rawBody(request)

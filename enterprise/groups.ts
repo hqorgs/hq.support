@@ -3,7 +3,7 @@ import type { Row } from '../app/Support/database'
 import { insert, one, query, workspaceTransaction } from '../app/Support/database'
 import { fail, identifier, text } from '../app/Support/errors'
 import { object, workspace } from '../app/Support/service'
-import { audit, scimIdentity } from './identity'
+import { audit } from './identity'
 import { requireEnterprise } from './license'
 
 export async function directoryGroup(workspaceId: number, providerId: unknown, reference: unknown) {
@@ -11,15 +11,31 @@ export async function directoryGroup(workspaceId: number, providerId: unknown, r
   if (!row) fail(404, 'not_found', 'Directory group not found.')
   return row
 }
+export async function groupResources(rows: Row[]) {
+  if (!rows.length) return []
+  const workspaceId = rows[0]!.workspace_id, providerId = rows[0]!.provider_id
+  const parsed = rows.map(row => ({ row, ids: JSON.parse(String(row.members)) as number[] }))
+  const allIds = [...new Set(parsed.flatMap(item => item.ids))]
+  const users = allIds.length ? await query(`SELECT i.id, m.email FROM support_enterprise_identities i JOIN support_memberships m ON m.id = i.membership_id AND m.workspace_id = i.workspace_id WHERE i.workspace_id = ? AND i.provider_id = ? AND i.deleted_at = 0 AND i.id IN (${allIds.map(() => '?').join(',')})`, [workspaceId, providerId, ...allIds]) : []
+  const byId = new Map(users.map(user => [Number(user.id), String(user.email)]))
+  return parsed.map(({ row, ids }) => ({
+    schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+    id: String(row.id),
+    externalId: String(row.external_id),
+    displayName: String(row.display_name),
+    members: ids.flatMap(id => byId.has(id) ? [{ value: String(id), display: byId.get(id)! }] : []),
+    meta: { resourceType: 'Group' },
+  }))
+}
 export async function groupResource(row: Row) {
-  const ids = JSON.parse(String(row.members)) as number[]
-  const users = ids.length ? await query(`SELECT i.id, m.email FROM support_enterprise_identities i JOIN support_memberships m ON m.id = i.membership_id AND m.workspace_id = i.workspace_id WHERE i.workspace_id = ? AND i.provider_id = ? AND i.deleted_at = 0 AND i.id IN (${ids.map(() => '?').join(',')})`, [row.workspace_id, row.provider_id, ...ids]) : []
-  return { schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'], id: String(row.id), externalId: String(row.external_id), displayName: String(row.display_name), members: users.map(user => ({ value: String(user.id), display: String(user.email) })), meta: { resourceType: 'Group' } }
+  return (await groupResources([row]))[0]!
 }
 async function members(workspaceId: number, providerId: unknown, input: unknown) {
   if (!Array.isArray(input) || input.length > 100) fail(400, 'invalidValue', 'Groups support up to 100 directory members.')
   const ids = [...new Set(input.map(value => identifier(object(value).value)))]
-  for (const id of ids) await scimIdentity(workspaceId, providerId, id)
+  if (!ids.length) return ids
+  const found = await query(`SELECT id FROM support_enterprise_identities WHERE workspace_id = ? AND provider_id = ? AND deleted_at = 0 AND id IN (${ids.map(() => '?').join(',')})`, [workspaceId, providerId, ...ids])
+  if (found.length !== ids.length) fail(404, 'not_found', 'Directory user not found.')
   return ids
 }
 export async function writeGroup(workspaceId: number, principal: Row, operation: 'create' | 'replace' | 'patch' | 'delete', input: Row, reference?: unknown) {

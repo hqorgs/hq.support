@@ -8,7 +8,7 @@ import { SupportError, fail, identifier } from '../app/Support/errors'
 import { member, object, workspace } from '../app/Support/service'
 import { inspectLicense, requireEnterprise } from './license'
 import { applyRetention, configureRetention, conversationRetentionEvidence, previewRetention, retentionHold, retentionPolicy } from './retention'
-import { directoryGroup, groupResource, writeGroup } from './groups'
+import { directoryGroup, groupResource, groupResources, writeGroup } from './groups'
 import { audit, configureProvider, issueScimToken, oidcConfig, samlConfig, provider, provision, revokeScimToken, scimIdentity, scimPrincipal, scimResource, setProvisionedActive } from './identity'
 import { scimDiscovery } from './scim-discovery'
 import { scimEqualityFilter } from './scim-filter'
@@ -150,7 +150,7 @@ export async function enterpriseHttp(request: RequestInstance, operation: Enterp
           const values = [workspaceId, principal.provider_id, ...(filter ? [filter.value] : [])]
           const total = Number((await one(`SELECT COUNT(*) AS total FROM support_enterprise_groups WHERE ${where}`, values))?.total)
           const rows = await query(`SELECT * FROM support_enterprise_groups WHERE ${where} ORDER BY id LIMIT ? OFFSET ?`, [...values, count, start - 1])
-          return json({ schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: total, startIndex: start, itemsPerPage: rows.length, Resources: await Promise.all(rows.map(groupResource)) }, 200, true)
+          return json({ schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: total, startIndex: start, itemsPerPage: rows.length, Resources: await groupResources(rows) }, 200, true)
         }
         if (operation === 'scim.groups.get') return json(await groupResource(await directoryGroup(workspaceId, principal.provider_id, request.getParam('id'))), 200, true)
         const action = operation.split('.').at(-1) as 'create' | 'replace' | 'patch' | 'delete'
@@ -175,7 +175,7 @@ export async function enterpriseHttp(request: RequestInstance, operation: Enterp
       if (typeof active !== 'boolean') fail(400, 'invalidValue', 'active must be a boolean.')
       if (operation === 'scim.replace') {
         const row = await scimIdentity(workspaceId, principal.provider_id, request.getParam('id'))
-        if (input.userName !== row.email || (input.externalId !== undefined && input.externalId !== row.external_id)) fail(400, 'mutability', 'Renaming provisioned identities is not supported.')
+        if (typeof input.userName !== 'string' || input.userName.toLowerCase() !== String(row.email).toLowerCase() || (input.externalId !== undefined && input.externalId !== row.external_id)) fail(400, 'mutability', 'Renaming provisioned identities is not supported.')
       }
       const updated = await setProvisionedActive(workspaceId, principal, request.getParam('id'), active, operation === 'scim.delete')
       return operation === 'scim.delete' ? new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }) : json(scimResource(updated), 200, true)

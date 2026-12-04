@@ -114,10 +114,12 @@ const slackProvider: ChannelProvider = {
 }
 const discordProvider: ChannelProvider = {
   async probe(channel, config, dependencies) {
+    const channelId = value(config, 'channelId', 100)
+    if (!/^\d{1,30}$/.test(channelId)) fail(422, 'invalid_channel', 'Discord channelId must be a numeric snowflake identifier.')
     const identity = await providerRead('https://discord.com/api/v10/users/@me', `Bot ${value(config, 'botToken')}`, dependencies)
-    const room = await providerRead(`https://discord.com/api/v10/channels/${value(config, 'channelId', 100)}`, `Bot ${config.botToken}`, dependencies)
-    if (!identity.bot || room.id !== config.channelId || ![0, 1, 3, 5, 10, 11, 12].includes(Number(room.type))) fail(403, 'discord_channel_unavailable', 'Use a bot with access to this exact text channel.')
-    return { externalId: String(config.channelId), receipt: `discord-bot:${identity.id}`, cursor: String(room.last_message_id || '0') }
+    const room = await providerRead(`https://discord.com/api/v10/channels/${channelId}`, `Bot ${config.botToken}`, dependencies)
+    if (!identity.bot || room.id !== channelId || ![0, 1, 3, 5, 10, 11, 12].includes(Number(room.type))) fail(403, 'discord_channel_unavailable', 'Use a bot with access to this exact text channel.')
+    return { externalId: channelId, receipt: `discord-bot:${identity.id}`, cursor: String(room.last_message_id || '0') }
   },
   async validate(channel, config, thread) {
     if (channel.external_id !== config.channelId || thread.remote_key !== `${config.channelId}:${thread.recipient}`) fail(409, 'discord_room_mismatch', 'This conversation belongs to a different Discord room.')

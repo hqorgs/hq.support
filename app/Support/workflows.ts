@@ -79,10 +79,12 @@ export async function publishWorkflow(project: Row, id: unknown, userId: number)
   })
 }
 export async function pauseWorkflow(project: Row, id: unknown, userId: number) {
-  await support.member(userId, Number(project.workspace_id), ['owner', 'admin'])
-  const row = await workflow(project, id)
-  await query('UPDATE support_workflows SET enabled = ?, updated_at = ? WHERE id = ?', [false, new Date().toISOString(), row.id])
-  return { paused: true }
+  return await workspaceTransaction(Number(project.workspace_id), async () => {
+    await support.member(userId, Number(project.workspace_id), ['owner', 'admin'])
+    const row = await workflow(project, id)
+    await query('UPDATE support_workflows SET enabled = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [false, new Date().toISOString(), row.id, project.workspace_id])
+    return { paused: true }
+  })
 }
 export async function listWorkflows(project: Row) {
   return { workflows: await query('SELECT * FROM support_workflows WHERE project_id = ? AND workspace_id = ? ORDER BY id DESC', [project.id, project.workspace_id]), executionAvailable: true, workerRequired: true, limits: workflowLimits }
@@ -154,9 +156,12 @@ async function runStep(run: Row, lease: string, now: number) {
       return { advanced: true, completed: true }
     }
     if (Number(current.step_count) >= workflowLimits.steps) fail(422, 'workflow_step_limit', 'Workflow step limit reached.')
-    const node = parsed.nodes[cursor]!, project = (await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [current.project_id, current.workspace_id]))!
-    const event = (await one('SELECT * FROM support_events WHERE id = ? AND project_id = ?', [current.event_id, project.id]))!
-    const contact = (await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ?', [event.contact_id, project.id]))!
+    const node = parsed.nodes[cursor]!, project = await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [current.project_id, current.workspace_id])
+    if (!project) fail(404, 'workflow_context_missing', 'Workflow project is no longer available.')
+    const event = await one('SELECT * FROM support_events WHERE id = ? AND project_id = ?', [current.event_id, project.id])
+    if (!event) fail(404, 'workflow_context_missing', 'Workflow trigger event is no longer available.')
+    const contact = await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ?', [event.contact_id, project.id])
+    if (!contact) fail(404, 'workflow_context_missing', 'Workflow contact is no longer available.')
     const context = support.object(JSON.parse(String(current.context))), attributes = support.object(JSON.parse(String(contact.attributes)))
     const selected = context.conversationId ? await support.conversation(project, context.conversationId, contact) : undefined
     const scope = { contact: { ...contact, attributes }, event: { name: event.event, attributes: support.object(JSON.parse(String(event.attributes))) }, conversation: selected || {} }
@@ -230,8 +235,11 @@ export async function workflowWorkerTick(options: { now?: number, deliver?: Deli
     }
     return options.deliver ? await options.deliver(event) : { status: 'unconfigured', reason: 'No channel adapter configured. Durable delivery remains pending.', retryAfterMs: 60000 }
   }, { now: () => now, limit, kinds: options.deliver ? undefined : triggerKinds })
-  const due = await query("SELECT id FROM support_workflow_runs WHERE status IN ('pending', 'running', 'waiting', 'blocked') AND available_at <= ? AND lease_until <= ? ORDER BY id LIMIT ?", [now, now, limit])
+  const due = await query("SELECT id FROM support_workflow_runs WHERE status IN ('pending', 'running', 'waiting', 'blocked') AND available_at <= ? AND lease_until <= ? ORDER BY available_at ASC, id ASC LIMIT ?", [now, now, limit])
   let advanced = 0
-  for (const run of due) if ((await executeWorkflowRun(run.id, { now })).advanced) advanced++
+  for (const run of due) {
+    try { if ((await executeWorkflowRun(run.id, { now })).advanced) advanced++ }
+    catch { /* Isolate per-run transient errors so later runs continue advancing. */ }
+  }
   return { delivery, advanced }
 }

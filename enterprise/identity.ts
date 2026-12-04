@@ -151,7 +151,17 @@ export async function setProvisionedActive(workspaceId: number, principal: Row, 
     // workspace immediately without signing the human out elsewhere.
     if (!active && row.membership_user_id) await revokePhoneAgentDials(workspaceId, Number(row.membership_user_id))
 
-    if (deleted) await query('UPDATE support_enterprise_identities SET deleted_at = ? WHERE id = ? AND workspace_id = ?', [Date.now(), row.id, workspaceId])
+    if (deleted) {
+      await query('UPDATE support_enterprise_identities SET deleted_at = ? WHERE id = ? AND workspace_id = ?', [Date.now(), row.id, workspaceId])
+      const groups = await query('SELECT id, members FROM support_enterprise_groups WHERE workspace_id = ? AND provider_id = ?', [workspaceId, principal.provider_id])
+      for (const group of groups) {
+        const list = JSON.parse(String(group.members)) as number[]
+        const filtered = list.filter(id => id !== Number(row.id))
+        if (filtered.length !== list.length) {
+          await query('UPDATE support_enterprise_groups SET members = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(filtered), new Date().toISOString(), group.id, workspaceId])
+        }
+      }
+    }
     await audit(workspaceId, null, active ? 'scim.user.reactivated' : 'scim.user.revoked', row.id)
     return deleted ? row : await scimIdentity(workspaceId, principal.provider_id, row.id)
   })

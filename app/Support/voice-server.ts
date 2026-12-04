@@ -24,6 +24,7 @@ interface VoiceState {
   session?: RealtimeSession
   streamSid?: string
   ended: boolean
+  handoffRedirected: boolean
   timer?: ReturnType<typeof setTimeout>
   marks: Map<string, { bytes: number, item: string }>
   sequence: number
@@ -48,10 +49,12 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
   const maxStreams = options.maxStreams ?? Number(process.env.SUPPORT_VOICE_MAX_STREAMS ?? 32)
   if (!Number.isSafeInteger(maxStreams) || maxStreams < 1) throw new Error('SUPPORT_VOICE_MAX_STREAMS must be a positive integer')
   const admittedCalls = new Set<string>()
+  const activeSockets = new Set<ServerWebSocket<VoiceState>>()
   async function finish(socket: ServerWebSocket<VoiceState>, reason: string) {
     const state = socket.data
     if (state.ended) return
     state.ended = true
+    activeSockets.delete(socket)
     clearTimeout(state.timer)
     const pendingUsage = state.session ? state.session.pendingUsageResponses : 0
     const unused = state.totalInput === 0 && state.usageResponses === 0 && pendingUsage === 0
@@ -67,7 +70,7 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
       let preserveProvider = false
       await workspaceTransaction(Number(state.call.workspace_id), async () => {
         const current = await publicPhoneCall(String(state.call.public_id))
-        preserveProvider = ['agent', 'handoff-requested'].includes(String(current.mode))
+        preserveProvider = String(current.mode) === 'agent' || (String(current.mode) === 'handoff-requested' && state.handoffRedirected)
         const endedAt = new Date()
         await query(`UPDATE support_phone_calls SET stream_state = ?, ai_cost_micros = ?, last_error = ?, updated_at = ?,
           ai_stream_closed_at = CASE WHEN ai_stream_opened_at > 0 AND ai_stream_closed_at = 0 THEN ? ELSE ai_stream_closed_at END
@@ -134,6 +137,7 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
         const { channel, credentials } = await phoneContext(state.call)
         const { phoneProvider } = await import('./phone-config')
         await (await phoneProvider(channel, credentials, options)).redirectCall(String(state.call.provider_sid), { url: `${state.call.callback_origin}/api/phone/calls/${state.call.public_id}/wait` }, { operationKey: `wait:${state.call.public_id}` })
+        state.handoffRedirected = true
         await finish(socket, 'handoff-requested')
       }
     }
@@ -199,7 +203,7 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
         const callId = String(call.public_id)
         if (admittedCalls.has(callId)) return new Response('Call already connected', { status: 409 })
         if (admittedCalls.size >= maxStreams) return new Response('Voice capacity reached', { status: 503, headers: { 'Retry-After': '1' } })
-        const data: VoiceState = { call, accountSid: String(context.credentials.accountSid), parser: new telephony.MediaStreamSession({ accountSid: String(context.credentials.accountSid), callSid: String(call.provider_sid), maxTotalAudioBytes: Number(call.max_duration_seconds) * 8000 }), chain: Promise.resolve(), queuedBytes: 0, queuedMessages: 0, ended: false, marks: new Map(), sequence: 0, unacknowledged: 0, played: new Map(), canceled: new Set(), pricedInputBytes: 0, totalInput: 0, knownCost: 0, usageResponses: 0, allPriced: true, pricing: phonePricing(context.credentials) }
+        const data: VoiceState = { call, accountSid: String(context.credentials.accountSid), parser: new telephony.MediaStreamSession({ accountSid: String(context.credentials.accountSid), callSid: String(call.provider_sid), maxTotalAudioBytes: Number(call.max_duration_seconds) * 8000 }), chain: Promise.resolve(), queuedBytes: 0, queuedMessages: 0, ended: false, handoffRedirected: false, marks: new Map(), sequence: 0, unacknowledged: 0, played: new Map(), canceled: new Set(), pricedInputBytes: 0, totalInput: 0, knownCost: 0, usageResponses: 0, allPriced: true, pricing: phonePricing(context.credentials) }
         admittedCalls.add(callId)
         let upgraded = false
         try {
@@ -212,6 +216,7 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
     },
     websocket: {
       maxPayloadLength: 65536, backpressureLimit: 128000, closeOnBackpressureLimit: true, idleTimeout: 30,
+      open(socket) { activeSockets.add(socket) },
       message(socket, raw) {
         const message = typeof raw === 'string' ? raw : raw.toString()
         enqueue(socket, Buffer.byteLength(message), () => accept(socket, message), 'input')
@@ -219,5 +224,9 @@ export async function startVoiceServer(options: VoiceServerOptions = {}) {
       close(socket) { void finish(socket, 'closed') },
     },
   })
-  return server
+  return Object.assign(server, {
+    async drain(reason = 'server_shutdown') {
+      await Promise.allSettled([...activeSockets].map(socket => finish(socket, reason)))
+    },
+  })
 }

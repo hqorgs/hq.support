@@ -16,11 +16,11 @@ function open() {
 }
 </script>
 <template>
-  <button id="support-launcher" type="button" @click="open" lang="{{ this.locale }}" dir="{{ this.textDirection }}" aria-haspopup="dialog" aria-expanded="{{ this.expanded ? 'true' : 'false' }}" aria-label="{{ this.unread > 0 ? this.label + ', ' + this.unread + ' ' + this.unreadLabel : this.label }}">
+  <button id="support-launcher" type="button" @click="open" lang="{{ this.locale }}" dir="{{ this.textDirection }}" aria-haspopup="dialog" aria-expanded="{{ this.expanded ? 'true' : 'false' }}" aria-label="{{ this.label }}">
     <span class="mark" aria-hidden="true">h</span>
     <span>{{ this.label }}</span>
     @if(this.unread > 0)
-      <strong aria-hidden="true">{{ this.unread }}</strong>
+      <strong aria-label="{{ this.unreadLabel }}">{{ this.unread }}</strong>
     @endif
   </button>
 </template>

@@ -259,12 +259,12 @@ export function createInbox() {
     return ''
   }
   function cancelList() { generation++; listController?.abort(); listController = undefined; visibleListRequest?.abort(); visibleListRequest = undefined; debouncedSearch.cancel() }
-  const debouncedSearch = useDebounce(() => { if (!disposed) void refresh() }, 300)
+  const debouncedSearch = useDebounce(() => { if (!disposed) void refresh(false) }, 300)
   function searchChanged() {
     cancelList(); conversations.set([]); nextCursor.set(null); searchMode.set(''); error.set(''); searchError.set(queryIssue())
     if (!project() || searchError()) { loading.set(false); return }
     loading.set(true)
-    if (!search().trim()) void refresh()
+    if (!search().trim()) void refresh(false)
     else debouncedSearch()
   }
   function clearPrivateState(deniedProject?: string) {
@@ -300,17 +300,17 @@ export function createInbox() {
     error.set('This conversation is no longer available to your account.')
   }
   function sessionExpired() { cancelList(); selection++; clearPrivateState(); user.set(null); workspaces.set([]); projects.set([]); project.set(''); activeProject = ''; needsWorkspace.set(false); workspaceName.set(''); projectName.set(''); loading.set(false); threadLoading.set(false); sending.set(false); routingBusy.set(false); creating.set(false); notice.set(''); error.set('Sign in to open your workspace.'); if (narrowDetails()) void closeDetails() }
-  async function loadCatalog(version: number) {
+  async function loadCatalog(version: number, signal?: AbortSignal) {
     const selectedProject = project(), workspace = selectedWorkspace()
     if (!workspace) return
     try {
       const root = `/api/support/projects/${encodeURIComponent(selectedProject)}`, tenant = `/api/support/workspaces/${workspace.id}`
-      const [boxes, names, preferences, membership] = await Promise.all([request(root + '/team-inboxes'), request(root + '/agents'), request(tenant + '/routing-agents'), request(tenant + '/support-teams')])
-      if (disposed || selectedProject !== project() || version !== generation) return
+      const [boxes, names, preferences, membership] = await Promise.all([request(root + '/team-inboxes', { signal }), request(root + '/agents', { signal }), request(tenant + '/routing-agents', { signal }), request(tenant + '/support-teams', { signal })])
+      if (disposed || signal?.aborted || selectedProject !== project() || version !== generation) return
       inboxes.set((boxes.inboxes || []).map((row: TeamInbox) => ({ ...row, active: Boolean(row.active), is_default: Boolean(row.is_default) })))
       identities.set(names.agents || []); agents.set(preferences.agents || []); teams.set((membership.teams || []).map((row: SupportTeam) => ({ ...row, active: Boolean(row.active) }))); teamMembers.set((membership.members || []).map((row: SupportTeamMember) => ({ ...row, active: Boolean(row.active) })))
     }
-    catch (failure) { if (!disposed && selectedProject === project() && version === generation) routingError.set(failure instanceof Error ? failure.message : 'Routing settings could not be loaded.') }
+    catch (failure) { if (!disposed && !signal?.aborted && selectedProject === project() && version === generation) routingError.set(failure instanceof Error ? failure.message : 'Routing settings could not be loaded.') }
   }
   async function loadHistory(signal?: AbortSignal) {
     const item = current(), selectedProject = project(), version = selection
@@ -355,7 +355,7 @@ export function createInbox() {
       }
     }
   }
-  async function changeFilter(value: string) { filter.set(value); await refresh() }
+  async function changeFilter(value: string) { filter.set(value); await refresh(false) }
   async function loadMore() {
     if (!nextCursor() || loading() || queryIssue()) return
     const version = generation, selectedProject = project(), controller = new AbortController(); listController = controller; loading.set(true)
@@ -397,8 +397,10 @@ export function createInbox() {
   async function requestResponse(path: string, options: RequestInit = {}) {
     if (options.method && options.method !== 'GET' && !csrf) {
       const response = await fetch('/api/csrf-token', { credentials: 'include', cache: 'no-store' })
-      const data = await response.json()
-      csrf = data.token || data.csrf_token || data.csrfToken || ''
+      const data = await response.json().catch(() => ({}))
+      const token = data.token || data.csrf_token || data.csrfToken || ''
+      if (!response.ok || !token) throw new Error('A secure session could not be started. Refresh and try again.')
+      csrf = token
     }
     const response = await fetch(path, { ...options, cache: 'no-store', credentials: 'include', headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Accept: 'application/json', ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}), ...options.headers } })
     if (response.status === 401) {
@@ -439,7 +441,7 @@ export function createInbox() {
     finally { if (!disposed && !project()) loading.set(false) }
   }
 
-  async function refresh() {
+  async function refresh(includeCatalog = true) {
     if (!project()) return
     cancelList()
     const version = generation, controller = new AbortController(); listController = controller
@@ -448,7 +450,7 @@ export function createInbox() {
     if (searchError()) { conversations.set([]); loading.set(false); return }
     loading.set(true)
     try {
-      const [data] = await Promise.all([request(listPath(), { signal: controller.signal }), loadCatalog(version)])
+      const [data] = await Promise.all([request(listPath(), { signal: controller.signal }), includeCatalog ? loadCatalog(version, controller.signal) : Promise.resolve()])
       if (disposed || version !== generation) return
       conversations.set(data.conversations || [])
       loadedAdditionalPage = false
@@ -728,8 +730,8 @@ export function createInbox() {
     if (pendingAgentReply() === null) seenReply.set(last)
     else acknowledgeLoadedReply()
   }
-  async function select(item: Conversation, loaded?: ThreadDetail) {
-    if (sending() || routingBusy() || mergeBusy()) return
+  async function select(item: Conversation, loaded?: ThreadDetail): Promise<boolean> {
+    if (sending() || routingBusy() || mergeBusy()) return false
     stashDraft()
     closeSavedReplies()
     resetSnooze()
@@ -749,15 +751,16 @@ export function createInbox() {
     try {
       const path = conversationPath(selectedProject, item.id)
       const data: ThreadDetail = loaded ?? await request(threadDetailPath(selectedProject, item.id))
-      if (disposed || version !== selection || selectedProject !== project()) return
+      if (disposed || version !== selection || selectedProject !== project()) return false
       current.set(data.conversation); syncRouting(data.conversation)
       showMessages(data)
       contact.set(data.contact || null)
       if (draft().trim() && replyAtStart() === null) replyAtStart.set(seenReply())
       presence.start(path, seenReply())
       notice.set(''); await loadHistory()
+      return !disposed && version === selection && selectedProject === project()
     }
-    catch (failure) { if (!disposed && version === selection) { error.set(failure instanceof Error ? failure.message : 'Conversation could not be loaded.'); notice.set('') } }
+    catch (failure) { if (!disposed && version === selection) { error.set(failure instanceof Error ? failure.message : 'Conversation could not be loaded.'); notice.set('') }; return false }
     finally { if (!disposed && version === selection) threadLoading.set(false) }
   }
 
@@ -775,7 +778,7 @@ export function createInbox() {
       const data: ThreadDetail = await request(threadDetailPath(selectedProject, id))
       if (disposed || selected !== selection || selectedProject !== project()) return
       if (String(data.conversation?.id) !== id) throw new Error('The linked request could not be confirmed. Your current reply draft is unchanged.')
-      await select(data.conversation, data)
+      if (await select(data.conversation, data)) await markRead()
     }
     catch (failure) { if (!disposed && selected === selection) error.set(failure instanceof Error ? failure.message : 'The linked request could not be loaded. Your draft is unchanged.') }
     finally { if (!disposed && selected === selection) threadLoading.set(false) }
@@ -886,7 +889,7 @@ export function createInbox() {
       if (disposed || selectedProject !== project()) return
       conversations.update(items => items.map(row => String(row.id) === String(item.id) ? { ...row, unread_count: Number(result.unreadCount) } : row))
     }
-    catch (failure) { if (!disposed) notice.set(failure instanceof Error ? failure.message : 'The read marker could not be saved.') }
+    catch (failure) { if (!disposed && selectedProject === project() && current()?.id === item.id) notice.set(failure instanceof Error ? failure.message : 'The read marker could not be saved.') }
   }
 
   async function refreshConversation(revealLatest = false, signal?: AbortSignal) {
@@ -938,7 +941,7 @@ export function createInbox() {
     const body = draft().trim()
     const item = current()
     if (!item || !hasReply() || !contact() || threadLoading() || sending() || routingBusy() || mergeBusy() || threadMerge()?.primary) return
-    const selectedProject = project(), path = conversationPath(selectedProject, item.id)
+    const selectedProject = project(), selected = selection, path = conversationPath(selectedProject, item.id)
     const mode = visibility(), isPublic = mode === 'public', image = canAttachReplyImage() ? replyImage() : null
     if (image && image.file.size + new TextEncoder().encode(body).byteLength >= 5000000) {
       replyImageError.set('replyImageSize')
@@ -949,6 +952,7 @@ export function createInbox() {
     if (isPublic && replyTimelineBlocked()) return
     if (!retrying && !confirmed && collision()) return
     const acknowledged = Number(presence.latestReply()) > Number(seenReply()) ? presence.latestReply() : seenReply()
+    let committed = false
     sending.set(true)
     if (isPublic) presence.update(false)
     error.set('')
@@ -958,7 +962,7 @@ export function createInbox() {
         await refreshConversation()
         if (seenReply() !== acknowledged) return
       }
-      if (disposed || selectedProject !== project() || current()?.id !== item.id) return
+      if (disposed || selectedProject !== project() || selected !== selection || current()?.id !== item.id) return
       if (!retrying) { retryKey = crypto.randomUUID(); retryFingerprint = fingerprint; retryCursor = isPublic ? confirmed ? acknowledged : replyAtStart() ?? seenReply() : undefined }
       if (image && !image.id) {
         const form = new FormData()
@@ -968,39 +972,44 @@ export function createInbox() {
         if (!result.attachment?.id) throw new Error('Image upload could not be confirmed. Retry with the same image.')
         image.id = String(result.attachment.id)
       }
-      if (disposed || selectedProject !== project() || current()?.id !== item.id) return
+      if (disposed || selectedProject !== project() || selected !== selection || current()?.id !== item.id) return
       const result = await request(path + '/messages', { method: 'POST', body: JSON.stringify({ body, visibility: mode, idempotencyKey: retryKey, afterAgentReplyId: retryCursor, ...(image ? { attachmentIds: [image.id] } : {}) }) })
       if (!result.message?.id) throw new Error('Reply could not be confirmed. Retry without changing the draft to recover the same message.')
-      if (disposed || selectedProject !== project()) return
+      committed = true
+      if (disposed || selectedProject !== project() || selected !== selection || current()?.id !== item.id) return
       notice.set(!isPublic ? 'Internal note saved.' : result.delivery ? 'Reply queued.' : 'Reply saved.')
       draft.set('')
       if (image) replyImage.set(null)
       retryKey = ''; retryFingerprint = ''; retryCursor = undefined; trackReplyDraft('', mode)
       stashDraft(selectedProject)
-      await selectAfterSend(item, selectedProject)
+      await selectAfterSend(item, selectedProject, selected)
     }
     catch (failure) {
-      if (!disposed && selectedProject === project() && current()?.id === item.id) {
-        if ((failure as { code?: string }).code === 'agent_reply_changed') {
-          retryKey = ''; retryFingerprint = ''; retryCursor = undefined
-          void presence.refresh()
+      if (!disposed && selectedProject === project() && selected === selection && current()?.id === item.id) {
+        if (committed) {
+          error.set('Your message was saved, but the conversation could not be refreshed.')
         }
-        stashDraft()
-        error.set(failure instanceof Error ? failure.message : 'Message was not sent. Your draft is saved here.')
+        else {
+          if ((failure as { code?: string }).code === 'agent_reply_changed') {
+            retryKey = ''; retryFingerprint = ''; retryCursor = undefined
+            void presence.refresh()
+          }
+          stashDraft()
+          error.set(failure instanceof Error ? failure.message : 'Message was not sent. Your draft is saved here.')
+        }
       }
     }
-    finally { if (!disposed) sending.set(false) }
+    finally { if (!disposed && selected === selection) sending.set(false) }
   }
 
-  async function selectAfterSend(item: Conversation, selectedProject: string) {
-    const selected = selection
+  async function selectAfterSend(item: Conversation, selectedProject: string, selected = selection) {
     if (latestReview?.selection === selected) {
       latestReview.refreshPending = true
       return
     }
     const refresh = ++messageRefresh
     const data: ThreadDetail = await request(threadDetailPath(selectedProject, item.id))
-    if (disposed || selectedProject !== project() || selected !== selection) return
+    if (disposed || selectedProject !== project() || selected !== selection || current()?.id !== item.id) return
     if (messageRefresh === refresh) showMessages(data)
     current.set(data.conversation)
   }

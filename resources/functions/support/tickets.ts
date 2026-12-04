@@ -43,7 +43,14 @@ export function createTickets() {
     if (fresh) { if (dirty()) selected.set(fresh); else apply(fresh); await loadRelations() }
     else if (selected()) { selected.set(null); values.set({}); dirty.set(false) }
   }
-  async function boot() { await workspace.boot(); await load(); timer = setInterval(() => now.set(Date.now()), 1000) }
+  async function boot() {
+    await workspace.boot()
+    if (disposed) return
+    await load()
+    if (disposed) return
+    clearInterval(timer)
+    timer = setInterval(() => now.set(Date.now()), 1000)
+  }
   async function select(ticket: Ticket) { if (dirty()) { workspace.error.set('Save or discard the current ticket changes before switching tickets.'); return }; apply(ticket); relatedId.set(''); workspace.notice.set(''); await loadRelations() }
   function discard() { const ticket = tickets().find(item => String(item.id) === String(selected()?.id)); if (ticket) apply(ticket); workspace.error.set('') }
   function markDirty() { dirty.set(true) }

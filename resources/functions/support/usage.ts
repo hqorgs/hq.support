@@ -29,9 +29,9 @@ export function createUsage() {
   const projectMonthlyLimit = state('')
   const checkoutUrl = state('')
   const checkoutAmount = state('')
-  const checkoutCurrent = derived(() => checkoutUrl() && amount() === checkoutAmount())
+  const checkoutCurrent = derived(() => checkoutUrl() && `${workspace.workspace()?.id}:${amount()}` === checkoutAmount())
   let key = ''
-  let keyedAmount = 0
+  let keyedAmount = ''
   let subscriptionKey = ''
   let keyedSubscription = ''
   async function load() {
@@ -43,27 +43,35 @@ export function createUsage() {
     subscription.set(null)
     subscriptionError.set('')
     subscriptionUrl.set('')
+    subscriptionChoice.set('')
     portalUrl.set('')
     checkoutUrl.set('')
+    checkoutAmount.set('')
+    key = ''
+    keyedAmount = ''
+    subscriptionKey = ''
+    keyedSubscription = ''
     if (!workspace.project()) return
     const selectedProject = workspace.project()
     const result = await workspace.run(async () => {
-      const billing = await workspace.request(workspace.projectPath('/billing'))
-      let wallet: Wallet | null = null
-      let walletError = ''
-      let projectWallet: ProjectWallet | null = null
-      let projectWalletError = ''
-      let subscription: Subscription | null = null
-      let subscriptionError = ''
-      if (workspace.canManage() && workspace.workspace()) {
-        try { wallet = await workspace.request(`/api/support/workspaces/${workspace.workspace()!.id}/wallet`) }
-        catch (failure) { walletError = failure instanceof Error ? failure.message : 'Prepaid credit could not be loaded.' }
-        try { projectWallet = await workspace.request(workspace.projectPath('/wallet')) }
-        catch (failure) { projectWalletError = failure instanceof Error ? failure.message : 'Project spending ceilings could not be loaded.' }
-        try { subscription = await workspace.request(`/api/support/workspaces/${workspace.workspace()!.id}/subscription`) }
-        catch (failure) { subscriptionError = failure instanceof Error ? failure.message : 'Subscription could not be loaded.' }
+      const manage = workspace.canManage() && workspace.workspace()
+      const workspaceId = workspace.workspace()?.id
+      const [billingRes, walletRes, projectWalletRes, subscriptionRes] = await Promise.allSettled([
+        workspace.request(workspace.projectPath('/billing')),
+        manage ? workspace.request(`/api/support/workspaces/${workspaceId}/wallet`) : Promise.resolve(null),
+        manage ? workspace.request(workspace.projectPath('/wallet')) : Promise.resolve(null),
+        manage ? workspace.request(`/api/support/workspaces/${workspaceId}/subscription`) : Promise.resolve(null),
+      ])
+      if (billingRes.status === 'rejected') throw billingRes.reason
+      return {
+        billing: billingRes.value,
+        wallet: walletRes.status === 'fulfilled' ? walletRes.value as Wallet | null : null,
+        walletError: walletRes.status === 'rejected' ? (walletRes.reason instanceof Error ? walletRes.reason.message : 'Prepaid credit could not be loaded.') : '',
+        projectWallet: projectWalletRes.status === 'fulfilled' ? projectWalletRes.value as ProjectWallet | null : null,
+        projectWalletError: projectWalletRes.status === 'rejected' ? (projectWalletRes.reason instanceof Error ? projectWalletRes.reason.message : 'Project spending ceilings could not be loaded.') : '',
+        subscription: subscriptionRes.status === 'fulfilled' ? subscriptionRes.value as Subscription | null : null,
+        subscriptionError: subscriptionRes.status === 'rejected' ? (subscriptionRes.reason instanceof Error ? subscriptionRes.reason.message : 'Subscription could not be loaded.') : '',
       }
-      return { billing, wallet, walletError, projectWallet, projectWalletError, subscription, subscriptionError }
     })
     if (!result || selectedProject !== workspace.project()) return
     billing.set(result.billing)
@@ -146,12 +154,13 @@ export function createUsage() {
     workspace.notice.set('')
     const cents = parseCents(amount())
     if (!Number.isSafeInteger(cents) || cents < 2000 || cents > 100000) { workspace.error.set('Enter a top up between $20.00 and $1,000.00 with at most two decimal places.'); return }
-    if (cents !== keyedAmount) { key = crypto.randomUUID(); keyedAmount = cents }
+    const amountKey = `${workspace.workspace()!.id}:${cents}`
+    if (amountKey !== keyedAmount || !key) { key = crypto.randomUUID(); keyedAmount = amountKey }
     const result = await workspace.run(() => workspace.request(`/api/support/workspaces/${workspace.workspace()!.id}/wallet/checkout`, { method: 'POST', body: JSON.stringify({ amountCents: cents, idempotencyKey: key }) }), workspace.pending)
     if (!result) return
     if (typeof result.url !== 'string' || !result.url.startsWith('https://')) { workspace.error.set('Checkout returned an invalid link. Please contact support.'); return }
     checkoutUrl.set(result.url)
-    checkoutAmount.set(amount())
+    checkoutAmount.set(`${workspace.workspace()!.id}:${amount()}`)
     workspace.notice.set('Checkout is ready. Credit is added only after a verified payment. Your balance has not changed.')
   }
   function money(cents?: number) { return typeof cents === 'number' ? (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : 'Unavailable' }

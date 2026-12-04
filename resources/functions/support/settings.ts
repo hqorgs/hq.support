@@ -48,13 +48,14 @@ export function createSupportSettings() {
     checkContext()
     if (options.method && !csrf) {
       const result = await fetch('/api/csrf-token', { credentials: 'same-origin', cache: 'no-store' })
-      const token = (await result.json()).token
+      const tokenData = await result.json().catch(() => ({}))
+      if (!result.ok || !tokenData.token) throw new Error('A secure session could not be started. Refresh and try again.')
       checkContext()
-      csrf = token
+      csrf = tokenData.token
     }
     checkContext()
-    const result = await fetch(path, { ...options, credentials: 'same-origin', cache: 'no-store', headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Accept: 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) } })
-    const data = await result.json().catch(() => ({}))
+    const result = await fetch(path, { ...options, credentials: 'same-origin', cache: 'no-store', headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Accept: 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}), ...options.headers } })
+    const data = await result.json().catch(() => { if (result.ok) throw new Error('The server returned an unreadable response. Refresh and try again.'); return {} })
     if (!result.ok) throw new Error(data.message || data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Request failed (${result.status}).`)
     return data
   }
@@ -94,7 +95,7 @@ export function createSupportSettings() {
     finally { if (available(current)) pending.set(false) }
   }
   async function save() {
-    if (!project() || pending() || !available()) return
+    if (!project() || pending() || !canAdmin() || !available()) return
     const current = generation, selected = project()
     pending.set(true)
     error.set('')

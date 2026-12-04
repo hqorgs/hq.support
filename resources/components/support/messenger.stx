@@ -102,7 +102,9 @@ async function boot(options: { url?: string, project?: string, token?: string, l
       await this.refreshCsat()
       if (generation !== this._generation) return
     }
-    this._poll = setInterval(() => this.refresh().catch(() => {}), 5000)
+    this._poll = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.refresh().catch(() => {})
+    }, 5000)
     this.startTyping()
     this.emit('ready', { project: this.projectId })
     this.emit('unread', { count: 0 })
@@ -214,7 +216,12 @@ async function request<T = unknown>(path: string, options: RequestInit = {}, aut
   const generation = this._generation
   const response = await this.fetchWidget(path, options, authenticated)
   const result: T & ResponseError = await response.json().catch(() => ({}))
-  if (response.status === 401 && authenticated && generation === this._generation) { this.shutdown(); this.emit('error', { message: 'Your customer session expired. Reconnect support.' }) }
+  if (response.status === 401 && authenticated && generation === this._generation) {
+    const wasOpened = this.opened
+    this.shutdown()
+    if (wasOpened) this.emit('closed', {})
+    this.emit('error', { message: 'Your customer session expired. Reconnect support.' })
+  }
   if (!response.ok) { const failure = new Error(result.message || (typeof result.error === 'object' ? result.error?.message : '') || (typeof result.error === 'string' ? result.error : '') || 'Support request failed (' + response.status + ').'); Object.assign(failure, { status: response.status, code: typeof result.error === 'object' ? result.error?.code : undefined }); throw failure }
   return result
 }
@@ -396,7 +403,12 @@ function startTyping(): void {
       })
       if (latest()) this.typing = typing === true
     }
-    catch { if (latest()) this.typing = false }
+    catch (error) {
+      if (!latest()) return
+      this.typing = false
+      const status = (error as { status?: number })?.status
+      if (status === 401 || status === 403 || status === 404) this.stopTyping()
+    }
     finally {
       if (latest()) {
         pending = undefined
@@ -470,7 +482,13 @@ async function refreshCsat(review = false): Promise<void> {
   }
   catch (failure) {
     if (generation !== this._generation || conversation !== this.conversationId || (failure instanceof Error && failure.name === 'AbortError')) return
-    if ((failure as Error & { status?: number }).status === 401) { this.shutdown(); this.emit('error', { message: 'Your customer session expired. Reconnect support.' }); return }
+    if ((failure as Error & { status?: number }).status === 401) {
+      const wasOpened = this.opened
+      this.shutdown()
+      if (wasOpened) this.emit('closed', {})
+      this.emit('error', { message: 'Your customer session expired. Reconnect support.' })
+      return
+    }
     if (this.csatOffer.revision) this.csatNotice = failure instanceof Error ? failure.message : 'Feedback could not be refreshed. Your draft is unchanged.'
   }
   finally { if (generation === this._generation && conversation === this.conversationId) this._csatRefreshing = false }
@@ -495,7 +513,13 @@ async function submitCsat(event: Event): Promise<void> {
   catch (failure) {
     if (generation !== this._generation || conversation !== this.conversationId || (failure instanceof Error && failure.name === 'AbortError')) return
     const error = failure as Error & { status?: number, code?: string }
-    if (error.status === 401) { this.shutdown(); this.emit('error', { message: 'Your customer session expired. Reconnect support.' }); return }
+    if (error.status === 401) {
+      const wasOpened = this.opened
+      this.shutdown()
+      if (wasOpened) this.emit('closed', {})
+      this.emit('error', { message: 'Your customer session expired. Reconnect support.' })
+      return
+    }
     this.csatNotice = error.message || 'Feedback could not be saved. Retry with the same score and comment.'
     if (error.code === 'csat_question_changed') this.csatChanged = true
     if (error.code === 'csat_already_answered' || error.code === 'csat_unavailable') { this.csatPending = false; await this.refreshCsat() }

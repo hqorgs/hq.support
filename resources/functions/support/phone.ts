@@ -46,7 +46,7 @@ export function createPhone() {
     },
   })
   async function refresh(showLoading = true) {
-    if (!workspace.project() || refreshing || workspace.pending()) return
+    if (disposed || !workspace.project() || refreshing || workspace.pending()) return
     refreshing = true
     const current = ++revision
     if (showLoading) workspace.loading.set(true)
@@ -92,8 +92,13 @@ export function createPhone() {
   }
   async function boot() {
     await workspace.boot()
+    if (disposed) return
     await refresh()
-    timer = setInterval(() => { if (!workspace.loading() && !workspace.pending()) void refresh(false) }, 5000)
+    if (disposed) return
+    clearInterval(timer)
+    timer = setInterval(() => {
+      if ((typeof document === 'undefined' || document.visibilityState !== 'hidden') && !workspace.loading() && !workspace.pending()) void refresh(false)
+    }, 5000)
   }
   async function enable() {
     if (!canEnable()) return

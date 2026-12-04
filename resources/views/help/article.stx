@@ -26,5 +26,5 @@ onDestroy(() => abort?.abort())
 </script>
 @extends('default')
 @section('content')
-<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Article</a><h1 class="mt-6">{{ article()?.title || 'Help article' }}</h1><p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p></header><p :if="pending()" role="status" class="availability">Loading the published article...</p><p :if="error()" role="alert" class="auth-error">{{ error() }}</p><article :if="article()" class="public-article-body">{{ article()?.body }}</article></div>
+<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Article</a><h1 class="mt-6">{{ article()?.title || 'Help article' }}</h1><p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p></header><p :if="pending()" role="status" class="availability">Loading the published article...</p><p :if="error()" role="alert" class="auth-error">{{ error() }}</p><article :if="article()" class="public-article-body" :lang="article()?.locale" dir="auto">{{ article()?.body }}</article></div>
 @endsection

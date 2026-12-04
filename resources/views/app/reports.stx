@@ -44,7 +44,7 @@ onDestroy(() => workspace.destroy())
             <th scope="row">{{ item.label }}</th>
             <td :for="metric in [item.firstReply, item.followUpReply, item.resolution]">
               {{ reports.duration(metric.averageMs) }}
-              <span :if="metric.samples > 0" class="field-help block">{{ metric.samples.toLocaleString() }} {{ metric.samples === 1 ? 'sample' : 'samples' }}</span>
+              <span :if="metric.samples > 0" class="block field-help">{{ metric.samples.toLocaleString() }} {{ metric.samples === 1 ? 'sample' : 'samples' }}</span>
             </td>
           </tr>
         </tbody>

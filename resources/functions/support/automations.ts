@@ -40,7 +40,7 @@ export function createAutomations() {
   const json = state('')
   const nodeBaseline = state('')
   const nodeSnapshot = () => JSON.stringify([nodeType(), next(), text(), seconds(), assignee(), tag(), nodeTitle(), status(), conditionField(), operator(), comparison(), yes(), no(), tool(), attributeKey(), attributeValue()])
-  const nodeDirty = derived(() => !!nodeId() && nodeSnapshot() !== nodeBaseline())
+  const nodeDirty = derived(() => editorOpen() && !!nodeId() && nodeSnapshot() !== nodeBaseline())
   const definition = () => ({ start: start(), nodes: nodes() })
   const snapshot = () => JSON.stringify({ name: name(), event: event(), definition: definition() })
   const dirty = derived(() => editorOpen() && snapshot() !== baseline())
@@ -124,23 +124,24 @@ export function createAutomations() {
     workflows.update(items => [result.workflow, ...items.filter(row => String(row.id) !== String(result.workflow.id))]); select(result.workflow); workspace.notice.set('Draft saved. Publish it when it is ready to handle new events.')
   }
   async function publish() {
-    if (!selected() || dirty() || !executionAvailable() || workspace.pending()) return
+    if (!workspace.canManage() || !selected() || dirty() || !executionAvailable() || workspace.pending()) return
     const result = await workspace.run(() => workspace.request(workspace.projectPath(`/automations/${selected()!.id}/publish`), { method: 'POST', body: '{}' }), workspace.pending)
     if (!result?.workflow) return
     workflows.update(items => items.map(row => String(row.id) === String(result.workflow.id) ? result.workflow : row)); select(result.workflow); workspace.notice.set(`Version ${result.version} published. Future matching events use this saved version.`)
   }
   async function pause() {
-    if (!selected() || workspace.pending()) return
+    if (!workspace.canManage() || !selected() || workspace.pending()) return
     const item = selected()!
     const result = await workspace.run(() => workspace.request(workspace.projectPath(`/automations/${item.id}/pause`), { method: 'POST', body: '{}' }), workspace.pending)
     if (!result) return
     const updated = { ...item, enabled: false }; workflows.update(items => items.map(row => String(row.id) === String(item.id) ? updated : row)); selected.set(updated); workspace.notice.set('Workflow paused. Already recorded runs remain visible in history.')
   }
   async function viewRun(run: Run) {
+    if (workspace.pending()) return
     const result = await workspace.run(() => workspace.request(workspace.projectPath(`/automation-runs/${run.id}`)), workspace.pending)
     if (result) runDetail.set(result)
   }
-  async function changeProject() { selected.set(null); editorOpen.set(false); nodes.set([]); runs.set([]); runDetail.set(null); baseline.set(''); await load() }
-  function discard() { if (selected()) select(selected()); else editorOpen.set(false) }
+  async function changeProject() { selected.set(null); editorOpen.set(false); nodes.set([]); nodeId.set(''); nodeBaseline.set(''); runs.set([]); runDetail.set(null); baseline.set(''); await load() }
+  function discard() { if (selected()) select(selected()); else { editorOpen.set(false); nodeId.set(''); nodeBaseline.set('') } }
   return { workspace, agents, nodeDirty, discardNode, workflows, selected, name, event, start, nodes, nodeId, nodeType, next, text, seconds, assignee, tag, nodeTitle, status, conditionField, operator, comparison, yes, no, tool, attributeKey, attributeValue, nodeTypes, json, editorOpen, executionAvailable, dirty, runs, runDetail, load, boot, select, selectNode, addNode, removeNode, applyNode, applyJson, save, publish, pause, viewRun, changeProject, discard }
 }

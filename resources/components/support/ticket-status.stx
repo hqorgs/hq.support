@@ -69,6 +69,11 @@ function clear() {
 }
 
 async function request(id = '', cursor = '') {
+  if (this.apiUrl && !/^https?:\/\//.test(this.apiUrl)) {
+    this.notice = 'Support URL must use HTTP or HTTPS.'
+    this.emit('error', { message: this.notice })
+    return
+  }
   this._abort?.abort()
   const controller = new AbortController()
   this._abort = controller
@@ -84,9 +89,10 @@ async function request(id = '', cursor = '') {
     if (this.historyStatus) search.set('status', this.historyStatus)
     if (cursor) search.set('cursor', cursor)
     const suffix = id ? '/' + encodeURIComponent(id) : search.size ? '?' + search.toString() : ''
-    const response = await fetch(this.apiUrl.replace(/\/$/, '') + path + suffix, { credentials: 'omit', referrerPolicy: 'origin', signal: controller.signal, headers: { Authorization: 'Bearer ' + this.sessionToken } })
-    const data: TicketResponse = await response.json()
+    const response = await fetch(this.apiUrl.replace(/\/$/, '') + path + suffix, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'origin', signal: controller.signal, headers: { Authorization: 'Bearer ' + this.sessionToken } })
+    const data: TicketResponse = await response.json().catch(() => ({}))
     if (!isCurrent()) return
+    if (response.status === 401) this.sessionToken = ''
     if (!response.ok) throw new Error(data.error?.message || data.message || 'Tickets could not be loaded.')
 
     if (id) {
@@ -170,9 +176,18 @@ async function loadMore() {
     this.shadowRoot?.getElementById('ticket-row-' + ticketId)?.focus()
 }
 
+function editFollowUp(event: Event) {
+  if (event.target instanceof HTMLTextAreaElement) this.followUpDraft = event.target.value
+}
+
 async function submitFollowUp(event: Event) {
   event.preventDefault()
   if (!(event.target instanceof HTMLFormElement) || this.pending || !this.ticket.shared || !this.ticket.id) return
+  if (this.apiUrl && !/^https?:\/\//.test(this.apiUrl)) {
+    this.notice = 'Support URL must use HTTP or HTTPS.'
+    this.emit('error', { message: this.notice })
+    return
+  }
   const form = new FormData(event.target)
   this.followUpDraft = String(form.get('follow-up') || '')
   const body = this.followUpDraft.trim()
@@ -189,12 +204,13 @@ async function submitFollowUp(event: Event) {
   try {
     const path = '/api/widget/projects/' + encodeURIComponent(this.projectId) + '/tickets/' + encodeURIComponent(ticket) + '/follow-ups'
     const response = await fetch(this.apiUrl.replace(/\/$/, '') + path, {
-      method: 'POST', credentials: 'omit', referrerPolicy: 'origin', signal: controller.signal,
+      method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'origin', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.sessionToken },
       body: JSON.stringify({ body, idempotencyKey: this._followUp.idempotencyKey }),
     })
-    const data: TicketResponse = await response.json()
+    const data: TicketResponse = await response.json().catch(() => ({}))
     if (!isCurrent()) return
+    if (response.status === 401) this.sessionToken = ''
     if (!response.ok || !data.conversationId) throw new Error(data.error?.message || data.message || 'Your follow-up could not be sent.')
     this.followUpDraft = ''
     this._followUp = undefined
@@ -239,7 +255,7 @@ function onDisconnect() {
         @if(this.ticket.description)<p class="description">{{ this.ticket.description }}</p>@endif
         @if(this.ticket.shared)
           <form class="history-search" @submit.prevent="submitFollowUp">
-            <label>Ask about this ticket<textarea name="follow-up" required maxlength="20000" rows="3">{{ this.followUpDraft }}</textarea></label>
+            <label>Ask about this ticket<textarea name="follow-up" required maxlength="20000" rows="3" @input="editFollowUp">{{ this.followUpDraft }}</textarea></label>
             <button type="submit" :disabled="this.pending">Send follow-up</button>
           </form>
         @endif
@@ -257,10 +273,10 @@ function onDisconnect() {
           <label>Search shared tickets<input type="search" name="q" maxlength="120" value="{{ this.historyQuery }}"></label>
           <label>Ticket status
             <select name="status">
-              <option value="" :selected="!this.historyStatus">All statuses</option>
-              <option value="open" :selected="this.historyStatus === 'open'">Open</option>
-              <option value="pending" :selected="this.historyStatus === 'pending'">Pending</option>
-              <option value="resolved" :selected="this.historyStatus === 'resolved'">Resolved</option>
+              @if(!this.historyStatus)<option value="" selected>All statuses</option>@else<option value="">All statuses</option>@endif
+              @if(this.historyStatus === 'open')<option value="open" selected>Open</option>@else<option value="open">Open</option>@endif
+              @if(this.historyStatus === 'pending')<option value="pending" selected>Pending</option>@else<option value="pending">Pending</option>@endif
+              @if(this.historyStatus === 'resolved')<option value="resolved" selected>Resolved</option>@else<option value="resolved">Resolved</option>@endif
             </select>
           </label>
           <button type="submit" :disabled="this.pending">Filter tickets</button>

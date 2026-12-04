@@ -40,7 +40,7 @@ export function createTicketSharing(workspace: ReturnType<typeof createSupportCo
   }
 
   async function createOrganization() {
-    if (!workspace.canManage() || workspace.pending()) return
+    if (!workspace.canManage() || workspace.pending() || !name().trim()) return
     const current = workspace.project()
     const result = await workspace.run(() => workspace.request(workspace.projectPath('/ticket-organizations'), { method: 'POST', body: JSON.stringify({ name: name() }) }), workspace.pending)
     if (!result || workspace.project() !== current) return

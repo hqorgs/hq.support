@@ -42,8 +42,8 @@ export function createCustomerSatisfaction() {
   async function save() {
     if (!workspace.ready() || !workspace.canManage() || workspace.pending() || !base() || conflict()) return
     if (!question().trim() || question().length > 160) { settingsError.set('The question must contain 1 to 160 characters.'); return }
-    const version = generation, project = workspace.project()
-    workspace.pending.set(true); settingsError.set(''); workspace.notice.set('')
+    const version = ++generation, project = workspace.project()
+    workspace.loading.set(false); workspace.pending.set(true); settingsError.set(''); workspace.notice.set('')
     try {
       const result = await workspace.request(workspace.projectPath('/csat-settings'), { method: 'PATCH', body: JSON.stringify({ enabled: enabled(), question: question(), expectedRevision: base()!.revision }) })
       if (disposed || version !== generation || project !== workspace.project()) return

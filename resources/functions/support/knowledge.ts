@@ -73,15 +73,12 @@ export function createKnowledge() {
     baseline.set(snapshot())
     workspace.notice.set('')
     if (article) {
-      try {
-        const results = await Promise.allSettled([workspace.request(workspace.projectPath(`/knowledge/${encodeURIComponent(article.id)}/revisions`)), workspace.request(workspace.projectPath(`/knowledge/${encodeURIComponent(article.id)}/index`))])
-        if (disposed || current !== selectionVersion || project !== workspace.project()) return
-        if (results[0].status === 'fulfilled') revisions.set(results[0].value.revisions || [])
-        else workspace.error.set(results[0].reason instanceof Error ? results[0].reason.message : 'Revisions could not be loaded.')
-        if (results[1].status === 'fulfilled') indexStatus.set(results[1].value)
-        else indexError.set(results[1].reason instanceof Error ? results[1].reason.message : 'Index status could not be loaded.')
-      }
-      catch (failure) { workspace.error.set(failure instanceof Error ? failure.message : 'Revisions could not be loaded.') }
+      const results = await Promise.allSettled([workspace.request(workspace.projectPath(`/knowledge/${encodeURIComponent(article.id)}/revisions`)), workspace.request(workspace.projectPath(`/knowledge/${encodeURIComponent(article.id)}/index`))])
+      if (disposed || current !== selectionVersion || project !== workspace.project()) return
+      if (results[0].status === 'fulfilled') revisions.set(results[0].value.revisions || [])
+      else workspace.error.set(results[0].reason instanceof Error ? results[0].reason.message : 'Revisions could not be loaded.')
+      if (results[1].status === 'fulfilled') indexStatus.set(results[1].value)
+      else indexError.set(results[1].reason instanceof Error ? results[1].reason.message : 'Index status could not be loaded.')
     }
   }
   async function changeProject() { selectionVersion++; capabilityVersion++; editorOpen.set(false); selected.set(null); revisions.set([]); indexStatus.set(null); indexError.set(''); capabilities.set(null); articles.set([]); baseline.set(''); await Promise.allSettled([load(), refreshCapabilities()]) }
@@ -93,7 +90,7 @@ export function createKnowledge() {
     const path = original ? `/knowledge/${encodeURIComponent(original.id)}` : importMode() !== 'text' ? '/knowledge/import' : '/knowledge'
     const result = await workspace.run(() => workspace.request(workspace.projectPath(path), { method: original ? 'PATCH' : 'POST', body: JSON.stringify({ ...values, ...(original ? { revision: original.revision } : {}) }) }), workspace.pending)
     if (!result?.article) return
-    articles.update(items => [result.article, ...items.filter(row => row.id !== result.article.id)])
+    articles.update(items => [result.article, ...items.filter(row => String(row.id) !== String(result.article.id))])
     await select(result.article)
     workspace.notice.set('Article saved. Revision history is up to date.'); await refreshCapabilities()
   }

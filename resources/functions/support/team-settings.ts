@@ -39,7 +39,14 @@ export function createTeamSettings() {
     if (!inboxTeam()) inboxTeam.set(String(teams().find(row => row.active)?.id || ''))
     if (!agentUser()) { agentUser.set(self()); selectAgent() }
   }
-  async function boot() { await workspace.boot(); if (!workspace.ready()) return; const data = await workspace.run(() => workspace.request('/api/support/me')); if (!data || disposed) return; self.set(String(data.user.id)); await load() }
+  async function boot() {
+    await workspace.boot()
+    if (!workspace.ready() || disposed) return
+    const currentUser = workspace.user()
+    if (!currentUser) return
+    self.set(String(currentUser.id))
+    await load()
+  }
   async function mutate(path: string, input: unknown, message: string, admin = true) {
     if (!workspace.ready() || workspace.pending() || (admin && !workspace.canManage())) return false
     workspace.notice.set('')

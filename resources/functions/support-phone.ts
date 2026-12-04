@@ -45,7 +45,7 @@ export function createSupportPhone(options: { token: () => Promise<{ token: stri
     accept() { call?.accept() },
     reject() { call?.reject(); call = undefined; state({ status: device ? 'ready' : 'offline' }) },
     disconnect() { call?.disconnect(); call = undefined; state({ status: device ? 'ready' : 'offline' }) },
-    mute(muted: boolean) { call?.mute(muted); if (call) state({ status: 'connected', callId: call.customParameters.get('call'), muted }) },
+    mute(muted: boolean) { call?.mute(muted); if (call) state({ status: 'connected', callId: call.customParameters.get('call') || call.parameters.CallSid, muted }) },
     destroy() { generation++; call?.disconnect(); call = undefined; device?.destroy(); device = undefined; state({ status: 'offline' }) },
   }
 }

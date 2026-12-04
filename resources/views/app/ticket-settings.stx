@@ -65,7 +65,7 @@ onDestroy(() => workspace.destroy())
 @extends('console')
 @section('content')
 <header class="console-heading"><div><a href="/app/tickets" class="text-xs console-link">Tickets / Configuration</a><h1>Forms and response targets</h1><p>Give each request the right context and working hours. New definitions apply to future tickets; existing snapshots are preserved.</p></div><div class="project-picker"><label for="configuration-project">Project</label><select id="configuration-project" x-model="project" @change="loadProject()" :disabled="workspace.pending() || workspace.loading()"><option value="">Select a project</option><option :for="item in workspace.projects()" :value="item.public_id">{{ item.name }}</option></select></div></header>
-<p :if="workspace.error()" class="console-error" role="alert">{{ workspace.error() }}</p><p :if="workspace.notice()" class="console-notice" role="status">{{ workspace.notice() }}</p><p :if="workspace.loading()" class="console-loading">Loading ticket configuration...</p>
+<p :if="workspace.error()" class="console-error" role="alert">{{ workspace.error() }}</p><p :if="workspace.notice()" class="console-notice" role="status">{{ workspace.notice() }}</p><p :if="workspace.loading()" class="console-loading" role="status">Loading ticket configuration...</p>
 <div class="console-toolbar" aria-label="Ticket configuration sections"><button type="button" class="button button-outline" :aria-pressed="config.tab() === 'types'" @click="config.tab.set('types')">Ticket types</button><button type="button" class="button button-outline" :aria-pressed="config.tab() === 'calendars'" @click="config.tab.set('calendars')">Business calendars</button><button type="button" class="button button-outline" :aria-pressed="config.tab() === 'policies'" @click="config.tab.set('policies')">SLA policies</button><button :if="workspace.canManage()" type="button" class="button button-outline" :aria-pressed="config.tab() === 'sharing'" @click="showSharing()">Ticket sharing</button><button :if="config.tab() !== 'sharing'" type="button" class="text-button" @click="config.load()" :disabled="workspace.pending() || workspace.loading()">Refresh definitions</button></div>
 <p :if="!workspace.canManage() && workspace.ready()" class="capability-note">Owners and admins can create definitions. Your agent account can view the configuration.</p>
 <section :if="config.tab() === 'types'" class="editor-grid"><aside class="resource-list" aria-label="Configured ticket types"><details :for="type in config.types()" class="p-4 border-[#e1e8e2] border-b"><summary class="cursor-pointer"><strong>{{ type.name }}</strong><span>{{ type.kind }} / {{ config.policyLabel(type.sla_policy_id) }}</span></summary><dl class="mt-4 field-help"><div :for="field in type.fields"><dt>{{ field.label }} / {{ field.key }}</dt><dd>{{ field.type }} / {{ field.visibility }} / {{ field.required ? 'Required' : 'Optional' }}{{ field.default !== undefined ? ' / Has default' : '' }}</dd></div></dl><p class="mt-4 field-help">States: {{ config.stateLabels(type) }}</p><button :if="workspace.canManage()" type="button" class="mt-4 text-button" @click="config.copyType(type)" :disabled="workspace.pending()">Use as template</button></details><p :if="config.types().length === 0" class="empty-list">No typed forms yet. Standard customer tickets remain available without an SLA.</p></aside>
@@ -86,7 +86,7 @@ onDestroy(() => workspace.destroy())
       <form @submit.prevent="sharing.createOrganization()">
         <label for="ticket-org-name">Organization name</label>
         <input id="ticket-org-name" x-model="organizationName" required maxlength="120">
-        <button type="submit" class="button button-teal mt-2" :disabled="workspace.pending()">Create organization</button>
+        <button type="submit" class="mt-2 button button-teal" :disabled="workspace.pending()">Create organization</button>
       </form>
       <div class="mt-5">
         <label for="ticket-org-selected">Manage members</label>
@@ -104,15 +104,15 @@ onDestroy(() => workspace.destroy())
       <form :if="selectedOrganization()" class="mt-4" @submit.prevent="sharing.findCustomers()">
         <label for="ticket-org-search">Find a customer by name or email</label>
         <input id="ticket-org-search" x-model="customerSearch" type="search" required minlength="2" maxlength="120">
-        <button type="submit" class="button button-outline mt-2" :disabled="workspace.pending()">Search customers</button>
+        <button type="submit" class="mt-2 button button-outline" :disabled="workspace.pending()">Search customers</button>
       </form>
       <form :if="selectedOrganization() && sharing.customers().length" class="mt-4" @submit.prevent="sharing.changeCustomer(selectedCustomer(), true)">
         <label for="ticket-org-customer">Customer to add</label>
-        <select id="ticket-org-customer" x-model="selectedCustomer" required>
+        <select id="ticket-org-customer" x-model="selectedCustomer" required :disabled="workspace.pending()">
           <option value="">Choose a customer</option>
           <option :for="customer in sharing.customers()" :value="String(customer.id)">{{ customer.name }} {{ customer.email }}</option>
         </select>
-        <button type="submit" class="button button-teal mt-2" :disabled="workspace.pending()">Add member</button>
+        <button type="submit" class="mt-2 button button-teal" :disabled="workspace.pending()">Add member</button>
       </form>
     </div>
   </article>
@@ -123,7 +123,7 @@ onDestroy(() => workspace.destroy())
       <form @submit.prevent="sharing.loadGrants()">
         <label for="sharing-ticket-id">Ticket number</label>
         <input id="sharing-ticket-id" type="text" inputmode="numeric" x-model="sharedTicketId" pattern="[1-9][0-9]*" required @input="sharing.clearGrants()">
-        <button type="submit" class="button button-outline mt-2" :disabled="workspace.pending()">Review grants</button>
+        <button type="submit" class="mt-2 button button-outline" :disabled="workspace.pending()">Review grants</button>
       </form>
       <ul class="mt-4">
         <li :for="organization in sharing.grants()" class="flex gap-3 items-center justify-between py-2">
@@ -133,11 +133,11 @@ onDestroy(() => workspace.destroy())
       </ul>
       <form class="mt-4" @submit.prevent="sharing.changeGrant(grantOrganization(), true)">
         <label for="sharing-organization">Share with an organization</label>
-        <select id="sharing-organization" x-model="grantOrganization" required>
+        <select id="sharing-organization" x-model="grantOrganization" required :disabled="workspace.pending()">
           <option value="">Choose an organization</option>
           <option :for="organization in sharing.organizations()" :value="String(organization.id)">{{ organization.name }}</option>
         </select>
-        <button type="submit" class="button button-teal mt-2" :disabled="workspace.pending() || !sharedTicketId()">Share ticket</button>
+        <button type="submit" class="mt-2 button button-teal" :disabled="workspace.pending() || !sharedTicketId()">Share ticket</button>
       </form>
     </div>
   </article>

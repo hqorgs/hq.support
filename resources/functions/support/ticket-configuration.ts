@@ -21,10 +21,19 @@ export function createTicketConfiguration() {
   const policyName = state(''), calendarId = state(''), firstMinutes = state('60'), resolutionMinutes = state('480'), pauseStates = state('pending'), escalationAssignee = state('')
   const days = [{ key: 0, name: 'Sun' }, { key: 1, name: 'Mon' }, { key: 2, name: 'Tue' }, { key: 3, name: 'Wed' }, { key: 4, name: 'Thu' }, { key: 5, name: 'Fri' }, { key: 6, name: 'Sat' }]
   let selectedProject = ''
+  function clearState() {
+    types.set([]); calendars.set([]); policies.set([]); agents.set([])
+    fields.set([]); states.set([]); name.set(''); kind.set('customer'); policyId.set(''); opensConversation.set(false)
+    editingField.set(false); editingState.set(false); editingWindow.set(false)
+    calendarName.set(''); timeZone.set('UTC'); holidays.set(''); windows.set([{ weekdays: [1, 2, 3, 4, 5], start: '09:00', end: '17:00' }])
+    policyName.set(''); calendarId.set(''); firstMinutes.set('60'); resolutionMinutes.set('480'); pauseStates.set('pending'); escalationAssignee.set('')
+  }
   async function load() {
+    if (selectedProject !== workspace.project()) {
+      clearState()
+      selectedProject = workspace.project()
+    }
     if (!workspace.project()) return
-    if (selectedProject && selectedProject !== workspace.project()) { fields.set([]); states.set([]); name.set(''); kind.set('customer'); policyId.set(''); opensConversation.set(false); editingField.set(false); editingState.set(false); editingWindow.set(false); calendarId.set(''); escalationAssignee.set('') }
-    selectedProject = workspace.project()
     const current = selectedProject
     const result = await workspace.run(async () => {
       const results = await Promise.allSettled([workspace.request(workspace.projectPath('/ticket-configuration')), workspace.request(workspace.projectPath('/agents'))])

@@ -97,13 +97,20 @@ async function ticketSlaTimings(scope: unknown[], through: number): Promise<SlaR
 export async function projectReports(project: Row, through: number) {
   await ensureDatabaseConfigLoaded()
   const scope = [project.workspace_id, project.id]
-  const consolidation = await one('SELECT COUNT(*) AS total, COUNT(CASE WHEN undone_at IS NULL THEN 1 END) AS active FROM support_conversation_merges WHERE workspace_id = ? AND project_id = ?', scope)
+  const [consolidation, conversations, messages, tickets, timings, slaTimings] = await Promise.all([
+    one('SELECT COUNT(*) AS total, COUNT(CASE WHEN undone_at IS NULL THEN 1 END) AS active FROM support_conversation_merges WHERE workspace_id = ? AND project_id = ?', scope),
+    query('SELECT status, COUNT(*) AS total FROM support_conversations WHERE workspace_id = ? AND project_id = ? GROUP BY status', scope),
+    query('SELECT author_type, COUNT(*) AS total FROM support_messages WHERE workspace_id = ? AND project_id = ? GROUP BY author_type', scope),
+    query('SELECT status, COUNT(*) AS total FROM support_tickets WHERE workspace_id = ? AND project_id = ? GROUP BY status', scope),
+    responseTimings(scope, through),
+    ticketSlaTimings(scope, through),
+  ])
   return {
-    conversations: await query('SELECT status, COUNT(*) AS total FROM support_conversations WHERE workspace_id = ? AND project_id = ? GROUP BY status', scope),
+    conversations,
     consolidations: { total: Number(consolidation?.total ?? 0), active: Number(consolidation?.active ?? 0) },
-    messages: await query('SELECT author_type, COUNT(*) AS total FROM support_messages WHERE workspace_id = ? AND project_id = ? GROUP BY author_type', scope),
-    tickets: await query('SELECT status, COUNT(*) AS total FROM support_tickets WHERE workspace_id = ? AND project_id = ? GROUP BY status', scope),
-    ...await responseTimings(scope, through),
-    slaTimings: await ticketSlaTimings(scope, through),
+    messages,
+    tickets,
+    ...timings,
+    slaTimings,
   }
 }

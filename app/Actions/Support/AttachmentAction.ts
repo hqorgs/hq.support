@@ -9,7 +9,9 @@ async function handle(request: RequestInstance, operation: 'upload' | 'download'
   let origin: string | null = null
   try {
     const reference = request.getParam('project')
-    const project = widget ? await findProject(reference) : await agentProject(Number((await request.user())?.id), reference)
+    const account = widget ? undefined : await request.user()
+    if (!widget && !account) fail(401, 'unauthorized', 'Sign in to continue.')
+    const project = widget ? await findProject(reference) : await agentProject(Number(account!.id), reference)
     if (widget) origin = requireWidgetOrigin(request, project.allowed_origins)
     const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') || '')?.[1] || ''
     const person = widget ? await customer(project, bearer) : undefined

@@ -9,7 +9,9 @@ export function workflowAction(operation: 'list' | 'create' | 'draft' | 'publish
     name: `Support workflow ${operation}`, apiResponse: false, method: ['list', 'runs', 'run'].includes(operation) ? 'GET' : 'POST',
     async handle(request) {
       try {
-        const userId = Number((await request.user())?.id), project = await agentProject(userId, request.getParam('project'))
+        const account = await request.user()
+        if (!account) fail(401, 'unauthorized', 'Sign in to continue.')
+        const userId = Number(account.id), project = await agentProject(userId, request.getParam('project'))
         const input = object(request.all()), id = request.getParam('id')
         if (operation === 'list') return { ...await listWorkflows(project) }
         if (operation === 'create') return Response.json({ workflow: await createWorkflow(project, input, userId) }, { status: 201 })

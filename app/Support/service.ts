@@ -46,14 +46,18 @@ export async function agentProject(userId: number, reference: string, roles?: st
   return row
 }
 export async function keyProject(reference: string, key: string, scope: 'read' | 'write'): Promise<Row> {
+  if (!key) fail(401, 'unauthorized', 'A valid project key is required.')
   const row = await project(reference)
-  const token = await one(`SELECT * FROM support_api_keys WHERE project_id = ? AND digest = ? AND scope IN (${scope === 'read' ? "'read', 'write'" : "'write'"}) AND revoked_at = 0`, [row.id, digest(key)])
+  const token = await one(`SELECT * FROM support_api_keys WHERE workspace_id = ? AND project_id = ? AND digest = ? AND scope IN (${scope === 'read' ? "'read', 'write'" : "'write'"}) AND revoked_at = 0`, [row.workspace_id, row.id, digest(key)])
   if (!token) fail(401, 'unauthorized', 'A valid project key is required.')
   return row
 }
 export async function readPrincipal(key: string) {
+  if (!key) return null
   const token = await one("SELECT * FROM support_api_keys WHERE digest = ? AND scope = 'read' AND revoked_at = 0", [digest(key)])
-  return token ? { owner: String(token.workspace_id), project: String((await one('SELECT public_id FROM support_projects WHERE id = ?', [token.project_id]))?.public_id) } : null
+  if (!token) return null
+  const projectRow = await one('SELECT public_id FROM support_projects WHERE id = ? AND workspace_id = ?', [token.project_id, token.workspace_id])
+  return projectRow ? { owner: String(token.workspace_id), project: String(projectRow.public_id) } : null
 }
 export async function createWorkspace(user: { id: number, email: string }, name: string) {
   return await db.transaction(async () => {
@@ -83,7 +87,14 @@ export async function invite(workspaceId: number, email: unknown, role: unknown 
   return await workspaceTransaction(workspaceId, async () => {
     const owner = await entitled(workspaceId)
     const existing = await one('SELECT * FROM support_memberships WHERE workspace_id = ? AND email = ?', [workspaceId, address])
-    if (existing) return existing
+    if (existing) {
+      if (['active', 'pending'].includes(String(existing.status))) return existing
+      const count = Number((await one("SELECT COUNT(*) AS count FROM support_memberships WHERE workspace_id = ? AND status IN ('active', 'pending')", [workspaceId]))?.count)
+      const limit = limitsFor(owner.plan as Plan).seats
+      if (limit !== null && count >= limit) fail(402, 'seat_limit', 'Agent allowance includes pending invitations.')
+      await query("UPDATE support_memberships SET role = ?, status = 'pending', user_id = NULL, updated_at = ? WHERE id = ? AND workspace_id = ?", [role, new Date().toISOString(), existing.id, workspaceId])
+      return (await one('SELECT * FROM support_memberships WHERE id = ?', [existing.id]))!
+    }
     const count = Number((await one("SELECT COUNT(*) AS count FROM support_memberships WHERE workspace_id = ? AND status IN ('active', 'pending')", [workspaceId]))?.count)
     const limit = limitsFor(owner.plan as Plan).seats
     if (limit !== null && count >= limit) fail(402, 'seat_limit', 'Agent allowance includes pending invitations.')
@@ -120,9 +131,11 @@ export async function createSession(projectRow: Row, identity: Row) {
   })
 }
 export async function customer(projectRow: Row, token: string): Promise<Row> {
-  const session = await one('SELECT * FROM support_customer_sessions WHERE digest = ? AND project_id = ? AND expires_at > ?', [digest(token), projectRow.id, Date.now()])
+  const session = await one('SELECT * FROM support_customer_sessions WHERE digest = ? AND project_id = ? AND workspace_id = ? AND expires_at > ?', [digest(token), projectRow.id, projectRow.workspace_id, Date.now()])
   if (!session) fail(401, 'invalid_session', 'Customer session is invalid or expired.')
-  return (await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ?', [session.contact_id, projectRow.id]))!
+  const person = await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [session.contact_id, projectRow.id, projectRow.workspace_id])
+  if (!person) fail(401, 'invalid_session', 'Customer session is invalid or expired.')
+  return person
 }
 export async function usage(workspaceId: number, meter: string, period = periodOf()): Promise<number> {
   return Number((await one('SELECT used FROM support_usage WHERE workspace_id = ? AND period = ? AND meter = ?', [workspaceId, period, meter]))?.used ?? 0)
@@ -218,7 +231,8 @@ export async function detail(projectRow: Row, id: unknown, person?: Row, beforeM
   return boundedEnvelope({ ...(lastAgentReplyId === undefined ? {} : { lastAgentReplyId }), ...(merge ? { merge } : {}), attachments: attachments.items.reverse(), attachmentsNextCursor: attachments.nextCursor, conversation: person ? await customerConversationSummary(row) : summary(row, true), contact: { id: String(personRow?.id), name: String(personRow?.name), email: String(personRow?.email), externalId: String(personRow?.external_id) }, messages: messages.items.reverse(), messagesNextCursor: messages.nextCursor })
 }
 export async function createConversation(projectRow: Row, identity: Row, input: Row, person?: Row, automation?: { workflowRunId: number, automationDepth: number }, options?: { mediaOnly?: boolean, continuedFrom?: Row }) {
-  return await idempotent(projectRow, options?.continuedFrom ? `conversation-continuation:${options.continuedFrom.id}` : `conversation:${person?.id ?? identity.externalId}`, input.idempotencyKey, input, async () => {
+  const scopeId = person ? String(person.id) : text(identity.externalId, 'externalId', 255)
+  return await idempotent(projectRow, options?.continuedFrom ? `conversation-continuation:${options.continuedFrom.id}` : `conversation:${scopeId}`, input.idempotencyKey, input, async () => {
     const owner = await entitled(number(projectRow, 'workspace_id'))
     const who = person ?? await contact(projectRow, identity)
     await consume(number(projectRow, 'workspace_id'), 'conversations', limitsFor(owner.plan as Plan).conversationCeiling)
@@ -233,9 +247,10 @@ export async function reply(projectRow: Row, id: unknown, input: Row, actor: { c
   const visibility = actor.customer ? 'public' : input.visibility ?? 'public'
   if (actor.customer && input.visibility && input.visibility !== 'public') fail(403, 'forbidden', 'Customer messages must be public.')
   if (!['public', 'internal'].includes(String(visibility))) fail(422, 'invalid_input', 'Visibility must be public or internal.')
-  if (actor.customer) await conversation(projectRow, id, actor.customer)
-  return await idempotent(projectRow, `reply:${id}:${actor.customer?.id ?? actor.userId ?? 'server'}`, input.idempotencyKey, input, async () => {
-    let row = await conversation(projectRow, id, actor.customer)
+  const conversationId = identifier(id)
+  if (actor.customer) await conversation(projectRow, conversationId, actor.customer)
+  return await idempotent(projectRow, `reply:${conversationId}:${actor.customer?.id ?? actor.userId ?? 'server'}`, input.idempotencyKey, input, async () => {
+    let row = await conversation(projectRow, conversationId, actor.customer)
     if (!actor.customer) assertConversationWritable(row)
     if (actor.userId && visibility === 'public' && input.afterAgentReplyId !== undefined) {
       await member(actor.userId, Number(projectRow.workspace_id))
@@ -259,8 +274,8 @@ export async function reply(projectRow: Row, id: unknown, input: Row, actor: { c
   })
 }
 export async function track(projectRow: Row, input: Row) {
-  return await idempotent(projectRow, 'event', input.idempotencyKey, input, async () => {
-    const externalId = text(input.externalId, 'externalId', 255)
+  const externalId = text(input.externalId, 'externalId', 255)
+  return await idempotent(projectRow, `event:${externalId}`, input.idempotencyKey, input, async () => {
     const person = await one('SELECT * FROM support_contacts WHERE project_id = ? AND external_id = ?', [projectRow.id, externalId]) ?? await contact(projectRow, { externalId })
     const event = await insert('support_events', { workspace_id: projectRow.workspace_id, project_id: projectRow.id, contact_id: person.id, event: text(input.event, 'event', 200), attributes: jsonText(input.attributes) })
     await enqueue(projectRow, 'event.created', { eventId: event.id })

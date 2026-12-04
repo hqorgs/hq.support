@@ -4,7 +4,7 @@ import { fail, identifier, text } from './errors'
 import { assertConversationWritable, conversation, createConversation, enqueue, idempotent, member, object } from './service'
 import { customFieldValues, parseTicketForm, publicForm, storedJson, ticketForm } from './ticket-forms'
 import { parseBusinessHours } from './ticket-calendar'
-import { currentTicketClock, startTicketClock, transitionTicketClock } from './ticket-sla'
+import { currentTicketClock, currentTicketClocks, startTicketClock, transitionTicketClock } from './ticket-sla'
 import { sharedTicketAccess, verifiedTicketCustomer } from './ticket-organizations'
 
 export { recordTicketFirstResponse } from './ticket-sla'
@@ -83,13 +83,18 @@ export async function customerTickets(project: Row, customer: Row, search: URLSe
   return { tickets, nextCursor: rows.length > limit ? tickets.at(-1)!.id : null }
 }
 
-export async function ticketView(row: Row, customer = false): Promise<Row> {
+export async function ticketView(row: Row, customer = false, preloadedClock?: Row | null): Promise<Row> {
   const form = ticketForm(row), fields = storedJson<Row>(row.custom_fields, {})
   const allowed = new Set(form.fields.filter(field => !customer || field.visibility !== 'internal').map(field => field.key))
   const view: Row = { ...row, state: Number(row.type_id) ? row.state : row.status }; delete view.type_snapshot; delete view.custom_fields
-  const clock = await currentTicketClock(row)
+  const clock = preloadedClock === undefined ? await currentTicketClock(row) : preloadedClock
   const sla = clock ? { cycle: Number(clock.cycle), phase: clock.phase, firstDueAt: Number(clock.first_due_at), resolutionDueAt: Number(clock.resolution_due_at), firstResponseAt: Number(clock.first_response_at), resolvedAt: Number(clock.resolved_at), firstBreachedAt: Number(clock.first_breached_at), resolutionBreachedAt: Number(clock.resolution_breached_at) } : null
   return { ...view, customFields: Object.fromEntries(Object.entries(fields).filter(([key]) => allowed.has(key))), form: customer ? publicForm(form) : form, sla }
+}
+export async function ticketViews(rows: Row[], customer = false): Promise<Row[]> {
+  if (!rows.length) return []
+  const clocks = await currentTicketClocks(rows)
+  return await Promise.all(rows.map(row => ticketView(row, customer, clocks.get(`${row.id}:${row.sla_cycle}`) ?? null)))
 }
 async function scoped(project: Row, table: string, reference: unknown): Promise<Row> {
   const row = await one(`SELECT * FROM ${table} WHERE id = ? AND project_id = ? AND workspace_id = ?`, [identifier(reference), project.id, project.workspace_id])
@@ -161,8 +166,11 @@ export async function updateTicket(project: Row, reference: unknown, input: Row,
   return await workspaceTransaction(Number(project.workspace_id), async () => {
     const row = await ticket(project, reference), form = ticketForm(row)
     const stateKey = String(input.state ?? input.status ?? (Number(row.type_id) ? row.state : row.status)), state = form.states.find(state => state.key === stateKey)
-    const priority = String(input.priority ?? row.priority), assignee = input.assigneeId === undefined ? Number(row.assignee_id) : Number(input.assigneeId)
-    if (!state || !['low', 'normal', 'high', 'urgent'].includes(priority) || !Number.isSafeInteger(assignee) || assignee < 0) fail(422, 'invalid_input', 'Unknown ticket state, priority or assignee.')
+    const priority = String(input.priority ?? row.priority)
+    const rawAssignee = input.assigneeId
+    const validAssigneeInput = rawAssignee === undefined || typeof rawAssignee === 'number' || (typeof rawAssignee === 'string' && /^\d+$/.test(rawAssignee))
+    const assignee = rawAssignee === undefined ? Number(row.assignee_id) : Number(rawAssignee)
+    if (!state || !['low', 'normal', 'high', 'urgent'].includes(priority) || !validAssigneeInput || !Number.isSafeInteger(assignee) || assignee < 0) fail(422, 'invalid_input', 'Unknown ticket state, priority or assignee.')
     if (assignee) await member(assignee, Number(project.workspace_id))
     const values = customFieldValues(form, input.customFields, false, storedJson(row.custom_fields, {}))
     await transitionTicketClock(project, row, state.key, state.category, at)
@@ -178,8 +186,10 @@ export async function updateTicket(project: Row, reference: unknown, input: Row,
   })
 }
 export async function saveTicketCalendar(project: Row, input: Row): Promise<Row> {
-  const definition = parseBusinessHours(input)
-  return await insert('support_business_calendars', { workspace_id: project.workspace_id, project_id: project.id, name: text(input.name, 'name', 100), time_zone: definition.timeZone, definition: JSON.stringify(definition) })
+  return await workspaceTransaction(Number(project.workspace_id), async () => {
+    const definition = parseBusinessHours(input)
+    return await insert('support_business_calendars', { workspace_id: project.workspace_id, project_id: project.id, name: text(input.name, 'name', 100), time_zone: definition.timeZone, definition: JSON.stringify(definition) })
+  })
 }
 function minutes(value: unknown): number {
   if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 525600) fail(422, 'invalid_sla', 'SLA targets must be whole minutes from 0 through 525600. Zero disables that metric.')

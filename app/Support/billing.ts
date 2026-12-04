@@ -61,12 +61,16 @@ async function entry(workspaceId: number, reference: string, kind: string, amoun
   return await insert('support_wallet_entries', { workspace_id: workspaceId, reference, kind, amount_cents: amount, balance_cents: next, provider, provider_reference: providerReference })
 }
 
+export function isCheckoutAvailable(): boolean {
+  return Boolean(configuredGateway || (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET))
+}
+
 export async function walletOverview(userId: number, workspaceId: number) {
   await member(userId, workspaceId, ['owner', 'admin'])
   const current = await workspace(workspaceId)
   return {
     balanceCents: balance(current), currency: 'usd', minimumTopupCents: billingPolicy.minimumWalletTopupCents,
-    checkoutAvailable: Boolean(configuredGateway || (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)),
+    checkoutAvailable: isCheckoutAvailable(),
     autoTopupEnabled: false,
     dailyLimitCents: Number(current.managed_daily_cap_cents), monthlyLimitCents: Number(current.managed_monthly_cap_cents),
     spending: await walletSpending(workspaceId),
@@ -164,8 +168,10 @@ export async function receivePayment(raw: string, signature: string) {
   const metadata = event.object.metadata as Row | undefined
   // Other HQ products may share a merchant account; their signed events are not ours.
   if (paid && metadata?.service !== 'supporthq') return { received: true, ignored: true }
+  const paymentIntent = typeof event.object.payment_intent === 'string' && event.object.payment_intent.trim().length > 0 ? event.object.payment_intent.trim() : ''
+  if (refunded && !paymentIntent) return { received: true, ignored: true }
   const checkout = refunded
-    ? await one('SELECT * FROM support_billing_checkouts WHERE provider_payment = ? AND kind = ?', [event.object.payment_intent, 'topup'])
+    ? await one('SELECT * FROM support_billing_checkouts WHERE provider_payment = ? AND kind = ?', [paymentIntent, 'topup'])
     : await one('SELECT * FROM support_billing_checkouts WHERE public_id = ? AND kind = ?', [metadata?.checkout_id, 'topup'])
   if (!checkout) {
     if (refunded) return { received: true, ignored: true }
@@ -181,10 +187,11 @@ export async function receivePayment(raw: string, signature: string) {
         || event.object.client_reference_id !== String(current.workspace_id)) fail(422, 'payment_mismatch', 'Payment does not match the checkout.')
       if (current.status !== 'paid') {
         await entry(Number(current.workspace_id), `topup:${current.public_id}`, 'topup', Number(current.amount_cents), 'stripe', String(event.object.id))
-        await query("UPDATE support_billing_checkouts SET status = 'paid', provider_session = ?, provider_payment = ?, updated_at = ? WHERE id = ?", [event.object.id, typeof event.object.payment_intent === 'string' ? event.object.payment_intent : '', new Date().toISOString(), current.id])
+        await query("UPDATE support_billing_checkouts SET status = 'paid', provider_session = ?, provider_payment = ?, updated_at = ? WHERE id = ?", [event.object.id, paymentIntent, new Date().toISOString(), current.id])
       }
     }
     else {
+      if (current.status !== 'paid' || (event.object.currency !== undefined && event.object.currency !== 'usd')) return
       const total = cents(event.object.amount_refunded)
       if (total > Number(current.amount_cents)) fail(422, 'payment_mismatch', 'Refund exceeds checkout amount.')
       const delta = total - Number(current.refunded_cents)

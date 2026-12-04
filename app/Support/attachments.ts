@@ -29,9 +29,11 @@ export async function upload(project: Row, conversationId: unknown, file: File, 
   if (disk === 'public') fail(503, 'private_storage_required', 'Configure a private attachment disk.')
   const row = await workspaceTransaction(workspaceId, async () => {
     const workspace = await entitled(workspaceId), quota = limitsFor(workspace.plan as Plan)
+    if (bytes.byteLength <= 0 || (quota.fileBytes !== null && bytes.byteLength > quota.fileBytes)) fail(413, 'file_limit', 'Attachment exceeds the per-file allowance.')
     const existing = await one('SELECT * FROM support_attachments WHERE project_id = ? AND idempotency_key = ?', [project.id, key])
     if (existing) {
-      if (customer && String(existing.contact_id) !== String(customer.id)) fail(409, 'attachment_owner_conflict', 'Attachment key belongs to another uploader.')
+      const uploaderContactId = customer ? String(customer.id) : '0'
+      if (String(existing.contact_id) !== uploaderContactId) fail(409, 'attachment_owner_conflict', 'Attachment key belongs to another uploader.')
       if (existing.sha256 !== hash || Number(existing.conversation_id) !== identifier(conversationId)) fail(409, 'idempotency_conflict', 'Attachment key was used with different content.')
       if (existing.status === 'stored') return existing
       if (!['reserved', 'failed'].includes(String(existing.status))) fail(409, 'attachment_state', 'Attachment is no longer writable.')
@@ -86,12 +88,13 @@ export async function download(project: Row, id: unknown, customer?: Row) {
   return new Response(new Uint8Array(bytes).buffer, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.byteLength), 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(String(row.file_name))}`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox', 'Cache-Control': 'private, no-store' } })
 }
 
-export async function remove(project: Row, id: unknown) {
+export async function remove(project: Row, id: unknown, options: { allowMerged?: boolean } = {}) {
   const row = await attachment(project, id)
   await workspaceTransaction(Number(project.workspace_id), async () => {
     const current = await attachment(project, id)
-    if (current.status === 'stored') assertConversationWritable(await conversation(project, current.conversation_id))
-    if (!['stored', 'deleting'].includes(String(current.status)) || Number(current.lease_until) > Date.now()) fail(409, 'upload_in_progress', 'Complete or recover the upload before removing it.')
+    if (current.status === 'stored' && !options.allowMerged) assertConversationWritable(await conversation(project, current.conversation_id))
+    const expiredReservation = current.status === 'reserved' && Number(current.lease_until) <= Date.now()
+    if ((!['stored', 'deleting'].includes(String(current.status)) && !expiredReservation) || Number(current.lease_until) > Date.now()) fail(409, 'upload_in_progress', 'Complete or recover the upload before removing it.')
     await query("UPDATE support_attachments SET status = 'deleting' WHERE id = ? AND project_id = ?", [row.id, project.id])
   })
   const disk = Storage.disk(String(row.storage_disk))
@@ -101,7 +104,7 @@ export async function remove(project: Row, id: unknown) {
     const current = await one('SELECT * FROM support_attachments WHERE id = ?', [row.id])
     if (current?.status === 'deleting') {
       await query("UPDATE support_attachments SET status = 'deleted', updated_at = ? WHERE id = ?", [new Date().toISOString(), row.id])
-      await query('UPDATE support_workspaces SET storage_bytes = storage_bytes - ? WHERE id = ?', [row.bytes, project.workspace_id])
+      await query('UPDATE support_workspaces SET storage_bytes = CASE WHEN storage_bytes >= ? THEN storage_bytes - ? ELSE 0 END WHERE id = ?', [row.bytes, row.bytes, project.workspace_id])
     }
   })
   return { removed: true }

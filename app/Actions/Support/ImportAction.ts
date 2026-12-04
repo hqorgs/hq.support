@@ -11,7 +11,9 @@ export function importAction(operation: 'list' | 'upload' | 'status' | 'pause' |
     async handle(request) {
       try {
         const key = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') || '')?.[1] || ''
-        const userId = integration ? undefined : Number((await request.user())?.id)
+        const account = integration ? undefined : await request.user()
+        if (!integration && !account) fail(401, 'unauthorized', 'Sign in to continue.')
+        const userId = integration ? undefined : Number(account!.id)
         const project = integration ? await keyProject(request.getParam('project'), key, 'write') : await agentProject(userId!, request.getParam('project'), ['owner', 'admin'])
         const principal: ImportPrincipal = integration ? { kind: 'integration', keyDigest: digest(key) } : userId!
         let result: Row, status = 200

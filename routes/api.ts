@@ -44,7 +44,7 @@ route.get('/support/projects/{project}/saved-replies', supportAction('saved-repl
 route.post('/support/projects/{project}/saved-replies', supportAction('saved-replies.create', 'POST')).middleware('auth')
 route.patch('/support/projects/{project}/saved-replies/{id}', supportAction('saved-replies.update', 'PATCH')).middleware('auth')
 route.post('/support/projects/{project}/saved-replies/{id}/archive', supportAction('saved-replies.archive', 'POST')).middleware('auth')
-route.get('/support/projects/{project}/reports', supportAction('reports', 'GET')).middleware('auth')
+route.get('/support/projects/{project}/reports', supportAction('reports', 'GET')).middleware('auth').rateLimit(60, 'minute')
 route.get('/support/projects/{project}/billing', supportAction('billing', 'GET')).middleware('auth')
 route.get('/support/projects/{project}/workflows', supportAction('workflows.list', 'GET')).middleware('auth')
 route.post('/support/projects/{project}/workflows', supportAction('workflows.create', 'POST')).middleware('auth')
@@ -70,12 +70,18 @@ route.post('/widget/projects/{project}/tickets', supportAction('widget.tickets.c
 route.get('/widget/projects/{project}/tickets/{id}', supportAction('widget.tickets.detail', 'GET')).rateLimit(120, 'minute')
 route.post('/widget/projects/{project}/tickets/{id}/follow-ups', supportAction('widget.tickets.follow-up', 'POST')).skipCsrf().rateLimit(20, 'minute')
 route.options('/widget/projects/{project}/*', async (request) => {
-  const { project } = await import('../app/Support/service')
-  const origin = request.headers.get('origin')
-  const selected = await project(request.getParam('project') || '')
-  const allowed: unknown = JSON.parse(String(selected.allowed_origins))
-  if (!origin || !Array.isArray(allowed) || !allowed.includes(origin)) return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
-  return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } })
+  try {
+    const { project } = await import('../app/Support/service')
+    const origin = request.headers.get('origin')
+    if (!origin || origin === 'null') return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
+    const selected = await project(request.getParam('project') || '')
+    const allowed: unknown = JSON.parse(String(selected.allowed_origins))
+    if (!Array.isArray(allowed) || !allowed.includes(origin)) return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } })
+  }
+  catch {
+    return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
+  }
 }).skipCsrf()
 
 route.post('/cli/connect', supportAction('hq.start', 'POST')).skipCsrf().rateLimit(10, 'minute')

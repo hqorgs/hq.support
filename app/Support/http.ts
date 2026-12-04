@@ -54,7 +54,10 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     }
     if (operation === 'hq.poll') return await (await hq()).pollConnect({ url: request.url, headers: request.headers }, params.code)
     if (operation === 'hq.usage') return await (await hq()).usage({ url: request.url, headers: request.headers })
-    if (operation === 'hq.describe') return response({ connection: await (await hq()).describeConnect(params.code) })
+    if (operation === 'hq.describe') {
+      await user(request)
+      return response({ connection: await (await hq()).describeConnect(params.code) })
+    }
     if (operation === 'hq.approve') return response(await approve(params.code, text(data.confirmCode, 'confirmCode', 32), { ...await user(request), ...(data.workspaceId === undefined ? {} : { workspaceId: identifier(data.workspaceId) }) }))
     if (operation === 'me') {
       const account = await user(request)
@@ -73,10 +76,16 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     if (operation === 'invitations.accept') {
       const account = await user(request)
       if (!account.emailVerified) fail(403, 'email_verification_required', 'Verify your email before accepting a workspace invitation.')
-      const invitation = await one("SELECT * FROM support_memberships WHERE id = ? AND email = ? AND status = 'pending'", [identifier(params.id), account.email.toLowerCase()])
+      const invitationId = identifier(params.id)
+      const invitation = await one("SELECT * FROM support_memberships WHERE id = ? AND email = ? AND status = 'pending'", [invitationId, account.email.toLowerCase()])
       if (!invitation) fail(404, 'not_found', 'Invitation not found for this account.')
       await workspaceTransaction(Number(invitation.workspace_id), async () => {
-        await query("UPDATE support_memberships SET user_id = ?, status = 'active', updated_at = ? WHERE id = ? AND status = 'pending'", [account.id, new Date().toISOString(), invitation.id])
+        const current = await one("SELECT * FROM support_memberships WHERE id = ? AND workspace_id = ? AND email = ? AND status = 'pending'", [invitationId, invitation.workspace_id, account.email.toLowerCase()])
+        if (!current) fail(404, 'not_found', 'Invitation not found for this account.')
+        const existingMember = await one('SELECT id FROM support_memberships WHERE workspace_id = ? AND user_id = ? AND id <> ?', [invitation.workspace_id, account.id, current.id])
+        if (existingMember) fail(409, 'already_member', 'This account already belongs to the workspace.')
+        const updated = await query("UPDATE support_memberships SET user_id = ?, status = 'active', updated_at = ? WHERE id = ? AND workspace_id = ? AND status = 'pending' RETURNING id", [account.id, new Date().toISOString(), current.id, invitation.workspace_id])
+        if (!updated.length) fail(409, 'invitation_changed', 'Invitation is no longer pending.')
       })
       return response({ accepted: true })
     }
@@ -88,10 +97,11 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     if (widget) {
       cors = requireWidgetOrigin(request, project.allowed_origins)
       if (operation === 'widget.session') {
-        if (data.token) {
-          const contact = await support.customer(project, text(data.token, 'token', 256))
-          const session = await one('SELECT expires_at FROM support_customer_sessions WHERE digest = ?', [support.digest(String(data.token))])
-          return response({ token: data.token, expiresAt: Number(session?.expires_at), contact: { id: String(contact.id), externalId: String(contact.external_id), name: String(contact.name), email: String(contact.email) } })
+        if (data.token !== undefined && data.token !== '') {
+          const token = text(data.token, 'token', 256)
+          const contact = await support.customer(project, token)
+          const session = await one('SELECT expires_at FROM support_customer_sessions WHERE digest = ? AND project_id = ? AND workspace_id = ?', [support.digest(token), project.id, project.workspace_id])
+          return response({ token, expiresAt: Number(session?.expires_at), contact: { id: String(contact.id), externalId: String(contact.external_id), name: String(contact.name), email: String(contact.email) } })
         }
         if (!project.anonymous_enabled) fail(403, 'identity_required', 'This project requires a server-issued customer session.')
         return response(await support.createSession(project, { externalId: `anonymous:${crypto.randomUUID()}`, name: 'Visitor' }), 201)
@@ -148,19 +158,32 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     }
     else if (operation === 'keys.create') { await support.member(account!.id, Number(project.workspace_id), ['owner', 'admin']); body = await (await import('./credentials')).createProjectKeys(project, account!.id, data.idempotencyKey); status = 201 }
     else if (operation === 'projects.settings') {
-      await support.member(account!.id, Number(project.workspace_id), ['owner', 'admin'])
       if (!Array.isArray(data.allowedOrigins) || data.allowedOrigins.length > 20) fail(422, 'invalid_input', 'allowedOrigins must contain up to 20 explicit origins.')
-      const origins = data.allowedOrigins.map(value => { const url = new URL(text(value, 'origin', 255)); if (url.origin !== value || (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname))) fail(422, 'invalid_input', 'Use HTTPS origins, or localhost for development.'); return url.origin })
-      await query('UPDATE support_projects SET allowed_origins = ?, anonymous_enabled = ?, updated_at = ? WHERE id = ?', [JSON.stringify(origins), data.anonymousEnabled === true, new Date().toISOString(), project.id])
-      body = { project: await support.project(String(project.public_id)) }
+      if (data.anonymousEnabled !== undefined && typeof data.anonymousEnabled !== 'boolean') fail(422, 'invalid_input', 'anonymousEnabled must be a boolean.')
+      const origins = [...new Set(data.allowedOrigins.map(value => {
+        const raw = text(value, 'origin', 255)
+        let url: URL
+        try { url = new URL(raw) }
+        catch { fail(422, 'invalid_input', 'Use HTTPS origins, or localhost for development.') }
+        const localHttp = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
+        if (url.origin !== raw || (url.protocol !== 'https:' && !localHttp)) fail(422, 'invalid_input', 'Use HTTPS origins, or localhost for development.')
+        return url.origin
+      }))]
+      body = await workspaceTransaction(Number(project.workspace_id), async () => {
+        await support.member(account!.id, Number(project.workspace_id), ['owner', 'admin'])
+        const current = await support.project(String(project.public_id))
+        const anonymousEnabled = data.anonymousEnabled === undefined ? Boolean(current.anonymous_enabled) : data.anonymousEnabled
+        await query('UPDATE support_projects SET allowed_origins = ?, anonymous_enabled = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(origins), anonymousEnabled, new Date().toISOString(), current.id, current.workspace_id])
+        return { project: await support.project(String(current.public_id)) }
+      })
     }
     else if (operation === 'widget.ticket-types') {
       const { publicForm, storedJson } = await import('./ticket-forms')
       body = { types: (await query("SELECT * FROM support_ticket_types WHERE project_id = ? AND kind = 'customer' ORDER BY id LIMIT 100", [project.id])).map(row => ({ id: String(row.id), name: row.name, ...publicForm({ fields: storedJson(row.fields, []), states: storedJson(row.states, []) }) })) }
     }
     else if (operation === 'tickets.list') {
-      const { ticketView } = await import('./tickets')
-      body = { tickets: await Promise.all((await query('SELECT * FROM support_tickets WHERE project_id = ? ORDER BY id DESC LIMIT 100', [project.id])).map(row => ticketView(row))) }
+      const { ticketViews } = await import('./tickets')
+      body = { tickets: await ticketViews(await query('SELECT * FROM support_tickets WHERE project_id = ? AND workspace_id = ? ORDER BY id DESC LIMIT 100', [project.id, project.workspace_id])) }
     }
     else if (operation === 'widget.tickets.list') {
       body = await (await import('./tickets')).customerTickets(project, person!, new URL(request.url).searchParams)
@@ -191,8 +214,10 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     else if (operation === 'saved-replies.update') body = await (await import('./saved-replies')).changeSavedReply(project, account!.id, { type: 'update', id: params.id, input: data })
     else if (operation === 'saved-replies.archive') body = await (await import('./saved-replies')).changeSavedReply(project, account!.id, { type: 'archive', id: params.id })
     else if (operation === 'billing') {
+      await support.member(account!.id, Number(project.workspace_id), ['owner', 'admin'])
+      const { isCheckoutAvailable } = await import('./billing')
       const owner = await support.workspace(Number(project.workspace_id))
-      body = { workspace: { id: owner.id, plan: owner.plan, trialEndsAt: Number(owner.trial_ends_at), overagesEnabled: Boolean(owner.overages_enabled), spendingCapCents: Number(owner.spending_cap_cents), walletCents: Number(owner.wallet_cents) }, limits: limitsFor(owner.plan as Plan), plans, policy: billingPolicy, checkoutAvailable: false, usage: { conversations: await support.usage(Number(owner.id), 'conversations'), ai: await support.usage(Number(owner.id), 'ai'), storageBytes: Number(owner.storage_bytes) } }
+      body = { workspace: { id: owner.id, plan: owner.plan, trialEndsAt: Number(owner.trial_ends_at), overagesEnabled: Boolean(owner.overages_enabled), spendingCapCents: Number(owner.spending_cap_cents), walletCents: Number(owner.wallet_cents) }, limits: limitsFor(owner.plan as Plan), plans, policy: billingPolicy, checkoutAvailable: isCheckoutAvailable(), usage: { conversations: await support.usage(Number(owner.id), 'conversations'), ai: await support.usage(Number(owner.id), 'ai'), storageBytes: Number(owner.storage_bytes) } }
     }
     else if (operation === 'reports') body = await projectReports(project, acceptedAt)
     else if (operation === 'workflows.list') body = await listWorkflows(project)
@@ -205,7 +230,7 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
   catch (error) {
     if (error instanceof SupportError) return response({ error: { code: error.code, message: error.message } }, error.status)
     if (error instanceof RequestBodyError) return response({ error: { code: 'invalid_presence', message: 'Send a bounded JSON presence update.' } }, error.status)
-    if (error instanceof TypeError || error instanceof SyntaxError) return response({ error: { code: 'invalid_input', message: 'Request could not be parsed.' } }, 422)
+    if (error instanceof SyntaxError) return response({ error: { code: 'invalid_input', message: 'Request could not be parsed.' } }, 422)
     const errorName = error instanceof Error ? error.name : 'UnknownError'
     const sqliteDiagnostic = error instanceof SQLiteError && Number.isSafeInteger(error.errno) ? ` sqlite_errno=${error.errno}` : ''
     console.error(`[support] request failed ${errorName} operation=${operation}${sqliteDiagnostic}`)
@@ -216,7 +241,7 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
 
 export async function handle(request: RequestInstance, operation: Operation): Promise<Response> {
   const result = await handleCore(request, operation)
-  if (operation.startsWith('widget.')) {
+  if (operation.startsWith('widget.') && !result.headers.has('Access-Control-Allow-Origin')) {
     try {
       const selected = await support.project(request.getParam('project'))
       const origin = requireWidgetOrigin(request, selected.allowed_origins)

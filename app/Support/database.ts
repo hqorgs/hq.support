@@ -38,15 +38,15 @@ export function requireWorkspaceTransaction(workspaceId: number): WorkspaceTrans
 export async function query(sql: string, values: unknown[] = []): Promise<Row[]> {
   assertOperator()
   await ensureDatabaseConfigLoaded()
+  const context = workspaceContext.getStore()
+  if (context) {
+    assertActive(context)
+    return await context.handle.query(sql, values)
+  }
   let ordinal = 0
   const statement = resolvedDatabaseConfig().driver === 'postgres'
     ? sql.replace(/\?/g, () => `$${++ordinal}`)
     : sql
-  const context = workspaceContext.getStore()
-  if (context) {
-    assertActive(context)
-    return await context.handle.query(statement, values)
-  }
   return await db.unsafe(statement, values).execute()
 }
 
@@ -74,8 +74,9 @@ export async function one(sql: string, values: unknown[] = []): Promise<Row | un
 export async function insert(table: string, data: Row): Promise<Row> {
   if (!/^support_[a-z_]+$/.test(table)) throw new Error('Invalid support table')
   const now = new Date().toISOString()
-  const columns = { ...data, created_at: now, updated_at: now }
+  const columns = { created_at: now, updated_at: now, ...data }
   const keys = Object.keys(columns)
+  for (const key of keys) if (!/^[a-z][a-z0-9_]*$/.test(key)) throw new Error('Invalid support column')
   return (await query(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')}) RETURNING *`, Object.values(columns)))[0]!
 }
 

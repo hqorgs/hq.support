@@ -30,18 +30,20 @@ export default defineGates({
   gates: {
     /** Check if user can access admin area */
     'access-admin': (user: GateUser | null) => {
-      return user?.email?.endsWith('@stacksjs.com') ?? false
+      const verified = Boolean((user as { email_verified_at?: unknown } | null)?.email_verified_at)
+      return verified && (user?.email?.endsWith('@stacksjs.com') ?? false)
     },
 
     /** Check if user can edit application settings */
     'edit-settings': (user: GateUser | null) => {
-      // Add your logic here
-      return user !== null
+      const verified = Boolean((user as { email_verified_at?: unknown } | null)?.email_verified_at)
+      return verified && (user?.email?.endsWith('@stacksjs.com') ?? false)
     },
 
     /** Check if user can view dashboard */
     'view-dashboard': (user: GateUser | null) => {
-      return user !== null
+      const verified = Boolean((user as { email_verified_at?: unknown } | null)?.email_verified_at)
+      return verified && (user?.email?.endsWith('@stacksjs.com') ?? false)
     },
 
     /**

@@ -32,6 +32,7 @@ export async function customerCsat(project: Row, id: unknown, person: Row) {
   if (prior) return { available: false, reason: 'answered', response: responseView(prior) }
   const current = settingView(await setting(project))
   if (!current.enabled) return { available: false, reason: 'disabled' }
+  if (row.merged_into_id) return { available: false, reason: 'conversation_merged' }
   if (row.status !== 'closed') return { available: false, reason: 'conversation_open' }
   return { available: true, survey: { revision: current.revision, question: current.question, minimumScore: 1, maximumScore: 5 } }
 }
@@ -49,7 +50,7 @@ export async function submitCsat(project: Row, id: unknown, token: string, input
     return await idempotent(project, `csat:${person.id}:${row.id}`, key, payload, async () => {
       if (await priorResponse(project, row, person)) fail(409, 'csat_already_answered', 'This conversation already has a satisfaction response.')
       const current = settingView(await setting(project))
-      if (!current.enabled || row.status !== 'closed') fail(409, 'csat_unavailable', 'This survey is no longer accepting a response.')
+      if (!current.enabled || row.status !== 'closed' || row.merged_into_id) fail(409, 'csat_unavailable', 'This survey is no longer accepting a response.')
       if (current.revision !== revision) fail(409, 'csat_question_changed', 'The survey question changed. Refresh before responding.')
       const answer = await insert('support_csat_responses', { workspace_id: project.workspace_id, project_id: project.id, conversation_id: row.id, contact_id: person.id, setting_revision: revision, question: current.question, score: payload.score, comment: payload.comment })
       await enqueue(project, 'csat.submitted', { responseId: String(answer.id), conversationId: String(row.id), revision, score: payload.score })

@@ -41,7 +41,7 @@ export function ticketAction(operation: TicketOperation, method: 'GET' | 'POST' 
         }
         else if (operation === 'create') body = { ticket: await tickets.createTicket(project, input, undefined, clock()) }
         else if (operation === 'update') body = { ticket: await tickets.updateTicket(project, request.getParam('id'), input, clock()) }
-        else body = { tickets: await Promise.all((await query('SELECT * FROM support_tickets WHERE project_id = ? AND workspace_id = ? ORDER BY id DESC LIMIT 100', [project.id, project.workspace_id])).map(row => tickets.ticketView(row))) }
+        else body = { tickets: await tickets.ticketViews(await query('SELECT * FROM support_tickets WHERE project_id = ? AND workspace_id = ? ORDER BY id DESC LIMIT 100', [project.id, project.workspace_id])) }
         return Response.json(body, { status: method === 'POST' ? 201 : 200, headers: { 'Cache-Control': 'no-store' } })
       }
       catch (error) {

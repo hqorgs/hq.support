@@ -19,10 +19,10 @@ export async function adapter(): Promise<HqServiceAdapter<HqUser>> {
     upgradeUrl: `${base()}/pricing`,
     codes: sqlConnectCodeStore({ unsafe: (sql, values) => query(sql, values) }, { dialect: driver === 'postgres' ? 'postgres' : 'sqlite' }),
     async provision(user, request) {
-      if (user.workspaceId) await member(user.id, user.workspaceId, ['owner', 'admin'])
       let owner = user.workspaceId ? await workspace(user.workspaceId) : await one('SELECT * FROM support_workspaces WHERE owner_id = ? ORDER BY id ASC LIMIT 1', [user.id])
       if (!owner) owner = await createWorkspace(user, request.app)
       return await workspaceTransaction(Number(owner.id), async () => {
+        await member(user.id, Number(owner.id), ['owner', 'admin'])
         let project = await one('SELECT * FROM support_projects WHERE workspace_id = ? AND name = ? ORDER BY id LIMIT 1', [owner.id, request.app])
         if (!project) project = await createProject(Number(owner.id), request.app)
         await query('UPDATE support_projects SET buddy_connected_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [Date.now(), new Date().toISOString(), project.id, owner.id])

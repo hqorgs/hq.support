@@ -47,14 +47,23 @@ async function eligibility(project: Row, userId: number, teamId: number, convers
   return null
 }
 async function assignRoundRobin(project: Row, before: Row, selected: Row) {
-  const members = await query('SELECT id, user_id FROM support_team_members WHERE workspace_id = ? AND team_id = ? AND active = ? ORDER BY CASE WHEN id > ? THEN 0 ELSE 1 END, id', [project.workspace_id, selected.team_id, true, selected.last_member_id])
-  for (const candidate of members) {
-    const userId = Number(candidate.user_id)
-    if (await eligibility(project, userId, Number(selected.team_id), Number(before.id))) continue
-    await query('UPDATE support_team_inboxes SET last_member_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ?', [candidate.id, timestamp(), selected.id, project.id, project.workspace_id])
-    return userId
-  }
-  return 0
+  const candidate = await one(`
+    SELECT tm.id, tm.user_id
+    FROM support_team_members tm
+    JOIN support_teams t ON t.id = tm.team_id AND t.workspace_id = tm.workspace_id AND t.active = ?
+    JOIN support_memberships m ON m.workspace_id = tm.workspace_id AND m.user_id = tm.user_id AND m.status = 'active'
+    LEFT JOIN support_routing_agents a ON a.workspace_id = tm.workspace_id AND a.user_id = tm.user_id
+    WHERE tm.workspace_id = ? AND tm.team_id = ? AND tm.active = ?
+      AND COALESCE(a.availability, 'available') = 'available'
+      AND (SELECT COUNT(*) FROM support_conversations load
+           WHERE load.workspace_id = tm.workspace_id AND load.assignee_id = tm.user_id AND load.status = 'open' AND load.id <> ?)
+          < COALESCE(a.capacity, 10)
+    ORDER BY CASE WHEN tm.id > ? THEN 0 ELSE 1 END, tm.id
+    LIMIT 1
+  `, [true, project.workspace_id, selected.team_id, true, before.id, selected.last_member_id])
+  if (!candidate) return 0
+  await query('UPDATE support_team_inboxes SET last_member_id = ?, updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ?', [candidate.id, timestamp(), selected.id, project.id, project.workspace_id])
+  return Number(candidate.user_id)
 }
 async function writeRouting(project: Row, before: Row, values: { assigneeId: number, inboxId: number, teamId: number, status: string, snoozedUntil?: number | null }, actor: RoutingActor, reason: string) {
   const resolvedAt = values.status === 'closed' ? before.status === 'closed' ? Number(before.resolved_at || 0) : Date.now() : 0
@@ -186,7 +195,7 @@ export async function saveTeam(workspaceId: number, input: Row, userId: number, 
   })
 }
 async function releaseTeamAssignments(workspaceId: number, teamId: number, userId: number, reason: string, removedUser?: number) {
-  const rows = await query(`SELECT * FROM support_conversations WHERE workspace_id = ? AND team_id = ? AND assignee_id <> 0${removedUser ? ' AND assignee_id = ?' : ''}`, [workspaceId, teamId, ...(removedUser ? [removedUser] : [])])
+  const rows = await query(`SELECT * FROM support_conversations WHERE workspace_id = ? AND team_id = ? AND assignee_id <> 0 AND status IN ('open', 'snoozed') AND merged_into_id IS NULL${removedUser ? ' AND assignee_id = ?' : ''}`, [workspaceId, teamId, ...(removedUser ? [removedUser] : [])])
   for (const row of rows) await writeRouting({ id: row.project_id, workspace_id: workspaceId }, row, { assigneeId: 0, inboxId: Number(row.inbox_id), teamId, status: String(row.status) }, { userId, source: 'configuration' }, reason)
 }
 export async function saveTeamMember(workspaceId: number, teamId: unknown, input: Row, actorId: number) {

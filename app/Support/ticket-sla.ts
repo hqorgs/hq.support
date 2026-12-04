@@ -14,6 +14,15 @@ function workingMsAt(clock: Row, policy: PolicySnapshot, at: number): number {
 export async function currentTicketClock(ticket: Row): Promise<Row | undefined> {
   return await one('SELECT * FROM support_ticket_sla_clocks WHERE ticket_id = ? AND workspace_id = ? AND cycle = ?', [ticket.id, ticket.workspace_id, ticket.sla_cycle])
 }
+export async function currentTicketClocks(tickets: Row[]): Promise<Map<string, Row>> {
+  const clocks = new Map<string, Row>()
+  if (!tickets.length) return clocks
+  const workspaceId = tickets[0]!.workspace_id
+  const ids = [...new Set(tickets.map(row => Number(row.id)))]
+  const rows = await query(`SELECT * FROM support_ticket_sla_clocks WHERE workspace_id = ? AND ticket_id IN (${ids.map(() => '?').join(', ')})`, [workspaceId, ...ids])
+  for (const row of rows) clocks.set(`${row.ticket_id}:${row.cycle}`, row)
+  return clocks
+}
 /** Called under the workspace lock. Configuration changes never rewrite a running clock. */
 export async function startTicketClock(project: Row, ticket: Row, policy: Row | undefined, at: number): Promise<void> {
   if (!policy) return
@@ -47,18 +56,19 @@ export async function breachTicketClock(project: Row, clock: Row, at: number): P
 export async function transitionTicketClock(project: Row, ticket: Row, state: string, category: string, at: number): Promise<void> {
   const clock = await currentTicketClock(ticket)
   if (!clock || clock.phase === 'resolved') return
-  await breachTicketClock(project, clock, at)
+  const effectiveAt = Math.max(at, Number(clock.phase_started_at), Number(clock.anchor_at))
+  await breachTicketClock(project, clock, effectiveAt)
   const policy = storedJson<PolicySnapshot>(clock.snapshot, {} as PolicySnapshot)
-  const elapsed = clock.phase === 'running' ? workingElapsed(policy.calendar, Number(clock.anchor_at), at) : 0
+  const elapsed = clock.phase === 'running' ? workingElapsed(policy.calendar, Number(clock.anchor_at), effectiveAt) : 0
   const firstRemaining = Math.max(0, Number(clock.first_remaining_ms) - elapsed), resolutionRemaining = Math.max(0, Number(clock.resolution_remaining_ms) - elapsed)
   const phase = category === 'resolved' ? 'resolved' : policy.pauseStates.includes(state) ? 'paused' : 'running'
   const changedPhase = phase !== clock.phase
-  const worked = changedPhase ? workingMsAt(clock, policy, at) : Number(clock.worked_ms)
-  const firstDue = phase === 'running' && policy.firstResponseMinutes && !Number(clock.first_response_at) ? Number(clock.first_breached_at) || workingDeadline(policy.calendar, at, firstRemaining) : 0
-  const resolutionDue = phase === 'running' && policy.resolutionMinutes ? Number(clock.resolution_breached_at) || workingDeadline(policy.calendar, at, resolutionRemaining) : 0
+  const worked = changedPhase ? workingMsAt(clock, policy, effectiveAt) : Number(clock.worked_ms)
+  const firstDue = phase === 'running' && policy.firstResponseMinutes && !Number(clock.first_response_at) ? Number(clock.first_breached_at) || workingDeadline(policy.calendar, effectiveAt, firstRemaining) : 0
+  const resolutionDue = phase === 'running' && policy.resolutionMinutes ? Number(clock.resolution_breached_at) || workingDeadline(policy.calendar, effectiveAt, resolutionRemaining) : 0
   await query('UPDATE support_ticket_sla_clocks SET phase = ?, anchor_at = ?, first_remaining_ms = ?, resolution_remaining_ms = ?, first_due_at = ?, resolution_due_at = ?, resolved_at = ?, phase_started_at = ?, worked_ms = ?, resolution_working_ms = ? WHERE id = ? AND workspace_id = ?', [
-    phase, at, firstRemaining, resolutionRemaining, firstDue, resolutionDue, phase === 'resolved' ? at : 0,
-    changedPhase ? at : clock.phase_started_at, worked, phase === 'resolved' && policy.resolutionMinutes ? worked : -1,
+    phase, effectiveAt, firstRemaining, resolutionRemaining, firstDue, resolutionDue, phase === 'resolved' ? effectiveAt : 0,
+    changedPhase ? effectiveAt : clock.phase_started_at, worked, phase === 'resolved' && policy.resolutionMinutes ? worked : -1,
     clock.id, project.workspace_id,
   ])
 }

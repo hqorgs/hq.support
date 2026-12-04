@@ -134,7 +134,7 @@ export async function applySubscriptionEvent(event: { id: string, type: string, 
     if (Number(fresh.sync_version) !== version) return
     if (await one('SELECT id FROM support_payment_events WHERE provider_event_id = ?', [event.id])) return
     const owner = await workspace(workspaceId)
-    const fallback = owner.free_qualified_at && owner.stacks_verified && owner.deployment_verified ? 'free' : 'trial'
+    const fallback = Number(owner.free_qualified_at) > 0 && owner.stacks_verified && owner.deployment_verified ? 'free' : 'trial'
     await query('UPDATE support_subscriptions SET provider_id = ?, provider_customer = ?, status = ?, current_period_end = ?, cancel_at_period_end = ?, updated_at = ? WHERE id = ?', [canonical.id, customer, canonical.status, periodEnd, canonical.cancel_at_period_end, new Date().toISOString(), fresh.id])
     await query('UPDATE support_workspaces SET plan = ?, updated_at = ? WHERE id = ?', [entitled ? plan : fallback, new Date().toISOString(), workspaceId])
     if (checkout && entitled) await query("UPDATE support_billing_checkouts SET status = 'paid', provider_subscription = ?, provider_customer = ?, updated_at = ? WHERE id = ?", [providerId, customer, new Date().toISOString(), checkout.id])

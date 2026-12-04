@@ -8,7 +8,12 @@ route.get('/csrf-token', (request) => {
   return Response.json({ token }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': createCsrfCookie(request as Request, token) } })
 })
 route.post('/login', 'Actions/Auth/LoginAction').rateLimit(5, 'minute')
-route.post('/register', 'Actions/Auth/RegisterAction').rateLimit(3, 'minute')
+// Signup. register.stx sends the honeypot trap and time-on-form fields
+// (resources/functions/support/auth.ts). Plain `honeypot`, not strict: the
+// tests/fixtures/*.ts suites register here without those fields. A link in the
+// name is refused by the framework's register() (Stacks 0.75.772+) before
+// anything is written or emailed.
+route.post('/register', 'Actions/Auth/RegisterAction').middleware('honeypot').rateLimit(3, 'minute')
 route.post('/verify-two-factor-login', 'Actions/Auth/VerifyTwoFactorLoginAction').rateLimit(5, 'minute')
 route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth')
 

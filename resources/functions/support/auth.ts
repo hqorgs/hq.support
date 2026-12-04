@@ -1,5 +1,21 @@
 import { state } from '@stacksjs/stx'
 
+/**
+ * The client half of the `honeypot` middleware on POST /api/register: what a
+ * bot typed into the off-screen input on register.stx (`_hp`) and how long the
+ * form was open (`_renderedMs`). The middleware refuses a filled trap (422) and
+ * a form sent in under three seconds (429). Inlined rather than imported from
+ * the framework's `functions/honeypot`, which CI and deploy builds can't resolve.
+ */
+function createHoneypot(now: () => number = Date.now) {
+  const openedAt = now()
+  let value = ''
+  return {
+    set(next: unknown) { value = typeof next === 'string' ? next : '' },
+    fields() { return { _hp: value, _renderedMs: Math.max(0, now() - openedAt) } },
+  }
+}
+
 export function createSupportAuth(mode: 'login' | 'register', done: () => void) {
   const email = state('')
   const password = state('')
@@ -11,6 +27,7 @@ export function createSupportAuth(mode: 'login' | 'register', done: () => void) 
   const error = state('')
   let challenge = ''
   let csrf = ''
+  const honeypot = createHoneypot()
 
   async function post(path: string, body: Record<string, unknown>, retried = false): Promise<Record<string, any>> {
     if (!csrf) {
@@ -39,7 +56,7 @@ export function createSupportAuth(mode: 'login' | 'register', done: () => void) 
     error.set('')
     try {
       const secondFactor = step() === 'twofactor'
-      const data = await post(secondFactor ? '/api/verify-two-factor-login' : `/api/${mode}`, secondFactor ? { challenge_token: challenge, code: code() } : { email: email().trim(), password: password(), ...(mode === 'register' ? { name: name().trim(), password_confirmation: password() } : {}), remember: remember() })
+      const data = await post(secondFactor ? '/api/verify-two-factor-login' : `/api/${mode}`, secondFactor ? { challenge_token: challenge, code: code() } : { email: email().trim(), password: password(), ...(mode === 'register' ? { name: name().trim(), password_confirmation: password(), ...honeypot.fields() } : {}), remember: remember() })
       password.set('')
       code.set('')
       if (data.requires_two_factor && data.challenge_token) {
@@ -64,5 +81,5 @@ export function createSupportAuth(mode: 'login' | 'register', done: () => void) 
     finally { pending.set(false) }
   }
   function restart() { challenge = ''; code.set(''); step.set('credentials'); error.set('') }
-  return { email, password, name, remember, code, step, pending, error, submit, restart }
+  return { email, password, name, remember, code, step, pending, error, honeypot, submit, restart }
 }

@@ -59,7 +59,8 @@ export async function providerMediaResponse(deliveryId: string, attachmentId: un
   const payload = object(JSON.parse(String(delivery.payload)))
   const provider = String(payload.provider)
   if (!usesSignedMediaUrl(provider) || !Array.isArray(payload.attachmentIds) || !payload.attachmentIds.map(String).includes(String(id))) fail(404, 'provider_media_unavailable', 'This media does not belong to an authorized provider fetch.')
-  const project = (await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [delivery.project_id, delivery.workspace_id]))!
+  const project = await one('SELECT * FROM support_projects WHERE id = ? AND workspace_id = ?', [delivery.project_id, delivery.workspace_id])
+  if (!project) fail(404, 'provider_media_unavailable', 'The media project is unavailable.')
   const thread = await deliveryChannelThread(project, delivery)
   if (!thread) fail(404, 'provider_media_unavailable', 'The media conversation is unavailable.')
   const image = (await readOutboundMedia(project, thread.conversation_id, provider, payload))[0]!
@@ -103,16 +104,22 @@ export async function ingestProviderMedia(project: Row, channel: Row, record: Ro
   const config = await channelConfig({ ...channel, configuration: payload._configuration || channel.configuration })
   const sources = providerMediaSources(channel, config, record, media), result = []
   const quota = limitsFor((await entitled(Number(project.workspace_id))).plan as Plan), maximum = quota.fileBytes ?? 50000000
+  const owner = await one('SELECT support_contacts.* FROM support_contacts JOIN support_conversations ON support_conversations.contact_id = support_contacts.id WHERE support_conversations.id = ? AND support_conversations.project_id = ? AND support_conversations.workspace_id = ? AND support_contacts.project_id = ? AND support_contacts.workspace_id = ?', [identifier(conversationId), project.id, project.workspace_id, project.id, project.workspace_id])
+  if (!owner) fail(404, 'media_conversation_unavailable', 'The source conversation customer is unavailable.')
   for (const [index, source] of sources.entries()) {
     const response = await (dependencies.mediaFetch || ((url, init) => fetchPublicUrl(String(url), init, { maxBytes: maximum, maxRedirects: 3, timeoutMs: 15000 })))(source.url, { headers: source.authorization ? { Authorization: source.authorization } : {}, redirect: 'manual' })
-    if (!response.ok) fail(503, 'provider_media_unavailable', 'Provider media could not be downloaded; original source remains pending.')
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      fail(503, 'provider_media_unavailable', 'Provider media could not be downloaded; original source remains pending.')
+    }
     const declared = response.headers.get('content-length')
-    if (declared && (!/^\d+$/.test(declared) || Number(declared) > maximum)) fail(413, 'provider_media_large', 'Provider attachment exceeds the private ingestion bound.')
+    if (declared && (!/^\d+$/.test(declared) || Number(declared) > maximum)) {
+      await response.body?.cancel().catch(() => {})
+      fail(413, 'provider_media_large', 'Provider attachment exceeds the private ingestion bound.')
+    }
     const bytes = new Uint8Array(await response.arrayBuffer())
     if (!bytes.length || bytes.length > maximum || (declared && Number(declared) !== bytes.length)) fail(413, 'provider_media_large', 'Provider attachment byte count is invalid.')
     const mime = (response.headers.get('content-type') || source.mimeType || 'application/octet-stream').split(';')[0]!.trim()
-    const owner = await one('SELECT support_contacts.* FROM support_contacts JOIN support_conversations ON support_conversations.contact_id = support_contacts.id WHERE support_conversations.id = ? AND support_conversations.project_id = ? AND support_contacts.project_id = ?', [identifier(conversationId), project.id, project.id])
-    if (!owner) fail(404, 'media_conversation_unavailable', 'The source conversation customer is unavailable.')
     result.push((await upload(project, conversationId, new File([bytes], source.name, { type: mime }), `channel-inbound:${record.id}:media:${index}`, owner)).attachment)
   }
   return result

@@ -23,7 +23,7 @@ export async function knowledgeText(value: unknown, format: unknown = 'text') {
   if (!['text', 'markdown', 'html'].includes(String(format))) fail(422, 'invalid_input', 'Import format must be text, markdown, or html.')
   let result = '', blocked = 0
   const rewriter = new HTMLRewriter()
-    .on('script,style,noscript,iframe,object,template,svg,math', { element(element) { blocked++; element.onEndTag(() => { blocked-- }) } })
+    .on('script,style,noscript,iframe,object,template,svg,math', { element(element) { if (element.canHaveContent) { blocked++; element.onEndTag(() => { blocked-- }) } } })
     .on('p,div,br,li,h1,h2,h3,h4,tr,pre,blockquote', { element() { if (!blocked) result += '\n' } })
     .onDocument({ text(chunk) { if (!blocked) result += chunk.text } })
   await rewriter.transform(new Response(source, { headers: { 'content-type': 'text/html' } })).text()
@@ -99,7 +99,9 @@ function publicArticleFilters(project: Row, scope: KnowledgeScope) {
 }
 export function publicArticleUrl(project: Row, article: Row) {
   const configured = String(config.app.url || 'https://hq.support')
-  const base = new URL(/^https?:\/\//.test(configured) ? configured : `https://${configured}`)
+  let base: URL
+  try { base = new URL(/^https?:\/\//.test(configured) ? configured : `https://${configured}`) }
+  catch { fail(503, 'public_url_unavailable', 'The public help-center URL is not configured correctly.') }
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) fail(503, 'public_url_unavailable', 'The public help-center URL is not configured correctly.')
   const url = new URL('/help/article', base)
   url.searchParams.set('project', String(project.public_id))

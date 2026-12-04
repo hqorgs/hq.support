@@ -1,8 +1,8 @@
-import { resolvedDatabaseConfig } from '@stacksjs/database/runtime'
+import { ensureDatabaseConfigLoaded, resolvedDatabaseConfig } from '@stacksjs/database/runtime'
 import { fail, identifier } from './errors'
 
 /** Only the authenticated agent inbox opts in; callers bind every returned value. */
-export function conversationSearch(value: unknown) {
+export async function conversationSearch(value: unknown) {
   if (value === undefined) return undefined
   const query = typeof value === 'string' ? value.trim() : ''
   const numeric = /^\d+$/.test(query) ? Number(query) : 0
@@ -14,6 +14,7 @@ export function conversationSearch(value: unknown) {
   if (exact)
     return { predicate: idPredicate, values: [identifier(exact[1])], mode: 'id' }
 
+  await ensureDatabaseConfigLoaded()
   const postgres = resolvedDatabaseConfig().driver === 'postgres'
   const matches = (column: string) => postgres
     ? `to_tsvector('simple', ${column}) @@ plainto_tsquery('simple', ?)`

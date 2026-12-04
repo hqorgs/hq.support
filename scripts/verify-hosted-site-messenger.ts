@@ -15,8 +15,9 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
   assert.equal(configuration.status, 200, 'The public Messenger configuration must load.')
   const { project } = await configuration.json() as { project?: unknown }
   assert.ok(typeof project === 'string' && projectId.test(project), 'The homepage must have a configured Messenger project.')
-  if (expectedProject !== undefined)
-    assert.ok(project.toLowerCase() === expectedProject.trim().toLowerCase(), 'The deployed Messenger project must match the release configuration.')
+  const expected = expectedProject?.trim()
+  if (expected)
+    assert.ok(project.toLowerCase() === expected.toLowerCase(), 'The deployed Messenger project must match the release configuration.')
 
   const widgetPath = `/api/widget/projects/${project}`
   const sessionUrl = new URL(`${widgetPath}/session`, site).href
@@ -37,6 +38,7 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
     if (issued.has(requestId)) finished.add(requestId)
   })
 
+  let primaryError: unknown
   try {
     await cdp.send('Network.enable')
     await cdp.send('Runtime.enable')
@@ -53,6 +55,10 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
     })()`), 15_000, { label: 'The deployed Messenger opens with a visible composer at 320 px' })
     assert.equal(issued.size, 1, 'Opening the Messenger must issue one guest session.')
     assert.equal(runtimeErrors, 0, 'The homepage and Messenger must open without browser exceptions.')
+  }
+  catch (error) {
+    primaryError = error
+    throw error
   }
   finally {
     try {
@@ -78,7 +84,7 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
         }
       }))
       const failures = cleanup.flatMap(result => result.status === 'rejected' ? [result.reason] : [])
-      if (failures.length > 0) throw new AggregateError(failures, 'The hosted Messenger session check failed.')
+      if (failures.length > 0 && !primaryError) throw new AggregateError(failures, 'The hosted Messenger session check failed.')
     }
     finally { await browser.close() }
   }

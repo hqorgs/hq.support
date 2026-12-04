@@ -1,7 +1,7 @@
 import { Action } from '@stacksjs/actions/runtime'
 import type { ChannelDependencies } from '../../Support/channel-providers'
 import { agentProject, member, object } from '../../Support/service'
-import { query } from '../../Support/database'
+import { query, workspaceTransaction } from '../../Support/database'
 import { loadChannel, publicChannel, saveChannel } from '../../Support/channels'
 import { channelDelivery, createChannelReply, deliveryView, pollDiscordChannel, reconcileChannelDelivery, verifyTextChannel } from '../../Support/managed-channels'
 import { SupportError, fail } from '../../Support/errors'
@@ -26,17 +26,19 @@ export function channelAction(operation: ChannelOperation, method: 'GET' | 'POST
         else if (operation === 'save') result = { channel: publicChannel(await saveChannel(project, { ...data, ...(request.getParam('channel') ? { id: request.getParam('channel') } : {}) }, userId)) }
         else if (operation === 'verify') result = { channel: await verifyTextChannel(project, request.getParam('channel'), userId, dependencies) }
         else if (operation === 'disable') {
-          await member(userId, Number(project.workspace_id), ['owner', 'admin'])
-          const channel = await loadChannel(project, request.getParam('channel'))
-          await query("UPDATE support_channels SET status = 'disabled', updated_at = ? WHERE id = ? AND project_id = ?", [new Date().toISOString(), channel.id, project.id])
-          result = { channel: publicChannel(await loadChannel(project, channel.id)) }
+          result = await workspaceTransaction(Number(project.workspace_id), async () => {
+            await member(userId, Number(project.workspace_id), ['owner', 'admin'])
+            const channel = await loadChannel(project, request.getParam('channel'))
+            await query("UPDATE support_channels SET status = 'disabled', updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ?", [new Date().toISOString(), channel.id, project.id, project.workspace_id])
+            return { channel: publicChannel(await loadChannel(project, channel.id)) }
+          })
         }
         else if (operation === 'reply') result = await createChannelReply(project, request.getParam('conversation'), data, userId, dependencies)
         else if (operation === 'poll') {
           await member(userId, Number(project.workspace_id), ['owner', 'admin'])
           result = await pollDiscordChannel(project, request.getParam('channel'), dependencies)
         }
-        else if (operation === 'deliveries') result = { deliveries: (await query('SELECT * FROM support_channel_deliveries WHERE project_id = ? ORDER BY id DESC LIMIT 100', [project.id])).map(deliveryView) }
+        else if (operation === 'deliveries') result = { deliveries: (await query('SELECT * FROM support_channel_deliveries WHERE project_id = ? AND workspace_id = ? ORDER BY id DESC LIMIT 100', [project.id, project.workspace_id])).map(deliveryView) }
         else if (operation === 'delivery') result = { delivery: deliveryView(await channelDelivery(project, request.getParam('delivery'))) }
         else if (operation === 'reconcile') {
           await member(userId, Number(project.workspace_id), ['owner', 'admin'])

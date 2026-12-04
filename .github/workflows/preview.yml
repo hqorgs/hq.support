@@ -64,6 +64,8 @@ jobs:
       - name: Setup Bun
         if: steps.check.outputs.configured == 'true'
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
 
       - name: Setup Pantry
         if: steps.check.outputs.configured == 'true'

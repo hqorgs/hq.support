@@ -41,6 +41,7 @@ jobs:
       NODE_ENV: test
       DB_CONNECTION: sqlite
       DB_DATABASE: database/ci.sqlite
+      DB_DATABASE_PATH: database/ci.sqlite
       STACKS_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
       SUPPORT_TEST_REDIS_URL: redis://127.0.0.1:6379
       MAIL_MAILER: capture

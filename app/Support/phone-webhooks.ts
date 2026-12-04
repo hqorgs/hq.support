@@ -91,8 +91,10 @@ export async function phoneWebhook(request: RequestInstance, operation: PhoneWeb
       if (terminalCall(current.status)) fail(409, 'call_ended', 'This call already ended.')
       await query("UPDATE support_phone_calls SET consent_at = ?, deadline_at = ?, status = 'in-progress', updated_at = ? WHERE id = ? AND workspace_id = ?", [Number(current.consent_at) || Date.now(), Number(current.deadline_at) || Date.now() + Number(call.max_duration_seconds) * 1000, new Date().toISOString(), current.id, current.workspace_id])
     })
-    const publicMedia = new URL(process.env.SUPPORT_VOICE_MEDIA_URL || '')
-    if (publicMedia.protocol !== 'wss:' || publicMedia.search || publicMedia.pathname !== '/') fail(503, 'voice_media_unavailable', 'The public voice media service URL must be configured.')
+    let publicMedia: URL
+    try { publicMedia = new URL(process.env.SUPPORT_VOICE_MEDIA_URL || '') }
+    catch { fail(503, 'voice_media_unavailable', 'The public voice media service URL must be configured.') }
+    if (publicMedia.protocol !== 'wss:' || publicMedia.username || publicMedia.password || publicMedia.search || publicMedia.pathname !== '/') fail(503, 'voice_media_unavailable', 'The public voice media service URL must be configured.')
     return xml(voiceResponse([{ type: 'say', text: 'You are speaking with our AI support assistant. You can ask for a human.' }, { type: 'stream', url: `${publicMedia.origin}/phone/media/${call.public_id}`, parameters: { call: String(call.public_id), proof: streamToken(String(context.credentials.authToken), String(call.public_id)) } }]))
   }
   if (operation === 'wait' || operation === 'agent') {

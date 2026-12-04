@@ -25,7 +25,7 @@ async function organization(project: Row, reference: unknown): Promise<Row> {
 }
 
 export async function ticketOrganizations(project: Row) {
-  return await query('SELECT id, name FROM support_customer_organizations WHERE workspace_id = ? AND project_id = ? ORDER BY name, id', scope(project))
+  return await query('SELECT id, name FROM support_customer_organizations WHERE workspace_id = ? AND project_id = ? ORDER BY name, id LIMIT 200', scope(project))
 }
 
 export async function createTicketOrganization(project: Row, input: Row) {
@@ -52,7 +52,7 @@ export async function organizationCustomers(project: Row, reference: unknown) {
   const row = await organization(project, reference)
   return await query(`SELECT c.id, c.name, c.email FROM support_contacts c
     JOIN support_customer_org_members m ON m.contact_id = c.id AND m.workspace_id = c.workspace_id AND m.project_id = c.project_id
-    WHERE m.workspace_id = ? AND m.project_id = ? AND m.organization_id = ? ORDER BY c.id`, [...scope(project), row.id])
+    WHERE m.workspace_id = ? AND m.project_id = ? AND m.organization_id = ? ORDER BY c.id LIMIT 200`, [...scope(project), row.id])
 }
 
 export async function changeOrganizationCustomer(project: Row, reference: unknown, contactReference: unknown, active: boolean) {
@@ -77,7 +77,7 @@ export async function organizationsForTicket(project: Row, ticketReference: unkn
   const ticketId = await grantableTicket(project, ticketReference)
   return await query(`SELECT o.id, o.name FROM support_customer_organizations o
     JOIN support_ticket_org_grants g ON g.organization_id = o.id AND g.workspace_id = o.workspace_id AND g.project_id = o.project_id
-    WHERE g.workspace_id = ? AND g.project_id = ? AND g.ticket_id = ? ORDER BY o.name, o.id`, [...scope(project), ticketId])
+    WHERE g.workspace_id = ? AND g.project_id = ? AND g.ticket_id = ? ORDER BY o.name, o.id LIMIT 200`, [...scope(project), ticketId])
 }
 
 async function grantableTicket(project: Row, ticketReference: unknown) {

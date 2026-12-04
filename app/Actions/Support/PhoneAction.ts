@@ -3,7 +3,7 @@ import type { PhoneWebhookOperation } from '../../Support/phone-webhooks'
 import type { PhoneDependencies } from '../../Support/phone-config'
 import type { RequestInstance } from '@stacksjs/types'
 import { SupportError, fail } from '../../Support/errors'
-import { agentProject, object } from '../../Support/service'
+import { agentProject, member, object } from '../../Support/service'
 import { query } from '../../Support/database'
 
 export type PhoneOperation = 'capabilities' | 'list' | 'detail' | 'verify' | 'create' | 'end' | 'reconcile' | 'token' | 'takeover' | PhoneWebhookOperation
@@ -29,7 +29,10 @@ async function handle(request: RequestInstance, operation: PhoneOperation, depen
     }
     else if (operation === 'create') body = await phone.createOutboundCall(project, input, Number(account.id), dependencies)
     else if (operation === 'end') body = await phone.endPhoneCall(project, request.getParam('call'), dependencies)
-    else if (operation === 'reconcile') body = await phone.reconcilePhoneCall(project, request.getParam('call'), dependencies)
+    else if (operation === 'reconcile') {
+      await member(Number(account.id), Number(project.workspace_id), ['owner', 'admin'])
+      body = await phone.reconcilePhoneCall(project, request.getParam('call'), dependencies)
+    }
     else if (operation === 'token') body = await phone.browserPhoneToken(project, input.channelId, Number(account.id))
     else if (operation === 'takeover') body = await phone.takeOverPhoneCall(project, request.getParam('call'), Number(account.id), dependencies)
     return Response.json(body, { status: operation === 'create' ? 201 : 200, headers: { 'Cache-Control': 'no-store' } })

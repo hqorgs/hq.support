@@ -32,11 +32,20 @@ export async function releaseIndexing(indexId: unknown, workspaceId: number, own
 }
 export async function recoverIndexingReservations(workspaceId?: number) {
   const rows = await query(`SELECT id, workspace_id, owner_token FROM support_knowledge_indexes WHERE reservation_state = 'held' AND lease_until <= ?${workspaceId === undefined ? '' : ' AND workspace_id = ?'} ORDER BY id LIMIT 100`, [Date.now(), ...(workspaceId === undefined ? [] : [workspaceId])])
-  for (const row of rows) await workspaceTransaction(Number(row.workspace_id), async () => {
-    await releaseIndexing(row.id, Number(row.workspace_id), String(row.owner_token))
-    await query("UPDATE support_knowledge_indexes SET status = 'expired' WHERE id = ? AND owner_token = ? AND reservation_state = 'released' AND status <> 'active'", [row.id, row.owner_token])
-  })
-  return rows.length
+  let recovered = 0
+  for (const row of rows) {
+    try {
+      await workspaceTransaction(Number(row.workspace_id), async () => {
+        await releaseIndexing(row.id, Number(row.workspace_id), String(row.owner_token))
+        await query("UPDATE support_knowledge_indexes SET status = 'expired' WHERE id = ? AND owner_token = ? AND reservation_state = 'released' AND status <> 'active'", [row.id, row.owner_token])
+      })
+      recovered++
+    }
+    catch (error) {
+      console.error('[support] Failed to recover indexing reservation', error instanceof Error ? error.name : 'UnknownError')
+    }
+  }
+  return recovered
 }
 export async function indexingBudgetView(workspace: Row) {
   const period = periodOf(), limit = limitsFor(workspace.plan as Plan).indexingTokens, used = await usage(Number(workspace.id), 'indexing_tokens', period)

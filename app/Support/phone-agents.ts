@@ -139,8 +139,11 @@ export async function processPhoneRevocation(dialId: number, dependencies: Phone
     const missing = receipts.map(({ payload }) => JSON.parse(String(payload)) as { agentId: number, childSid: string })
       .filter(leg => leg.agentId === Number(dial.agent_id) && !children.has(leg.childSid)
         && (!finishedChildren.has(leg.childSid) || awaitingConfirmation.has(leg.childSid)))
-    const recoveredChildren = await Promise.all(missing.slice(0, maxLegsPerRun).map(leg => provider.getCall(leg.childSid)))
-    for (const child of recoveredChildren) children.set(child.sid, child)
+    const recoveredResults = await Promise.allSettled(missing.slice(0, maxLegsPerRun).map(leg => provider.getCall(leg.childSid)))
+    for (const outcome of recoveredResults) {
+      if (outcome.status === 'fulfilled') children.set(outcome.value.sid, outcome.value)
+      else lastError = 'provider_reconciliation_pending'
+    }
     if (missing.length > maxLegsPerRun) lastError = 'provider_reconciliation_pending'
     const scoped = [...children.values()].filter(child => child.sid !== parentSid && child.parentSid === parentSid && child.to === identity)
     const selected = scoped.filter(child => !terminalCall(child.status)).slice(0, maxLegsPerRun)

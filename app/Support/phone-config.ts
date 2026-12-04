@@ -28,7 +28,9 @@ export function phonePricing(credentials: Row): PhonePricing {
   return { ...row, rates: object(row.rates) } as unknown as PhonePricing
 }
 export function phoneOrigin() {
-  const url = new URL(process.env.APP_URL || 'https://hq.support')
+  let url: URL
+  try { url = new URL(process.env.APP_URL || 'https://hq.support') }
+  catch { fail(503, 'phone_unavailable', 'Phone requires the canonical HTTPS application origin.') }
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/') fail(503, 'phone_unavailable', 'Phone requires the canonical HTTPS application origin.')
   return url.origin
 }

@@ -136,12 +136,17 @@ export async function reopenSnoozedConversations() {
   const pending = await query("SELECT id, project_id, workspace_id, snoozed_until FROM support_conversations WHERE status = 'snoozed' AND snoozed_until <= ? ORDER BY snoozed_until, id LIMIT 100", [now])
   let reopened = 0
   for (const item of pending) {
-    reopened += await workspaceTransaction(Number(item.workspace_id), async () => {
-      const current = await one("SELECT id FROM support_conversations WHERE id = ? AND project_id = ? AND workspace_id = ? AND status = 'snoozed' AND snoozed_until = ?", [item.id, item.project_id, item.workspace_id, item.snoozed_until])
-      if (!current) return 0
-      await routeConversation({ id: item.project_id, workspace_id: item.workspace_id }, current.id, { status: 'open' }, { source: 'snooze' })
-      return 1
-    })
+    try {
+      reopened += await workspaceTransaction(Number(item.workspace_id), async () => {
+        const current = await one("SELECT id FROM support_conversations WHERE id = ? AND project_id = ? AND workspace_id = ? AND status = 'snoozed' AND snoozed_until = ?", [item.id, item.project_id, item.workspace_id, item.snoozed_until])
+        if (!current) return 0
+        await routeConversation({ id: item.project_id, workspace_id: item.workspace_id }, current.id, { status: 'open' }, { source: 'snooze' })
+        return 1
+      })
+    }
+    catch (error) {
+      console.error('[support] Failed to reopen snoozed conversation', error instanceof Error ? error.name : 'UnknownError')
+    }
   }
   return { reopened }
 }
@@ -170,16 +175,21 @@ export async function drainInboxOverflow() {
   let assigned = 0
   for (const item of pending) {
     const project = { id: item.project_id, workspace_id: item.workspace_id }
-    assigned += await workspaceTransaction(Number(item.workspace_id), async () => {
-      const current = await one("SELECT * FROM support_conversations WHERE id = ? AND project_id = ? AND workspace_id = ? AND status = 'open' AND assignee_id = 0 AND routing_reason = 'no_eligible_capacity'", [item.id, project.id, project.workspace_id])
-      if (!current) return 0
-      const selected = await one("SELECT i.* FROM support_team_inboxes i JOIN support_teams t ON t.id = i.team_id AND t.workspace_id = i.workspace_id WHERE i.id = ? AND i.project_id = ? AND i.workspace_id = ? AND i.active = TRUE AND i.assignment_mode = 'round_robin' AND t.active = TRUE", [current.inbox_id, project.id, project.workspace_id])
-      if (!selected) return 0
-      const assigneeId = await assignRoundRobin(project, current, selected)
-      if (!assigneeId) return 0
-      await writeRouting(project, current, { assigneeId, inboxId: Number(selected.id), teamId: Number(selected.team_id), status: 'open' }, { source: 'overflow' }, 'round_robin')
-      return 1
-    })
+    try {
+      assigned += await workspaceTransaction(Number(item.workspace_id), async () => {
+        const current = await one("SELECT * FROM support_conversations WHERE id = ? AND project_id = ? AND workspace_id = ? AND status = 'open' AND assignee_id = 0 AND routing_reason = 'no_eligible_capacity'", [item.id, project.id, project.workspace_id])
+        if (!current) return 0
+        const selected = await one("SELECT i.* FROM support_team_inboxes i JOIN support_teams t ON t.id = i.team_id AND t.workspace_id = i.workspace_id WHERE i.id = ? AND i.project_id = ? AND i.workspace_id = ? AND i.active = TRUE AND i.assignment_mode = 'round_robin' AND t.active = TRUE", [current.inbox_id, project.id, project.workspace_id])
+        if (!selected) return 0
+        const assigneeId = await assignRoundRobin(project, current, selected)
+        if (!assigneeId) return 0
+        await writeRouting(project, current, { assigneeId, inboxId: Number(selected.id), teamId: Number(selected.team_id), status: 'open' }, { source: 'overflow' }, 'round_robin')
+        return 1
+      })
+    }
+    catch (error) {
+      console.error('[support] Failed to drain inbox overflow conversation', error instanceof Error ? error.name : 'UnknownError')
+    }
   }
   return { assigned }
 }

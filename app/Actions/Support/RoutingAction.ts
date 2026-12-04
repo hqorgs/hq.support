@@ -1,6 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { agentProject, idempotent, member, object } from '../../Support/service'
-import { identifier, SupportError } from '../../Support/errors'
+import { fail, identifier, SupportError } from '../../Support/errors'
 import * as routing from '../../Support/routing'
 
 export function routingAction(operation: 'teams' | 'team.save' | 'team.member' | 'agents' | 'agent.save' | 'inboxes' | 'inbox.save' | 'route' | 'audit') {
@@ -8,8 +8,10 @@ export function routingAction(operation: 'teams' | 'team.save' | 'team.member' |
     name: `Support routing ${operation}`, apiResponse: false, method: ['teams', 'agents', 'inboxes', 'audit'].includes(operation) ? 'GET' : 'POST',
     async handle(request) {
       try {
-        const userId = identifier((await request.user())?.id), input = object(request.all())
-        if (JSON.stringify(input).length > 10000) return Response.json({ error: { code: 'body_too_large' } }, { status: 413 })
+        const account = await request.user()
+        if (!account) fail(401, 'unauthorized', 'Sign in to continue.')
+        const userId = identifier(account.id), input = object(request.all())
+        if (JSON.stringify(input).length > 10000) return Response.json({ error: { code: 'body_too_large' } }, { status: 413, headers: { 'Cache-Control': 'no-store' } })
         const projectRef = request.getParam('project'), id = request.getParam('id')
         let data: unknown
         if (!projectRef) {
@@ -31,7 +33,7 @@ export function routingAction(operation: 'teams' | 'team.save' | 'team.member' |
         return Response.json(data, { status: ['team.save', 'inbox.save'].includes(operation) && !id ? 201 : 200, headers: { 'Cache-Control': 'no-store' } })
       }
       catch (error) {
-        if (error instanceof SupportError) return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status })
+        if (error instanceof SupportError) return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status, headers: { 'Cache-Control': 'no-store' } })
         throw error
       }
     },

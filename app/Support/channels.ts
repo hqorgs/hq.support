@@ -46,7 +46,7 @@ export async function saveChannel(project: Row, input: Row, userId: number): Pro
       const row = await loadChannel(project, input.id)
       if (row.provider !== provider) fail(409, 'channel_provider_immutable', 'Create a new connection to change its provider.')
       assertDiscordRoomUnchanged(row, configuration.channelId)
-      await query("UPDATE support_channels SET label = ?, configuration = ?, status = 'pending', verified_at = 0, last_error = '', updated_at = ? WHERE id = ?", [input.label === undefined ? row.label : text(input.label, 'label', 100), sealed, new Date().toISOString(), row.id])
+      await query("UPDATE support_channels SET label = ?, configuration = ?, status = 'pending', verified_at = 0, last_error = '', updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ?", [input.label === undefined ? row.label : text(input.label, 'label', 100), sealed, new Date().toISOString(), row.id, project.id, project.workspace_id])
       return await loadChannel(project, row.id)
     }
     return await insert('support_channels', { workspace_id: project.workspace_id, project_id: project.id, public_id: crypto.randomUUID(), provider, label: input.label ? text(input.label, 'label', 100) : provider, configuration: sealed, status: 'pending', external_id: '', verified_at: 0, last_error: '' })
@@ -62,11 +62,12 @@ export async function markChannelReady(project: Row, id: unknown, evidence: { ex
     assertDiscordRoomUnchanged(row, externalId)
     if (row.provider === 'discord' && configuration.channelId !== externalId) fail(409, 'discord_room_mismatch', 'The verified Discord room does not match this connection.')
     const verifiedAt = Date.now(), sealed = await encrypt(JSON.stringify({ ...configuration, _verification: { receipt, verifiedAt } }))
-    await query("UPDATE support_channels SET status = 'ready', external_id = ?, verified_at = ?, configuration = ?, last_error = '', updated_at = ? WHERE id = ?", [externalId, verifiedAt, sealed, new Date(verifiedAt).toISOString(), row.id])
+    const updated = await query("UPDATE support_channels SET status = 'ready', external_id = ?, verified_at = ?, configuration = ?, last_error = '', updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ? AND status <> 'disabled' RETURNING id", [externalId, verifiedAt, sealed, new Date(verifiedAt).toISOString(), row.id, project.id, project.workspace_id])
+    if (!updated.length) fail(409, 'channel_configuration_changed', 'The channel changed during provider verification. Probe its current configuration again.')
     return await loadChannel(project, id)
   })
 }
 export async function markChannelError(project: Row, id: unknown, reason: string) {
   await loadChannel(project, id)
-  await query("UPDATE support_channels SET status = 'error', last_error = ?, updated_at = ? WHERE id = ? AND project_id = ?", [reason.slice(0, 1000), new Date().toISOString(), identifier(id), project.id])
+  await query("UPDATE support_channels SET status = 'error', last_error = ?, updated_at = ? WHERE id = ? AND project_id = ? AND workspace_id = ?", [reason.slice(0, 1000), new Date().toISOString(), identifier(id), project.id, project.workspace_id])
 }

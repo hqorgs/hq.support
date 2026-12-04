@@ -87,9 +87,18 @@ export async function recordTicketFirstResponse(project: Row, conversationId: un
 }
 export async function ticketSlaTick(at = Date.now()): Promise<{ checked: number }> {
   const rows = await query("SELECT id, workspace_id, project_id FROM support_ticket_sla_clocks WHERE phase = 'running' AND ((first_due_at > 0 AND first_due_at <= ? AND first_response_at = 0 AND first_breached_at = 0) OR (resolution_due_at > 0 AND resolution_due_at <= ? AND resolved_at = 0 AND resolution_breached_at = 0)) ORDER BY id LIMIT 1000", [at, at])
-  for (const row of rows) await workspaceTransaction(Number(row.workspace_id), async () => {
-    const clock = await one('SELECT * FROM support_ticket_sla_clocks WHERE id = ? AND workspace_id = ?', [row.id, row.workspace_id])
-    if (clock) await breachTicketClock({ id: row.project_id, workspace_id: row.workspace_id }, clock, at)
-  })
-  return { checked: rows.length }
+  let checked = 0
+  for (const row of rows) {
+    try {
+      await workspaceTransaction(Number(row.workspace_id), async () => {
+        const clock = await one('SELECT * FROM support_ticket_sla_clocks WHERE id = ? AND workspace_id = ?', [row.id, row.workspace_id])
+        if (clock) await breachTicketClock({ id: row.project_id, workspace_id: row.workspace_id }, clock, at)
+      })
+      checked++
+    }
+    catch (error) {
+      console.error('[support] Ticket SLA tick failed for clock', error instanceof Error ? error.name : 'UnknownError')
+    }
+  }
+  return { checked }
 }

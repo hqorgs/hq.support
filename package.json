@@ -58,6 +58,7 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
+    "@node-saml/node-saml": "^5.2.0",
     "@stacksjs/actions": "0.75.772",
     "@stacksjs/ai": "0.75.772",
     "@stacksjs/auth": "0.75.772",
@@ -92,6 +93,7 @@
     "@stacksjs/ts-cloud": "0.16.160",
     "@stacksjs/validation": "0.75.772",
     "@twilio/voice-sdk": "^2.19.0",
+    "@xmldom/xmldom": "^0.9.12",
     "csv-parse": "7.0.3",
     "libphonenumber-js": "^1.13.17",
     "stacks": "0.75.772",

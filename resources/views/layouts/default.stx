@@ -4,31 +4,37 @@
   @include('head')
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;550;600;650;700;750&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;550;600;650;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/support.css">
 </head>
-<body class="min-h-[100dvh] antialiased text-[#20332f] bg-[#fafbf9]">
+<body class="min-h-[100dvh] antialiased site-body">
   <a href="#main" class="skip-link">Skip to content</a>
-  <header class="flex items-center justify-between mx-auto px-6 max-w-7xl site-header">
-    <a href="/" class="wordmark" aria-label="HQ.support home">
-<span class="brand-mark" aria-hidden="true">h</span>hq<span class="muted">.support</span>
-</a>
-    <nav class="flex gap-7 items-center" aria-label="Main navigation">
-<a href="/pricing">Pricing</a>
-<a href="/help">Help center</a>
-<a class="source-nav" href="https://github.com/stacksjs/hq.support">Source</a>
-</nav>
-    <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01">
-</i>
-</a>
+  <header class="site-header-wrap">
+    <div class="flex items-center justify-between mx-auto px-6 max-w-7xl site-header">
+      <a href="/" class="wordmark" aria-label="HQ.support home">
+        <span class="brand-mark" aria-hidden="true">h</span>hq<span class="muted">.support</span>
+      </a>
+      <nav class="flex gap-7 items-center" aria-label="Main navigation">
+        <a href="/pricing">Pricing</a>
+        <a href="/help">Help center</a>
+        <a class="source-nav" href="https://github.com/stacksjs/hq.support">Source</a>
+      </nav>
+      <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01"></i></a>
+    </div>
   </header>
   <main id="main" tabindex="-1">@yield('content')</main>
-  <footer class="flex items-center justify-between mx-auto px-6 max-w-7xl site-footer">
-<a class="wordmark" href="/">hq<span class="muted">.support</span>
-</a>
-<p>Built on Stacks. Open source at the core.</p>
-<a href="https://github.com/stacksjs/hq.support/blob/main/LICENSE">MIT license</a>
-</footer>
+  <footer class="site-footer-wrap">
+    <div class="flex flex-wrap items-center justify-between mx-auto px-6 max-w-7xl site-footer">
+      <a class="wordmark" href="/" aria-label="HQ.support home">hq<span class="muted">.support</span></a>
+      <p>Built on Stacks. Open source at the core.</p>
+      <nav class="flex gap-5 items-center site-footer-links" aria-label="Footer navigation">
+        <a href="/pricing">Pricing</a>
+        <a href="/help">Help center</a>
+        <a href="https://github.com/stacksjs/hq.support">GitHub</a>
+        <a href="https://github.com/stacksjs/hq.support/blob/main/LICENSE">MIT license</a>
+      </nav>
+    </div>
+  </footer>
   @stack('scripts')
 </body>
 </html>

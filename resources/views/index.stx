@@ -1,7 +1,23 @@
 <script server>
 const pageTitle = 'HQ.support | Customer support you can run yourself'
-const pageDescription = 'Bring customer conversations, tickets, and help content together with HQ.support, an open-source helpdesk built on Stacks.'
+const pageDescription = 'Shared inbox, embeddable Messenger, tickets, and grounded knowledge built on Stacks. Self-host the MIT core or run a hosted workspace.'
 const canonicalPath = '/'
+const schemaJson = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'HQ.support',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web, Linux, macOS',
+  url: 'https://hq.support',
+  license: 'https://github.com/stacksjs/hq.support/blob/main/LICENSE',
+  description: pageDescription,
+  offers: [
+    { '@type': 'Offer', name: 'Self-hosted MIT Core', price: '0', priceCurrency: 'USD' },
+    { '@type': 'Offer', name: 'Starter', price: '49', priceCurrency: 'USD' },
+    { '@type': 'Offer', name: 'Growth', price: '199', priceCurrency: 'USD' },
+    { '@type': 'Offer', name: 'Enterprise', price: '999', priceCurrency: 'USD' },
+  ],
+})
 </script>
 <script client>
 import { connectSiteMessenger } from '../functions/support/site-messenger'
@@ -10,6 +26,7 @@ const connecting = state(false)
 const chatUnavailable = state(false)
 const chatOpen = state(false)
 const unread = state(0)
+const installTab = state<'stacks' | 'web'>('stacks')
 const connection = new AbortController()
 let messenger: Awaited<ReturnType<typeof connectSiteMessenger>> | undefined
 
@@ -46,51 +63,138 @@ onDestroy(() => {
 </script>
 @extends('default')
 @section('content')
+<script type="application/ld+json">{!! schemaJson !!}</script>
 <div class="mx-auto px-6 max-w-7xl">
-  <section class="grid gap-8 grid-cols-1 items-center lg:grid-cols-2 hero marketing-hero">
-    <div>
-      <h1>Meet your customers where they need you.</h1>
-      <p class="intro">Bring conversations, tickets, and your help center into one workspace. Embed the Messenger in any site, or run the entire helpdesk on your own infrastructure.</p>
+  <section class="grid gap-10 grid-cols-1 items-center lg:grid-cols-12 hero marketing-hero">
+    <div class="lg:col-span-6">
+      <h1>Customer support you can run yourself.</h1>
+      <p class="intro">Embed native web components in any site, answer from one shared inbox, and keep every customer conversation in your database.</p>
       <div class="flex flex-wrap gap-3 items-center">
-        <a href="/app" class="button button-teal">Open your workspace <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+        <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
         <a href="/help/getting-started" class="button button-outline">Installation guide</a>
       </div>
     </div>
 
-    <div class="marketing-preview">
-      <div class="flex items-center justify-between marketing-preview-bar">
-        <span class="flex gap-2 items-center"><i class="i-hugeicons-inbox" aria-hidden="true"></i> Shared inbox</span>
-        <span>Example conversation</span>
+    <div class="lg:col-span-6">
+      <figure class="hero-media">
+        <img src="/images/marketing-hero.jpg" alt="HQ.support shared inbox beside the embedded customer messenger" width="1200" height="896" fetchpriority="high" decoding="async">
+      </figure>
+    </div>
+  </section>
+
+  <section class="install-band" aria-label="Quick integration">
+    <div class="install-band-grid">
+      <div class="install-copy">
+        <h2>Connect an app in minutes.</h2>
+        <p>Install the native Stacks SDK with Buddy, or load the five Shadow DOM elements from any frontend.</p>
+        <div class="install-tabs" role="tablist" aria-label="Integration method">
+          <button type="button" role="tab" :aria-selected="installTab() === 'stacks' ? 'true' : 'false'" :class="installTab() === 'stacks' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('stacks')">Stacks app</button>
+          <button type="button" role="tab" :aria-selected="installTab() === 'web' ? 'true' : 'false'" :class="installTab() === 'web' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('web')">Any website</button>
+        </div>
       </div>
-      <div class="marketing-preview-thread">
-        <h2>Keeping my support history</h2>
-        <div class="marketing-preview-message">
-          <span class="marketing-avatar" aria-hidden="true">M</span>
-          <div><strong>Mika</strong><p>Can we bring our conversations over from Intercom?</p></div>
-        </div>
-        <div class="marketing-preview-message">
-          <span class="agent marketing-avatar" aria-hidden="true">H</span>
-          <div><strong>HQ.support</strong><p>Yes. The importer preserves full conversation histories and flags records that need review.</p></div>
-        </div>
+      <div class="install-code-wrap">
+        <pre :if="installTab() === 'stacks'" class="install-code"><code><span class="code-line">buddy support:install --messenger</span><span class="code-line">buddy support:doctor</span></code></pre>
+        <pre :if="installTab() === 'web'" class="install-code"><code><span class="code-line">&lt;script type="module" src="https://cdn.hq.support/support.js"&gt;&lt;/script&gt;</span><span class="code-line">&lt;hq-support-messenger project-id="YOUR_PROJECT_ID"&gt;&lt;/hq-support-messenger&gt;</span></code></pre>
+        <ul class="install-facts">
+          <li><i class="i-hugeicons-source-code" aria-hidden="true"></i> MIT-licensed core</li>
+          <li><i class="i-hugeicons-database" aria-hidden="true"></i> PostgreSQL and SQLite</li>
+          <li><i class="i-hugeicons-lock-key" aria-hidden="true"></i> Server-signed sessions</li>
+          <li><i class="i-hugeicons-globe-02" aria-hidden="true"></i> Strict CSP and RTL</li>
+        </ul>
       </div>
     </div>
   </section>
 
-  <section class="feature-intro section-line" aria-labelledby="support-workspace">
-    <h2 id="support-workspace">A shared workspace for every request.</h2>
-    <div class="grid gap-8 grid-cols-1 md:grid-cols-2 mt-8">
-      <article class="principle"><i class="i-hugeicons-inbox" aria-hidden="true"></i><h3>Follow the conversation</h3><p>Search past messages, route requests to the right team, and keep private notes beside the customer conversation.</p></article>
-      <article class="principle"><i class="i-hugeicons-message-01" aria-hidden="true"></i><h3>Meet customers in your product</h3><p>Embed Messenger, help search, and ticket components in the frontend you already use. Issue customer identity from your server.</p></article>
-      <article class="principle"><i class="i-hugeicons-book-open-01" aria-hidden="true"></i><h3>Give customers a place to find answers</h3><p>Publish help articles, manage revisions, and connect your knowledge to answers with source citations.</p></article>
-      <article class="principle"><i class="i-hugeicons-source-code" aria-hidden="true"></i><h3>Keep control of your helpdesk</h3><p>Self-host the MIT-licensed core and import conversation history with a reviewable migration log.</p></article>
+  <section class="bento-section" aria-labelledby="capabilities-heading">
+    <span class="section-eyebrow">Platform</span>
+    <h2 id="capabilities-heading" class="section-title">Everything a support team uses each day.</h2>
+    <div class="grid gap-5 grid-cols-1 md:grid-cols-6 mt-10 bento-grid">
+      <article class="md:col-span-4 bento-cell bento-cell-elevated">
+        <i class="bento-icon i-hugeicons-inbox" aria-hidden="true"></i>
+        <h3>Shared team inbox with live presence</h3>
+        <p>Search full transcripts, route by agent capacity and round robin, see live typing indicators, and keep internal notes private from customer threads.</p>
+      </article>
+      <article class="md:col-span-2 bento-cell bento-cell-sage">
+        <i class="bento-icon i-hugeicons-message-01" aria-hidden="true"></i>
+        <h3>Five native web components</h3>
+        <p>Ship Messenger, launcher, help search, ticket form, and ticket status inside isolated Shadow DOM roots with zero framework lock-in.</p>
+      </article>
+      <article class="md:col-span-2 bento-cell bento-cell-stone">
+        <i class="bento-icon i-hugeicons-book-open-01" aria-hidden="true"></i>
+        <h3>Grounded knowledge and AI</h3>
+        <p>Publish versioned help articles, index with pgvector or full-text search, cite exact sources in AI answers, and hand off cleanly to a human.</p>
+      </article>
+      <article class="md:col-span-4 bento-cell bento-cell-elevated">
+        <i class="bento-icon i-hugeicons-workflow-circle-01" aria-hidden="true"></i>
+        <h3>Tickets, SLA clocks, and durable workflows</h3>
+        <p>Configure custom customer forms, business-hour SLA timers, restart-safe workflow waits, and saved replies backed by durable database queues.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="ownership-section section-line" aria-labelledby="ownership-heading">
+    <h2 id="ownership-heading" class="section-title">Self-host the core, or start on hosted infrastructure.</h2>
+    <p class="section-lead">Run the exact same Bun and TypeScript codebase on your own servers or let us host your workspace with transparent limits.</p>
+    <div class="grid gap-6 grid-cols-1 md:grid-cols-2 mt-10">
+      <article class="ownership-card">
+        <h3>Self-hosted MIT core</h3>
+        <p>Deploy on your own PostgreSQL and Redis with zero seat caps, zero conversation caps, and full control over backups and data residency.</p>
+        <ul class="ownership-list">
+          <li>Unlimited seats, projects, and monthly conversations</li>
+          <li>Optional enterprise SSO, SAML, and SCIM licensing</li>
+          <li>Direct Buddy deploy targets with rolling rollback</li>
+        </ul>
+        <a href="/help/getting-started" class="inline-link">Read the self-hosting guide <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+      </article>
+      <article class="ownership-card ownership-card-featured">
+        <h3>Hosted workspace and Stacks free tier</h3>
+        <p>Verified Stacks apps include 2 human agents, 100 monthly conversations with 20% grace, 10 AI conversations, and 300 MB storage free.</p>
+        <ul class="ownership-list">
+          <li>Starter at $49/month, Growth at $199/month, Enterprise at $999/month</li>
+          <li>Overage billing and automatic wallet top-ups off by default</li>
+          <li>Hard owner-set spending ceilings for managed channels and AI</li>
+        </ul>
+        <a href="/pricing" class="inline-link">Compare plans and limits <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+      </article>
+    </div>
+  </section>
+
+  <section class="proof-section section-line" aria-labelledby="architecture-heading">
+    <div class="grid gap-12 grid-cols-1 items-center lg:grid-cols-12">
+      <div class="lg:col-span-5">
+        <figure class="proof-media">
+          <img src="/images/marketing-architecture.jpg" alt="Modular database storage, routed workflows, and archived support records" width="1264" height="848" decoding="async">
+        </figure>
+      </div>
+      <div class="lg:col-span-7">
+        <span class="section-eyebrow">Architecture</span>
+        <h2 id="architecture-heading" class="section-title">Built for teams who inspect what they run.</h2>
+        <div class="proof-list">
+          <article class="proof-item">
+            <h3>Server-issued customer identity</h3>
+            <p>Browser widgets never hold write keys. Your server mints short-lived session tokens that are hashed at rest and checked against allowed origins.</p>
+          </article>
+          <article class="proof-item">
+            <h3>Reviewable Intercom migration</h3>
+            <p>Import paginated conversation transcripts, verified attachment hashes, and help drafts with restartable checkpoints and an explicit review log.</p>
+          </article>
+          <article class="proof-item">
+            <h3>Explicit cost and quota boundaries</h3>
+            <p>Integer cents and decimal bytes stay canonical across plans, prepaid channel wallets, and AI usage so billing behavior stays predictable.</p>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="flex flex-col gap-8 items-start justify-between md:flex-row open-source">
-    <div><h2>Bring support into your stack.</h2><p>Run HQ.support on Bun, TypeScript, and Stacks. Start with the source or add the Messenger to an existing site.</p></div>
+    <div>
+      <h2>Bring customer support into your stack.</h2>
+      <p>Start with the MIT source repository or open your workspace to connect your first project.</p>
+    </div>
     <div class="flex flex-wrap gap-3">
-      <a href="/help/messenger" class="button button-teal">Embed Messenger</a>
-      <a href="https://github.com/stacksjs/hq.support" class="button button-outline">Explore the source <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a>
+      <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+      <a href="https://github.com/stacksjs/hq.support" class="button button-outline">Read the source <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a>
     </div>
   </section>
 </div>

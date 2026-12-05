@@ -46,7 +46,7 @@ describe('component publication artifact boundary', () => {
   })
 })
 describe('same-SHA successful main CI gate', () => {
-  const repository = 'stacksjs/hq.support', sha = 'a'.repeat(40)
+  const repository = 'hqorgs/hq.support', sha = 'a'.repeat(40)
   const run = { head_sha: sha, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', path: '.github/workflows/ci.yml', repository: { full_name: repository }, head_repository: { full_name: repository } }
   test('accepts the exact successful main run', () => { expect(() => assertElementsCiRun(run, repository, sha)).not.toThrow() })
   test('rejects other commits, forks, workflows and incomplete/failed CI', () => {
@@ -78,7 +78,7 @@ test('publication dry-runs the retained archive and scopes OIDC to the publish j
   expect(workflow.permissions?.['id-token']).toBeUndefined()
   expect(verify!.permissions?.['id-token']).toBeUndefined()
   expect(publish!.permissions?.['id-token']).toBe('write')
-  expect(publish!.if).toBe("inputs.publish && github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'")
+  expect(publish!.if).toBe("inputs.publish && github.repository == 'hqorgs/hq.support' && github.ref == 'refs/heads/main'")
   expect(publish!.steps.some(step => step.uses?.startsWith('actions/setup-node@'))).toBe(true)
   expect(publish!.steps.some(step => step.run === 'bun install --frozen-lockfile --ignore-scripts')).toBe(true)
   for (const job of [verify!, publish!]) {

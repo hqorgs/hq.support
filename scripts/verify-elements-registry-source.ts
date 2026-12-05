@@ -20,7 +20,7 @@ interface SourceArtifact {
 
 export async function verifyElementsRegistrySource(input: SourceInput, read: (path: string) => Promise<unknown>) {
   const { repository, sourceSha, verifierSha, runId, version } = input
-  assert.equal(repository, 'stacksjs/hq.support'); assert.match(sourceSha, /^[a-f0-9]{40}$/); assert.match(verifierSha, /^[a-f0-9]{40}$/)
+  assert.equal(repository, 'hqorgs/hq.support'); assert.match(sourceSha, /^[a-f0-9]{40}$/); assert.match(verifierSha, /^[a-f0-9]{40}$/)
   assert.match(runId, /^[1-9]\d*$/); assert.ok(Number.isSafeInteger(Number(runId))); assert.match(version, /^0\.1\.0-alpha\.\d+$/)
   const run = await read(`/actions/runs/${runId}`) as SourceRun
   assertElementsCiRun(run, repository, sourceSha)

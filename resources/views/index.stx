@@ -9,7 +9,7 @@ const schemaJson = JSON.stringify({
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web, Linux, macOS',
   url: 'https://hq.support',
-  license: 'https://github.com/stacksjs/hq.support/blob/main/LICENSE',
+  license: 'https://github.com/hqorgs/hq.support/blob/main/LICENSE',
   description: pageDescription,
   offers: [
     { '@type': 'Offer', name: 'Self-hosted MIT Core', price: '0', priceCurrency: 'USD' },
@@ -194,7 +194,7 @@ onDestroy(() => {
     </div>
     <div class="flex flex-wrap gap-3">
       <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
-      <a href="https://github.com/stacksjs/hq.support" class="button button-outline">Read the source <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a>
+      <a href="https://github.com/hqorgs/hq.support" class="button button-outline">Read the source <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i></a>
     </div>
   </section>
 </div>

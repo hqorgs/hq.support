@@ -175,7 +175,7 @@ A correction supplies the new provider response and sets `replaces` to the
 last applied approval digest for the same scope and day. Preview and apply
 the new digest. The wallet ledger records the adjustment to the current charge.
 The carrier settlement stays independent. Repeating an applied approval returns
-the existing revision. [Isolated billing rehearsal #88](https://github.com/stacksjs/hq.support/issues/88)
+the existing revision. [Isolated billing rehearsal #88](https://github.com/hqorgs/hq.support/issues/88)
 
 ## API and browser controller
 

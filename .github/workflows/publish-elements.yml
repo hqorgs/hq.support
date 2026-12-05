@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'
+    if: github.repository == 'hqorgs/hq.support' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -81,7 +81,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: inputs.publish && github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'
+    if: inputs.publish && github.repository == 'hqorgs/hq.support' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30

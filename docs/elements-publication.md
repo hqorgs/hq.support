@@ -2,7 +2,7 @@
 
 The minimal npm distribution is `@stacksjs/support-elements`: five native stx custom elements, per-element ESM/declarations/CSS, the self-registering bundle, SSR helpers and Custom Elements Manifest. The hosted `createSupport` lazy loader remains a separate public asset. The publication checks require its native bundle to match the npm bundle exactly. No new loader facade is invented inside this npm package.
 
-The public `alpha` tag currently points to `0.1.0-alpha.1`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/stacksjs/hq.support/issues/30)
+The public `alpha` tag currently points to `0.1.0-alpha.1`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
 ## Native fixes and publisher choice
 
@@ -39,7 +39,7 @@ bun --no-env-file scripts/support-elements-release.ts publish-dry-run
 With the publish input selected, a separate job rechecks CI ownership and downloads the same artifact. Stacks sends the retained tarball directly and checks the registry receipt before the consumer verification. Publication requires an explicit workflow dispatch and a one-time npm package trust registration for the exact workflow. An npm maintainer approves the trust registration with two-factor authentication.
 
 ```sh
-npm trust github @stacksjs/support-elements --repo stacksjs/hq.support \
+npm trust github @stacksjs/support-elements --repo hqorgs/hq.support \
   --file publish-elements.yml --allow-publish
 ```
 
@@ -70,12 +70,12 @@ The workflow uses only `contents: read` and `actions: read`. Its GitHub token is
 
 ## Current evidence and remaining qualification
 
-The retained `0.1.0-alpha.8` archive passed its main CI and publication dry run with SHA-256 `46dbb6985188bc8b73d21b0c6d23564a2f2667bc369ea00821318fa824f8ce56`. The live attempt received HTTP 404 at npm’s package-specific Trusted Publishing exchange before upload. The package already exists on npm. The exchange needs the matching saved GitHub publisher rule before it can authorize this candidate. [Source CI](https://github.com/stacksjs/hq.support/actions/runs/46178208678) · [Publication dry run](https://github.com/stacksjs/hq.support/actions/runs/46179994935) · [Authorization check](https://github.com/stacksjs/hq.support/actions/runs/46181761260)
+The retained `0.1.0-alpha.8` archive passed its main CI and publication dry run with SHA-256 `46dbb6985188bc8b73d21b0c6d23564a2f2667bc369ea00821318fa824f8ce56`. The live attempt received HTTP 404 at npm’s package-specific Trusted Publishing exchange before upload. The package already exists on npm. The exchange needs the matching saved GitHub publisher rule before it can authorize this candidate. [Source CI](https://github.com/hqorgs/hq.support/actions/runs/46178208678) · [Publication dry run](https://github.com/hqorgs/hq.support/actions/runs/46179994935) · [Authorization check](https://github.com/hqorgs/hq.support/actions/runs/46181761260)
 
 The reviewed `0.1.0-alpha.6` archive passed the publication dry run, including
 clean consumer types, component imports, and the hosted loader. The live
 upload reached npm and returned `ENEEDAUTH`. The public `alpha` tag remains
-on `0.1.0-alpha.1`. [Source CI](https://github.com/stacksjs/hq.support/actions/runs/46092019261) · [Publication dry run](https://github.com/stacksjs/hq.support/actions/runs/46093696425) · [Upload run](https://github.com/stacksjs/hq.support/actions/runs/46098718625)
+on `0.1.0-alpha.1`. [Source CI](https://github.com/hqorgs/hq.support/actions/runs/46092019261) · [Publication dry run](https://github.com/hqorgs/hq.support/actions/runs/46093696425) · [Upload run](https://github.com/hqorgs/hq.support/actions/runs/46098718625)
 
 The previous publication attempt used these reviewed inputs.
 
@@ -90,14 +90,14 @@ A package maintainer can register the trusted publisher in the npm package
 settings. Use owner `stacksjs`, repository `hq.support`, and workflow filename
 `publish-elements.yml`. Leave the environment blank and enable npm publish.
 After approval, use the final reviewed archive tracked in #30 for the
-`alpha` upload and public registry verification. [Package access settings](https://www.npmjs.com/package/@stacksjs/support-elements/access) · [Publication tracker](https://github.com/stacksjs/hq.support/issues/30)
+`alpha` upload and public registry verification. [Package access settings](https://www.npmjs.com/package/@stacksjs/support-elements/access) · [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
-The earlier source `6fb11394806ce659abec5c7c806b99e01f2864dd` was held after focused-control and disabled-binding compiler defects were found. It was not the published candidate. Released stx 0.2.880 and Stacks 0.75.585 are installed without source aliases, package patches or workspace dependency links. Source [main CI 43623581540](https://github.com/stacksjs/hq.support/actions/runs/43623581540) at `f2faf6f414e257b80d0a648dbe723572fe17a51b` passed the strengthened compiler proof, 75 tests and native application browser journeys, retaining the exact publication candidate. [Dry run 43624504199](https://github.com/stacksjs/hq.support/actions/runs/43624504199) also passed.
+The earlier source `6fb11394806ce659abec5c7c806b99e01f2864dd` was held after focused-control and disabled-binding compiler defects were found. It was not the published candidate. Released stx 0.2.880 and Stacks 0.75.585 are installed without source aliases, package patches or workspace dependency links. Source [main CI 43623581540](https://github.com/hqorgs/hq.support/actions/runs/43623581540) at `f2faf6f414e257b80d0a648dbe723572fe17a51b` passed the strengthened compiler proof, 75 tests and native application browser journeys, retaining the exact publication candidate. [Dry run 43624504199](https://github.com/hqorgs/hq.support/actions/runs/43624504199) also passed.
 
-[Publication run 43625621495](https://github.com/stacksjs/hq.support/actions/runs/43625621495) uploaded `@stacksjs/support-elements@0.1.0-alpha.0` successfully after operator authentication at 2026-11-14 18:20:04 UTC. The native publisher warned that registry processing can take minutes. The immediate readback at 18:20:05 UTC received metadata 404, so the run failed its post-publication gate after upload acceptance. This is a transient read failure following a successful upload, not an unpublished package or permission to republish.
+[Publication run 43625621495](https://github.com/hqorgs/hq.support/actions/runs/43625621495) uploaded `@stacksjs/support-elements@0.1.0-alpha.0` successfully after operator authentication at 2026-11-14 18:20:04 UTC. The native publisher warned that registry processing can take minutes. The immediate readback at 18:20:05 UTC received metadata 404, so the run failed its post-publication gate after upload acceptance. This is a transient read failure following a successful upload, not an unpublished package or permission to republish.
 
-Subsequent public metadata returned HTTP 200. [The hosted readback workflow](https://github.com/stacksjs/hq.support/actions/runs/43630101975) verified the original archive, public registry installation, strict consumer types, all five component imports and the hosted-loader Chromium journeys.
+Subsequent public metadata returned HTTP 200. [The hosted readback workflow](https://github.com/hqorgs/hq.support/actions/runs/43630101975) verified the original archive, public registry installation, strict consumer types, all five component imports and the hosted-loader Chromium journeys.
 
-The `0.1.0-alpha.1` upload used the original archive from [main CI run 44951740948](https://github.com/stacksjs/hq.support/actions/runs/44951740948) at `53d8a7528c273cf59e5d2cecccddc6f30a9e4d33`. The exact registry archive matches SHA-256 `50370c514fdd5e3bb1ab1b3e235e4011ca3ec0b02ca62ab22862e81c73251b9a`. The clean consumer verified strict types and all six browser imports. [Hosted readback run 44958200298](https://github.com/stacksjs/hq.support/actions/runs/44958200298) records the public registry and hosted asset checks for this candidate.
+The `0.1.0-alpha.1` upload used the original archive from [main CI run 44951740948](https://github.com/hqorgs/hq.support/actions/runs/44951740948) at `53d8a7528c273cf59e5d2cecccddc6f30a9e4d33`. The exact registry archive matches SHA-256 `50370c514fdd5e3bb1ab1b3e235e4011ca3ec0b02ca62ab22862e81c73251b9a`. The clean consumer verified strict types and all six browser imports. [Hosted readback run 44958200298](https://github.com/hqorgs/hq.support/actions/runs/44958200298) records the public registry and hosted asset checks for this candidate.
 
-npm rejected the `0.1.0-alpha.2` upload. The retained `0.1.0-alpha.3` candidate added locale and typing updates, and `0.1.0-alpha.4` added pagination for earlier customer messages. [Original alpha.2 publication run](https://github.com/stacksjs/hq.support/actions/runs/45933859947)
+npm rejected the `0.1.0-alpha.2` upload. The retained `0.1.0-alpha.3` candidate added locale and typing updates, and `0.1.0-alpha.4` added pagination for earlier customer messages. [Original alpha.2 publication run](https://github.com/hqorgs/hq.support/actions/runs/45933859947)

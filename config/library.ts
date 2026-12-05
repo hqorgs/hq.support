@@ -3,7 +3,7 @@ import type { LibraryConfig } from '@stacksjs/types'
 export default {
   name: 'hq-support',
   owner: '@stacksjs',
-  repository: 'stacksjs/hq.support',
+  repository: 'hqorgs/hq.support',
   license: 'MIT',
   author: 'Chris Breuer',
   contributors: ['Chris Breuer <chris@stacksjs.com>'],

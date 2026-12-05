@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'
+    if: github.repository == 'hqorgs/hq.support' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

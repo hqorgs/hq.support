@@ -2,7 +2,7 @@
 
 Customer support built with Bun, TypeScript, Stacks, stx and ts-css. HQ.support is being built as a shared inbox, embeddable messenger, ticketing, knowledge, AI and managed communications platform.
 
-This repository is under development. The [launch tracker](https://github.com/stacksjs/hq.support/issues/10) links the implementation and qualification work. See [implementation status](docs/implementation-status.md) for retained evidence and [deployment](docs/deployment.md) for the release gate.
+This repository is under development. The [launch tracker](https://github.com/hqorgs/hq.support/issues/10) links the implementation and qualification work. See [implementation status](docs/implementation-status.md) for retained evidence and [deployment](docs/deployment.md) for the release gate.
 
 ## Local development
 

@@ -17,7 +17,7 @@
       <nav class="flex gap-7 items-center" aria-label="Main navigation">
         <a href="/pricing">Pricing</a>
         <a href="/help">Help center</a>
-        <a class="source-nav" href="https://github.com/stacksjs/hq.support">Source</a>
+        <a class="source-nav" href="https://github.com/hqorgs/hq.support">Source</a>
       </nav>
       <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01"></i></a>
     </div>
@@ -30,8 +30,8 @@
       <nav class="flex gap-5 items-center site-footer-links" aria-label="Footer navigation">
         <a href="/pricing">Pricing</a>
         <a href="/help">Help center</a>
-        <a href="https://github.com/stacksjs/hq.support">GitHub</a>
-        <a href="https://github.com/stacksjs/hq.support/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/hqorgs/hq.support">GitHub</a>
+        <a href="https://github.com/hqorgs/hq.support/blob/main/LICENSE">MIT license</a>
       </nav>
     </div>
   </footer>

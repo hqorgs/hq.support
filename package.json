@@ -129,7 +129,7 @@
   "author": "Chris <chris@stacksjs.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/stacksjs/hq.support.git"
+    "url": "git+https://github.com/hqorgs/hq.support.git"
   },
   "homepage": "https://hq.support"
 }

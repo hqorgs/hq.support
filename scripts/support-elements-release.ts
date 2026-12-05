@@ -125,7 +125,7 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     let archive: Uint8Array
     try {
       const directory = resolve(temporary, 'candidate')
-      const source = { repository: 'stacksjs/hq.support', commit: expectedSha }
+      const source = { repository: 'hqorgs/hq.support', commit: expectedSha }
       const plan = {
         directory, source, tag: 'alpha',
         packages: [{ name: packageName, version, dir: generated, access: 'public', registry: 'npm', tarballFiles: files.size }],
@@ -170,13 +170,13 @@ export async function releaseCommand(mode: string, artifact: string, version: st
     if (mode !== 'registry') {
       if (checkout === expectedSha) await reviewedConfig(version)
       else {
-        assert.equal(process.env.GITHUB_REPOSITORY, 'stacksjs/hq.support')
+        assert.equal(process.env.GITHUB_REPOSITORY, 'hqorgs/hq.support')
         assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
         assert.equal(process.env.GITHUB_SHA, checkout, 'Historical publication must run from the current workflow checkout.')
         assert.match(process.env.SUPPORT_ELEMENTS_ARCHIVE_SHA256 ?? '', /^[a-f0-9]{64}$/, 'Historical publication requires the reviewed archive SHA-256.')
       }
     }
-    const source = { repository: 'stacksjs/hq.support', commit: expectedSha }
+    const source = { repository: 'hqorgs/hq.support', commit: expectedSha }
     const temporary = await mkdtemp(resolve(tmpdir(), 'hq-support-retained-release-'))
     const directory = resolve(temporary, 'candidate')
     try {

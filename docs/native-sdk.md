@@ -95,7 +95,7 @@ fixed the PostgreSQL `assignee_id = '0'` truthiness issue during status changes.
 Initial qualification used reviewed native source aliases while publication was
 pending. The complete application suite subsequently passed with registry-installed
 native 0.75.581 on both databases, including this SDK fixture, in
-[CI for the integrated application](https://github.com/stacksjs/hq.support/actions/runs/43567673314).
+[CI for the integrated application](https://github.com/hqorgs/hq.support/actions/runs/43567673314).
 Later dependency or contract changes require fresh evidence. Run the focused
 fixture with an owned PostgreSQL service:
 

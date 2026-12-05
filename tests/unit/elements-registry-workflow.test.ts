@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { verifyElementsPublicationSource, verifyElementsRegistrySource } from '../../scripts/verify-elements-registry-source'
 
-const input = { repository: 'stacksjs/hq.support', sourceSha: 'a'.repeat(40), verifierSha: 'b'.repeat(40), runId: '123', version: '0.1.0-alpha.0' }
+const input = { repository: 'hqorgs/hq.support', sourceSha: 'a'.repeat(40), verifierSha: 'b'.repeat(40), runId: '123', version: '0.1.0-alpha.0' }
 interface WorkflowStep {
   if?: string
   'continue-on-error'?: boolean
@@ -32,7 +32,7 @@ describe('historical registry verification source boundary', () => {
     } })
     try {
       const proof = await verifyElementsRegistrySource(input, async path => (await fetch(new URL(path, server.url))).json())
-      expect(proof).toEqual({ version: input.version, sourceSha: input.sourceSha, verifierSha: input.verifierSha, sourceCiRunId: '123', sourceCiUrl: 'https://github.com/stacksjs/hq.support/actions/runs/123', artifactId: 789, artifactName: `support-elements-${input.sourceSha}` })
+      expect(proof).toEqual({ version: input.version, sourceSha: input.sourceSha, verifierSha: input.verifierSha, sourceCiRunId: '123', sourceCiUrl: 'https://github.com/hqorgs/hq.support/actions/runs/123', artifactId: 789, artifactName: `support-elements-${input.sourceSha}` })
       expect(requests).toEqual(['/actions/runs/123', '/actions/runs/123/artifacts'])
     }
     finally { server.stop(true) }
@@ -116,7 +116,7 @@ test('read-only workflow wires the current verifier to the verified historical c
   expect(workflow.permissions).toEqual({ contents: 'read', actions: 'read' })
   const job = workflow.jobs.verify
   expect(Object.keys(workflow.jobs)).toEqual(['verify'])
-  expect(job.if).toBe("github.repository == 'stacksjs/hq.support' && github.ref == 'refs/heads/main'")
+  expect(job.if).toBe("github.repository == 'hqorgs/hq.support' && github.ref == 'refs/heads/main'")
   expect(job.env).toEqual({ SUPPORT_ELEMENTS_CI_RUN: '${{ inputs.ci_run_id }}', SUPPORT_ELEMENTS_VERSION: '${{ inputs.version }}', SUPPORT_ELEMENTS_SOURCE_SHA: '${{ inputs.source_sha }}', SUPPORT_ELEMENTS_ARCHIVE_SHA256: '${{ inputs.archive_sha256 }}', CHROME_PATH: '/usr/bin/google-chrome' })
   const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'))
   expect(checkout?.with).toEqual({ ref: '${{ github.sha }}', 'persist-credentials': false })

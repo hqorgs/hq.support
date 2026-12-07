@@ -40,8 +40,8 @@ if (siteMessengerProject && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.te
 export const tsCloud: TsCloudConfig = {
   project: { name: namespace, slug: namespace, region: 'us-east-1' },
   stateDir: target === 'production' ? 'storage/cloud' : `storage/cloud/${target}`,
-  cloud: { provider: 'hetzner', ...(target !== 'staging' ? { attachTo: 'stacks' } : {}) },
-  ...(target === 'staging' ? { hetzner: { location: 'nbg1' } } : {}),
+  cloud: target !== 'staging' ? { provider: 'ssh', attachTo: 'hq' } : { provider: 'hetzner' },
+  ...(target !== 'staging' ? { ssh: { hosts: [{ host: '184.197.11.148', user: 'ubuntu', sudo: true }], hostKey: 'accept-new' } } : { hetzner: { location: 'nbg1' } }),
   mode: 'server',
   environments: {
     production: {
@@ -56,10 +56,9 @@ export const tsCloud: TsCloudConfig = {
       instances: 1, size: 'small', disk: { size: 20, type: 'ssd', encrypted: true },
       webServer: 'rpx',
       proxy: { engine: 'rpx', onDemandTls: true, onDemandTlsEmail: 'hello@hq.support' },
-      managedServices: { postgres: true, redis: true },
     },
     appDatabase: { engine: 'postgres', name: database, username: database, password: env.DB_PASSWORD, port: 5432 },
-    dns: { provider: 'porkbun', domain: zone },
+    dns: { provider: 'cloudflare', domain: zone },
     ssl: {
       enabled: true, provider: 'letsencrypt', redirectHttp: true,
       domains: [domain, `www.${domain}`, `api.${domain}`, helpDomain, assetDomain],

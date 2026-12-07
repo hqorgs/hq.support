@@ -3,6 +3,9 @@ import { createCsrfCookie, csrfCookieToken, generateCsrfToken } from '@stacksjs/
 import { supportAction } from '../app/Actions/Support/SupportAction'
 
 // Keep the native auth actions reachable behind the application's /api proxy.
+route.get('/health', () => {
+  return Response.json({ status: 'ok', service: 'hq.support' }, { headers: { 'Cache-Control': 'no-store' } })
+})
 route.get('/csrf-token', (request) => {
   const token = csrfCookieToken(request as Request) || generateCsrfToken()
   return Response.json({ token }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': createCsrfCookie(request as Request, token) } })

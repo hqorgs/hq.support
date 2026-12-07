@@ -6,6 +6,7 @@ import { env } from '@stacksjs/env'
 const connection = env.DB_CONNECTION || 'sqlite'
 const libsql = connection === 'turso' || connection === 'libsql'
 const dialect = (libsql ? 'sqlite' : connection) as SupportedDialect
+const isProduction = ['production', 'prod'].includes(String(env.APP_ENV || ''))
 
 // For SQLite, use file path; for other databases, use connection params
 const databaseConfig = libsql
@@ -21,7 +22,7 @@ const databaseConfig = libsql
     }
 
 export default {
-  verbose: true,
+  verbose: !isProduction && Boolean(env.DB_VERBOSE),
   dialect,
   database: databaseConfig,
   snapshotDir: 'storage/framework/database',
@@ -63,7 +64,7 @@ export default {
     distinctOn: true,
   },
   debug: {
-    captureText: true,
+    captureText: !isProduction,
   },
   hooks: {},
   softDeletes: {

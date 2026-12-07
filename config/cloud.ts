@@ -73,23 +73,23 @@ export const tsCloud: TsCloudConfig = {
   sites: {
     main: {
       root: '.', path: '/', domain, framework: 'stacks', port: webPort,
-      start: 'bun node_modules/@stacksjs/buddy/dist/serve-entry.js',
+      start: 'bun --smol node_modules/@stacksjs/buddy/dist/serve-entry.js',
       sharedPaths: [
         'storage/app',
         { path: 'storage/hosted-libraries', target: `${siteInstallBase(namespace, 'main')}/shared/storage/app/hosted-libraries` },
       ],
       preStart: [installRuntimeDependencies, 'bun node_modules/@stacksjs/buddy/dist/cli.js migrate', 'bun node_modules/@stacksjs/buddy/dist/cli.js queue:table'],
-      queues: [{ connection: 'database', queue: 'support-workflows,support-retention,support-imports,support-delivery,support-channels,support-sla,support-email,support-knowledge,default', processes: 2, timeout: 120, tries: 5, memory: 384, stopWaitSecs: 120 }],
+      queues: [{ connection: 'database', queue: 'support-workflows,support-retention,support-imports,support-delivery,support-channels,support-sla,support-email,support-knowledge,default', processes: 1, timeout: 120, tries: 5, memory: 256, stopWaitSecs: 120 }],
       scheduler: true,
-      memoryHigh: '768M', memoryMax: '1536M',
+      memoryHigh: '384M', memoryMax: '768M',
       env: { ...variables, HOST: '127.0.0.1', PORT: String(webPort), PORT_API: String(apiPort), API_URL: `http://127.0.0.1:${apiPort}` },
     },
     api: {
       root: '.', domain: `api.${domain}`, port: apiPort,
-      start: 'bun node_modules/@stacksjs/actions/dist/serve/api.js',
+      start: 'bun --smol node_modules/@stacksjs/actions/dist/serve/api.js',
       sharedPaths: ['storage/app'],
       preStart: [installRuntimeDependencies],
-      memoryHigh: '768M', memoryMax: '1536M',
+      memoryHigh: '512M', memoryMax: '1024M',
       env: { ...variables, ...(siteMessengerProject ? { SUPPORT_SITE_MESSENGER_PROJECT_ID: siteMessengerProject } : {}), HOST: '127.0.0.1', PORT_API: String(apiPort) },
     },
     www: { domain: `www.${domain}`, redirect: `https://${domain}` },

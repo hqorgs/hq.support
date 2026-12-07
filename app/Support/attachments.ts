@@ -85,7 +85,7 @@ export async function download(project: Row, id: unknown, customer?: Row) {
   if (row.status !== 'stored') fail(409, 'attachment_pending', 'Attachment upload is not complete.')
   const bytes = await Storage.disk(String(row.storage_disk)).readToBuffer(String(row.storage_key))
   if (bytes.byteLength !== Number(row.bytes) || createHash('sha256').update(bytes).digest('hex') !== row.sha256) fail(503, 'attachment_unavailable', 'Stored attachment size could not be verified.')
-  return new Response(new Uint8Array(bytes).buffer, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.byteLength), 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(String(row.file_name))}`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox', 'Cache-Control': 'private, no-store' } })
+  return new Response(bytes as unknown as BodyInit, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.byteLength), 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(String(row.file_name))}`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox', 'Cache-Control': 'private, no-store' } })
 }
 
 export async function remove(project: Row, id: unknown, options: { allowMerged?: boolean } = {}) {

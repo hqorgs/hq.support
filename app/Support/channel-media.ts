@@ -64,7 +64,7 @@ export async function providerMediaResponse(deliveryId: string, attachmentId: un
   const thread = await deliveryChannelThread(project, delivery)
   if (!thread) fail(404, 'provider_media_unavailable', 'The media conversation is unavailable.')
   const image = (await readOutboundMedia(project, thread.conversation_id, provider, payload))[0]!
-  return new Response(head ? null : new Uint8Array(image.content).buffer, { headers: { 'Content-Type': image.contentType, 'Content-Length': String(image.content.length), 'Content-Disposition': `inline; filename="${image.filename}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' } })
+  return new Response(head ? null : (image.content as unknown as BodyInit), { headers: { 'Content-Type': image.contentType, 'Content-Length': String(image.content.length), 'Content-Disposition': `inline; filename="${image.filename}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' } })
 }
 /** Native pinned HTTPS performs DNS/redirect validation; this allowlist also protects provider credentials. */
 export function providerMediaSources(channel: Row, config: Row, record: Row, media: unknown): MediaSource[] {

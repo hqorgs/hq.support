@@ -129,6 +129,8 @@ export async function indexArticle(project: Row, id: unknown, options: { client?
     throw error
   }
 }
+const KNOWLEDGE_STOPWORDS = new Set('a an the i me my we our you your it is are was be do does did how what when where can could to of for in on at and or please help'.split(' '))
+
 export async function retrieveKnowledge(project: Row, question: string, language: string, principal: KnowledgePrincipal) {
   const internal = principal.kind === 'agent'
   if (internal) await member(principal.userId, Number(project.workspace_id))
@@ -143,7 +145,7 @@ export async function retrieveKnowledge(project: Row, question: string, language
   if (!rows.length) return { articles: [], retrievalMode: mode }
   const store = createDurableRetrievalStore({ dialect: selected, query, tables, mode: vectorReady ? 'pgvector' : 'lexical' })
   const vector = vectorReady ? (await client!.embed([question], { signal: AbortSignal.timeout(20_000) }))[0] : undefined
-  const normalized = question.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(term => !new Set('a an the i me my we our you your it is are was be do does did how what when where can could to of for in on at and or please help'.split(' ')).has(term)).join(' ') ?? ''
+  const normalized = question.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(term => !KNOWLEDGE_STOPWORDS.has(term)).join(' ') ?? ''
   if (!normalized) return { articles: [], retrievalMode: mode }
   const hits = await store.search({ scope: { workspaceId: String(project.workspace_id), projectId: String(project.id), audience: internal ? 'internal' : 'public', language, allowedSourceIds: rows.map(row => String(row.source_id)) }, query: normalized, ...(vector ? { vector, embeddingModel: client!.model } : {}), limit: 8 })
   const matched: Array<{ source: Row, hit: (typeof hits)[number] }> = []
@@ -181,7 +183,13 @@ export async function knowledgeIndexTick(limit = 10) {
     if (article && !await one('SELECT id FROM support_knowledge_sources WHERE article_id = ? AND project_id = ?', [article.id, project.id])) await invalidateArticleIndex(project, article)
   })
   const selected = dialect()
-  const needsIndexCondition = selected === 'sqlite' ? 's.active_index_id = 0' : '(s.active_index_id = 0 OR ki.dimensions = 0)'
+  let hasEmbeddingProvider = false
+  if (selected === 'postgres') {
+    try { await embeddingClient(); hasEmbeddingProvider = true } catch { hasEmbeddingProvider = false }
+  }
+  const needsIndexCondition = (selected === 'sqlite' || !hasEmbeddingProvider)
+    ? 's.active_index_id = 0'
+    : '(s.active_index_id = 0 OR ki.dimensions = 0)'
   const candidates = await query(`SELECT s.id AS source_id, s.article_id, p.* FROM support_knowledge_sources s LEFT JOIN support_knowledge_indexes ki ON ki.id = s.active_index_id JOIN support_projects p ON p.id = s.project_id AND p.workspace_id = s.workspace_id WHERE s.publication = 'published' AND s.permission_granted = ? AND s.deleted_at = 0 AND ${needsIndexCondition} AND s.indexing_lease_until <= ? ORDER BY s.indexing_lease_until ASC, s.id ASC LIMIT ?`, [true, Date.now(), Math.min(50, Math.max(1, limit))])
   let indexed = 0, deferred = 0
   for (const project of candidates) {

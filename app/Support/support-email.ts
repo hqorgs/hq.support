@@ -26,9 +26,28 @@ export function emailAddress(input: unknown): string {
   if (value.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(value) || value.includes('..') || value.split('@')[0]!.length > 64) fail(422, 'email_address_invalid', 'Use one canonical email address without display names.')
   return value
 }
+let cachedPoliciesRaw: string | undefined
+let cachedPoliciesParsed: Row | null = null
+
+function parsedEmailPolicies(errorMessage: string): Row {
+  const raw = process.env.SUPPORT_EMAIL_POLICIES || '{}'
+  if (raw === cachedPoliciesRaw && cachedPoliciesParsed !== null)
+    return cachedPoliciesParsed
+  try {
+    const parsed = object(JSON.parse(raw))
+    cachedPoliciesRaw = raw
+    cachedPoliciesParsed = parsed
+    return parsed
+  }
+  catch {
+    cachedPoliciesRaw = undefined
+    cachedPoliciesParsed = null
+    fail(503, 'email_unconfigured', errorMessage)
+  }
+}
+
 export function emailPolicy(channel: Row, config: Row): EmailPolicy {
-  let all: Row
-  try { all = object(JSON.parse(process.env.SUPPORT_EMAIL_POLICIES || '{}')) } catch { fail(503, 'email_unconfigured', 'Configure operator email policies.') }
+  const all = parsedEmailPolicies('Configure operator email policies.')
   const value = object(all[String(channel.workspace_id)]), region = String(value.region || ''), accountId = String(value.accountId || ''), topicArn = String(value.topicArn || ''), bucket = String(value.bucket || ''), prefix = String(value.prefix || ''), replyDomain = String(value.replyDomain || '')
   if (!/^[a-z]{2}-[a-z]+-\d$/.test(region) || !/^\d{12}$/.test(accountId) || !topicArn.startsWith(`arn:aws:sns:${region}:${accountId}:`) || !/^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$/.test(topicArn) || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) || !/^[a-zA-Z0-9/_-]{1,150}\/$/.test(prefix) || !/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,63}$/.test(replyDomain)) fail(503, 'email_unconfigured', 'Configure the exact operator SES/SNS/S3 account, region, private prefix and reply domain.')
   const configurationSet = String(value.configurationSet || ''), outboundTopicArn = String(value.outboundTopicArn || '')
@@ -45,11 +64,20 @@ export function emailPolicy(channel: Row, config: Row): EmailPolicy {
   if (!fromAddresses.includes(emailAddress(config.fromAddress)) || !inboundAddresses.includes(emailAddress(config.inboundAddress))) fail(403, 'email_identity_not_owned', 'This workspace is not authorized for these exact email identities.')
   return { workspaceId: Number(channel.workspace_id), region, accountId, topicArn, bucket, prefix, fromAddresses, inboundAddresses, replyDomain, maxMicrosPerMessage, outbound }
 }
+let cachedAwsKey = ''
+let cachedAwsClient: AWSClient | null = null
+
 export async function emailAws(options: AWSRequestOptions, dependencies: EmailDependencies = {}): Promise<Row> {
   if (dependencies.awsRequest) return await dependencies.awsRequest(options) as Row
   const accessKeyId = process.env.SUPPORT_EMAIL_AWS_ACCESS_KEY_ID, secretAccessKey = process.env.SUPPORT_EMAIL_AWS_SECRET_ACCESS_KEY
   if (!accessKeyId || !secretAccessKey) fail(503, 'email_unconfigured', 'Configure explicit server email AWS credentials.')
-  return await new AWSClient({ accessKeyId, secretAccessKey, ...(process.env.SUPPORT_EMAIL_AWS_SESSION_TOKEN ? { sessionToken: process.env.SUPPORT_EMAIL_AWS_SESSION_TOKEN } : {}) }, { maxRetries: 0 }).request({ ...options, retries: 0, timeoutMs: 15000 })
+  const sessionToken = process.env.SUPPORT_EMAIL_AWS_SESSION_TOKEN || ''
+  const cacheKey = `${accessKeyId}\0${secretAccessKey}\0${sessionToken}`
+  if (!cachedAwsClient || cachedAwsKey !== cacheKey) {
+    cachedAwsKey = cacheKey
+    cachedAwsClient = new AWSClient({ accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}) }, { maxRetries: 0 })
+  }
+  return await cachedAwsClient.request({ ...options, retries: 0, timeoutMs: 15000 })
 }
 export async function emailPrivateBucket(bucket: string, region: string, dependencies: EmailDependencies = {}): Promise<void> {
   const privacy = await emailAws({ service: 's3', region, bucket, method: 'GET', path: '/', queryParams: { publicAccessBlock: '' }, retries: 0, timeoutMs: 15000 }, dependencies)
@@ -74,6 +102,7 @@ export async function emailReplyThread(channel: Row, config: Row, address: strin
 }
 export const emailDispatchTagName = 'hq-dispatch'
 const deliveryIdPattern = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+const emailDispatchPattern = new RegExp(`^(${deliveryIdPattern})_[a-f0-9]{32}$`)
 function emailDispatchTag(channel: Row, deliveryId: string, recipient: string): string {
   const signature = createHmac('sha256', process.env.SUPPORT_EMAIL_REPLY_KEY!)
     .update(JSON.stringify(['delivery', String(channel.workspace_id), String(channel.project_id), String(channel.id), deliveryId, recipient]))
@@ -81,7 +110,7 @@ function emailDispatchTag(channel: Row, deliveryId: string, recipient: string): 
   return `${deliveryId}_${signature}`
 }
 export function emailDispatchId(channel: Row, tag: unknown, recipient: string): string {
-  const match = typeof tag === 'string' && new RegExp(`^(${deliveryIdPattern})_[a-f0-9]{32}$`).exec(tag)
+  const match = typeof tag === 'string' && emailDispatchPattern.exec(tag)
   if (!match || !timingSafeEqual(Buffer.from(match[0]), Buffer.from(emailDispatchTag(channel, match[1]!, recipient)))) fail(403, 'email_dispatch_mismatch', 'SES send evidence does not authorize this delivery.')
   return match[1]!
 }
@@ -115,8 +144,7 @@ export function supportEmailProvider(dependencies: EmailDependencies = {}): Chan
       const normalizedFrom = emailAddress(config.fromAddress)
       const evidence = String(object(config._verification).receipt || ''), match = /^ses:(\d{12}):([a-z0-9-]+):(.+)$/.exec(evidence)
       if (!match || match[3] !== normalizedFrom) fail(503, 'email_identity_unverified', 'Verify this exact SES sender before reserving delivery.')
-      let all: Row
-      try { all = object(JSON.parse(process.env.SUPPORT_EMAIL_POLICIES || '{}')) } catch { fail(503, 'email_unconfigured', 'Configure operator email pricing.') }
+      const all = parsedEmailPolicies('Configure operator email pricing.')
       const policy = Object.values(all).map(object).find(row => Array.isArray(row.fromAddresses) && row.fromAddresses.some(addr => { try { return emailAddress(addr) === normalizedFrom } catch { return false } }))
       const rate = Number(policy?.maxMicrosPerMessage)
       if (!Number.isSafeInteger(rate) || rate <= 0 || !policy?.rateVersion) fail(503, 'email_unconfigured', 'Configure an exact versioned maximum provider reserve.')

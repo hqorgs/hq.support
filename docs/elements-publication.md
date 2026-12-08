@@ -39,11 +39,11 @@ bun --no-env-file scripts/support-elements-release.ts publish-dry-run
 With the publish input selected, a separate job rechecks CI ownership and downloads the same artifact. Stacks sends the retained tarball directly and checks the registry receipt before the consumer verification. Publication requires an explicit workflow dispatch and a one-time npm package trust registration for the exact workflow. An npm maintainer approves the trust registration with two-factor authentication.
 
 ```sh
-npm trust github @stacksjs/support-elements --repo hqorgs/hq.support \
-  --file publish-elements.yml --allow-publish
+buddy release:bootstrap-npm --package @stacksjs/support-elements \
+  --repository hqorgs/hq.support --workflow publish-elements.yml
 ```
 
-The trust applies to the public component package with permission to publish. [npm trust command](https://docs.npmjs.com/cli/commands/npm-trust/)
+The trust applies to the public component package with permission to publish. Buddy signs in through npm's browser flow into a throwaway npm configuration, because npm refuses trust changes, and even listing them, from a token that bypasses two-factor authentication (`401 You must be logged in to publish packages`, even with `--otp`). An automation token in `~/.npmrc` is that kind, so a plain `npm trust` fails with it. The repository moved from `stacksjs/hq.support`; Buddy revokes the trust in the old name, which GitHub's tokens no longer carry, before adding the new one. It needs Stacks after commit `c3575dc023`. [npm trust command](https://docs.npmjs.com/cli/commands/npm-trust/)
 
 After acceptance, `scripts/support-elements-release.ts registry` validates the retained CI payload and calls the Stacks library registry reader. Stacks verifies the exact public archive and SHA-512 integrity, and requires the actual alpha tag. HQ.support then installs that exact registry version in a clean consumer, verifies the installed file hashes, and repeats strict declarations and six real-browser imports. The workflow's next step verifies the separate hosted loader against the identical bundle. Existing versions are never overwritten; public readback still must match the candidate before qualification succeeds.
 

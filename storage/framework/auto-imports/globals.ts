@@ -20,6 +20,7 @@ declare global {
   const createSupportPhone: typeof autoImports.createSupportPhone
   const createSupportAuth: typeof autoImports.createSupportAuth
   const createAutomations: typeof autoImports.createAutomations
+  const createSupportConnect: typeof autoImports.createSupportConnect
   const createSupportConsole: typeof autoImports.createSupportConsole
   const encodeCsv: typeof autoImports.encodeCsv
   const downloadCsv: typeof autoImports.downloadCsv

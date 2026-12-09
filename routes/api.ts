@@ -1,15 +1,9 @@
 import { route } from '@stacksjs/router'
-import { createCsrfCookie, csrfCookieToken, generateCsrfToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { supportAction } from '../app/Actions/Support/SupportAction'
 
 // Keep the native auth actions reachable behind the application's /api proxy.
-route.get('/health', () => {
-  return Response.json({ status: 'ok', service: 'hq.support' }, { headers: { 'Cache-Control': 'no-store' } })
-})
-route.get('/csrf-token', (request) => {
-  const token = csrfCookieToken(request as Request) || generateCsrfToken()
-  return Response.json({ token }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': createCsrfCookie(request as Request, token) } })
-})
+route.get('/health', 'Actions/HealthAction')
+route.get('/csrf-token', 'Actions/Auth/CsrfTokenAction')
 route.post('/login', 'Actions/Auth/LoginAction').rateLimit(5, 'minute')
 // Signup. register.stx sends the honeypot trap and time-on-form fields
 // (resources/functions/support/auth.ts). Plain `honeypot`, not strict: the
@@ -19,12 +13,7 @@ route.post('/login', 'Actions/Auth/LoginAction').rateLimit(5, 'minute')
 route.post('/register', 'Actions/Auth/RegisterAction').middleware('honeypot').rateLimit(3, 'minute')
 route.post('/verify-two-factor-login', 'Actions/Auth/VerifyTwoFactorLoginAction').rateLimit(5, 'minute')
 route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth')
-
-route.get('/support/site-messenger', () => {
-  const project = process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID?.trim()
-  const configured = project && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(project)
-  return Response.json({ project: configured ? project : null }, { headers: { 'Cache-Control': 'no-store' } })
-}).rateLimit(60, 'minute')
+route.get('/support/site-messenger', 'Actions/Support/SiteMessengerConfigAction').rateLimit(60, 'minute')
 
 route.get('/support/me', supportAction('me', 'GET')).middleware('auth')
 route.post('/support/workspaces', supportAction('workspaces.create', 'POST')).middleware('auth').rateLimit(5, 'hour')
@@ -77,20 +66,7 @@ route.get('/widget/projects/{project}/tickets', supportAction('widget.tickets.li
 route.post('/widget/projects/{project}/tickets', supportAction('widget.tickets.create', 'POST')).skipCsrf().rateLimit(20, 'minute')
 route.get('/widget/projects/{project}/tickets/{id}', supportAction('widget.tickets.detail', 'GET')).rateLimit(120, 'minute')
 route.post('/widget/projects/{project}/tickets/{id}/follow-ups', supportAction('widget.tickets.follow-up', 'POST')).skipCsrf().rateLimit(20, 'minute')
-route.options('/widget/projects/{project}/*', async (request) => {
-  try {
-    const { project } = await import('../app/Support/service')
-    const origin = request.headers.get('origin')
-    if (!origin || origin === 'null') return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
-    const selected = await project(request.getParam('project') || '')
-    const allowed: unknown = JSON.parse(String(selected.allowed_origins))
-    if (!Array.isArray(allowed) || !allowed.includes(origin)) return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
-    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } })
-  }
-  catch {
-    return new Response(null, { status: 403, headers: { Vary: 'Origin' } })
-  }
-}).skipCsrf()
+route.options('/widget/projects/{project}/*', 'Actions/Support/WidgetCorsPreflightAction').skipCsrf()
 
 route.post('/cli/connect', supportAction('hq.start', 'POST')).skipCsrf().rateLimit(10, 'minute')
 route.get('/cli/connect/{code}', supportAction('hq.poll', 'GET')).rateLimit(120, 'minute')

@@ -5,6 +5,8 @@
 // resolves. Values are paths rather than import thunks on purpose: thunks
 // would make every compilation that touches a name resolve every module.
 export const actions = {
+  'Actions/Auth/CsrfTokenAction': '../../../app/Actions/Auth/CsrfTokenAction.ts',
+  'Actions/HealthAction': '../../../app/Actions/HealthAction.ts',
   'Actions/NotifyUser': '../../../app/Actions/NotifyUser.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
   'Actions/Support/AttachmentAction': '../../../app/Actions/Support/AttachmentAction.ts',
@@ -24,9 +26,11 @@ export const actions = {
   'Actions/Support/PhoneAction': '../../../app/Actions/Support/PhoneAction.ts',
   'Actions/Support/RealtimeAction': '../../../app/Actions/Support/RealtimeAction.ts',
   'Actions/Support/RoutingAction': '../../../app/Actions/Support/RoutingAction.ts',
+  'Actions/Support/SiteMessengerConfigAction': '../../../app/Actions/Support/SiteMessengerConfigAction.ts',
   'Actions/Support/SupportAction': '../../../app/Actions/Support/SupportAction.ts',
   'Actions/Support/TicketAction': '../../../app/Actions/Support/TicketAction.ts',
   'Actions/Support/VerificationAction': '../../../app/Actions/Support/VerificationAction.ts',
+  'Actions/Support/WidgetCorsPreflightAction': '../../../app/Actions/Support/WidgetCorsPreflightAction.ts',
   'Actions/Support/WorkflowAction': '../../../app/Actions/Support/WorkflowAction.ts',
   'Actions/AI/AskAction': '@stacksjs/defaults/app/Actions/AI/AskAction.ts',
   'Actions/AI/CompleteAction': '@stacksjs/defaults/app/Actions/AI/CompleteAction.ts',
@@ -757,7 +761,6 @@ export const actions = {
   'Actions/Dashboard/named-search': '@stacksjs/defaults/app/Actions/Dashboard/named-search.ts',
   'Actions/Desktop/UpdateArtifactAction': '@stacksjs/defaults/app/Actions/Desktop/UpdateArtifactAction.ts',
   'Actions/Desktop/UpdateFeedAction': '@stacksjs/defaults/app/Actions/Desktop/UpdateFeedAction.ts',
-  'Actions/HealthAction': '@stacksjs/defaults/app/Actions/HealthAction.ts',
   'Actions/InstallAction': '@stacksjs/defaults/app/Actions/InstallAction.ts',
   'Actions/Locale/SetLocaleAction': '@stacksjs/defaults/app/Actions/Locale/SetLocaleAction.ts',
   'Actions/LogAction': '@stacksjs/defaults/app/Actions/LogAction.ts',

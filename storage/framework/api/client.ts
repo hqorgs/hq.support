@@ -90,7 +90,7 @@ function buildUrl(config: ClientConfig, route: string, input: Record<string, unk
     if (value === undefined) throw new TypeError('Missing path parameter: ' + key)
     return value
   })
-  const url = new URL(filled.replace(/^\/+/, '/'), config.baseUrl.endsWith('/') ? config.baseUrl : config.baseUrl + '/')
+  const url = new URL(filled.replace(/^\/+/, ''), config.baseUrl.endsWith('/') ? config.baseUrl : config.baseUrl + '/')
   for (const parameter of parameters) {
     const value = parameterValue(input, parameter)
     if (parameter.in === 'query' && value !== undefined && value !== null) queryParameter(url, parameter, value)
@@ -172,10 +172,24 @@ export function createClient(config: ClientConfig) {
   return {
     config,
   /**
+   * GET /.well-known/jwks.json
+   */
+  getWellKnownJwksJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/.well-known/jwks.json", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /.well-known/oauth-authorization-server
    */
   getWellKnownOauthAuthorizationServer(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/.well-known/oauth-authorization-server", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /.well-known/openid-configuration
+   */
+  getWellKnownOpenidConfiguration(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/.well-known/openid-configuration", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -197,6 +211,20 @@ export function createClient(config: ClientConfig) {
    */
   getStacksMailPreviewNameRaw(input: { "name": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/_stacks/mail/preview/{name}/raw", input ?? {}, [{"name":"name","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/auth/impersonation/status
+   */
+  getAuthImpersonationStatus(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/auth/impersonation/status", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/auth/impersonation/stop
+   */
+  postAuthImpersonationStop(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/auth/impersonation/stop", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -263,6 +291,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/email/channels/{channel}/outbound
+   */
+  postEmailChannelsChannelOutbound(input: { "channel": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/email/channels/{channel}/outbound", input ?? {}, [{"name":"channel","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/enterprise/providers/{provider}/callback
    */
   getEnterpriseProvidersProviderCallback(input: { "provider": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -305,6 +340,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/health
+   */
+  getHealth(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/health", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/help/projects/{project}/articles
    */
   getHelpProjectsProjectArticles(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -337,6 +379,13 @@ export function createClient(config: ClientConfig) {
    */
   postPhoneCallsCallAgent(input: { "call": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/phone/calls/{call}/agent", input ?? {}, [{"name":"call","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/phone/calls/{call}/agent-progress
+   */
+  postPhoneCallsCallAgentProgress(input: { "call": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/phone/calls/{call}/agent-progress", input ?? {}, [{"name":"call","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -428,6 +477,34 @@ export function createClient(config: ClientConfig) {
    */
   patchScimV2WorkspaceGroupsId(input: { "workspace": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PATCH", "/api/scim/v2/{workspace}/Groups/{id}", input ?? {}, [{"name":"workspace","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/scim/v2/{workspace}/ResourceTypes
+   */
+  getScimV2WorkspaceResourceTypes(input: { "workspace": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/scim/v2/{workspace}/ResourceTypes", input ?? {}, [{"name":"workspace","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/scim/v2/{workspace}/ResourceTypes/{id}
+   */
+  getScimV2WorkspaceResourceTypesId(input: { "workspace": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/scim/v2/{workspace}/ResourceTypes/{id}", input ?? {}, [{"name":"workspace","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/scim/v2/{workspace}/Schemas
+   */
+  getScimV2WorkspaceSchemas(input: { "workspace": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/scim/v2/{workspace}/Schemas", input ?? {}, [{"name":"workspace","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/scim/v2/{workspace}/Schemas/{id}
+   */
+  getScimV2WorkspaceSchemasId(input: { "workspace": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/scim/v2/{workspace}/Schemas/{id}", input ?? {}, [{"name":"workspace","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -718,10 +795,38 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/support/projects/{project}/conversations/{id}/merge
+   */
+  getSupportProjectsProjectConversationsIdMerge(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/conversations/{id}/merge", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/conversations/{id}/merge
+   */
+  postSupportProjectsProjectConversationsIdMerge(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/conversations/{id}/merge", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/conversations/{id}/merge/undo
+   */
+  postSupportProjectsProjectConversationsIdMergeUndo(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/conversations/{id}/merge/undo", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/support/projects/{project}/conversations/{id}/messages
    */
   postSupportProjectsProjectConversationsIdMessages(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/support/projects/{project}/conversations/{id}/messages", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/conversations/{id}/presence
+   */
+  postSupportProjectsProjectConversationsIdPresence(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/conversations/{id}/presence", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -743,6 +848,20 @@ export function createClient(config: ClientConfig) {
    */
   getSupportProjectsProjectConversationsIdRoutingAudit(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/support/projects/{project}/conversations/{id}/routing-audit", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/projects/{project}/conversations/{id}/typing
+   */
+  getSupportProjectsProjectConversationsIdTyping(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/conversations/{id}/typing", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/conversations/{id}/typing/stream
+   */
+  postSupportProjectsProjectConversationsIdTypingStream(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/conversations/{id}/typing/stream", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -984,10 +1103,59 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/support/projects/{project}/realtime/replay
+   */
+  postSupportProjectsProjectRealtimeReplay(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/realtime/replay", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/realtime/snapshot
+   */
+  postSupportProjectsProjectRealtimeSnapshot(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/realtime/snapshot", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/realtime/stream
+   */
+  postSupportProjectsProjectRealtimeStream(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/realtime/stream", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/support/projects/{project}/reports
    */
   getSupportProjectsProjectReports(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/support/projects/{project}/reports", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/projects/{project}/saved-replies
+   */
+  getSupportProjectsProjectSavedReplies(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/saved-replies", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/saved-replies
+   */
+  postSupportProjectsProjectSavedReplies(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/saved-replies", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/support/projects/{project}/saved-replies/{id}
+   */
+  patchSupportProjectsProjectSavedRepliesId(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/support/projects/{project}/saved-replies/{id}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/saved-replies/{id}/archive
+   */
+  postSupportProjectsProjectSavedRepliesIdArchive(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/saved-replies/{id}/archive", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1026,6 +1194,48 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/support/projects/{project}/ticket-organizations
+   */
+  getSupportProjectsProjectTicketOrganizations(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/ticket-organizations", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/ticket-organizations
+   */
+  postSupportProjectsProjectTicketOrganizations(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/ticket-organizations", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/projects/{project}/ticket-organizations/customers
+   */
+  getSupportProjectsProjectTicketOrganizationsCustomers(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/ticket-organizations/customers", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/projects/{project}/ticket-organizations/{organization}/members
+   */
+  getSupportProjectsProjectTicketOrganizationsOrganizationMembers(input: { "project": string; "organization": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/ticket-organizations/{organization}/members", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"organization","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /api/support/projects/{project}/ticket-organizations/{organization}/members/{contact}
+   */
+  putSupportProjectsProjectTicketOrganizationsOrganizationMembersContact(input: { "project": string; "organization": string; "contact": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/api/support/projects/{project}/ticket-organizations/{organization}/members/{contact}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"organization","in":"path","required":true},{"name":"contact","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/support/projects/{project}/ticket-organizations/{organization}/members/{contact}
+   */
+  deleteSupportProjectsProjectTicketOrganizationsOrganizationMembersContact(input: { "project": string; "organization": string; "contact": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/support/projects/{project}/ticket-organizations/{organization}/members/{contact}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"organization","in":"path","required":true},{"name":"contact","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/support/projects/{project}/ticket-sla-policies
    */
   postSupportProjectsProjectTicketSlaPolicies(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1058,6 +1268,27 @@ export function createClient(config: ClientConfig) {
    */
   patchSupportProjectsProjectTicketsId(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PATCH", "/api/support/projects/{project}/tickets/{id}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/projects/{project}/tickets/{id}/organizations
+   */
+  getSupportProjectsProjectTicketsIdOrganizations(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/tickets/{id}/organizations", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /api/support/projects/{project}/tickets/{id}/organizations/{organization}
+   */
+  putSupportProjectsProjectTicketsIdOrganizationsOrganization(input: { "project": string; "id": string; "organization": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/api/support/projects/{project}/tickets/{id}/organizations/{organization}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true},{"name":"organization","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/support/projects/{project}/tickets/{id}/organizations/{organization}
+   */
+  deleteSupportProjectsProjectTicketsIdOrganizationsOrganization(input: { "project": string; "id": string; "organization": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/support/projects/{project}/tickets/{id}/organizations/{organization}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true},{"name":"organization","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1096,6 +1327,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/support/projects/{project}/wallet
+   */
+  getSupportProjectsProjectWallet(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/projects/{project}/wallet", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/support/projects/{project}/wallet/limits
+   */
+  postSupportProjectsProjectWalletLimits(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/support/projects/{project}/wallet/limits", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/support/projects/{project}/workflows
    */
   getSupportProjectsProjectWorkflows(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1107,6 +1352,13 @@ export function createClient(config: ClientConfig) {
    */
   postSupportProjectsProjectWorkflows(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/support/projects/{project}/workflows", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/site-messenger
+   */
+  getSupportSiteMessenger(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/site-messenger", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -1149,6 +1401,13 @@ export function createClient(config: ClientConfig) {
    */
   putSupportWorkspacesWorkspaceEnterpriseRetention(input: { "workspace": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PUT", "/api/support/workspaces/{workspace}/enterprise/retention", input ?? {}, [{"name":"workspace","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/workspaces/{workspace}/enterprise/retention/conversations/{id}
+   */
+  getSupportWorkspacesWorkspaceEnterpriseRetentionConversationsId(input: { "workspace": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/workspaces/{workspace}/enterprise/retention/conversations/{id}", input ?? {}, [{"name":"workspace","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1474,6 +1733,27 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/widget/projects/{project}/conversations/{id}/presence
+   */
+  postWidgetProjectsProjectConversationsIdPresence(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/conversations/{id}/presence", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/widget/projects/{project}/conversations/{id}/typing
+   */
+  getWidgetProjectsProjectConversationsIdTyping(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/widget/projects/{project}/conversations/{id}/typing", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/widget/projects/{project}/conversations/{id}/typing/stream
+   */
+  postWidgetProjectsProjectConversationsIdTypingStream(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/conversations/{id}/typing/stream", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/widget/projects/{project}/events
    */
   postWidgetProjectsProjectEvents(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1485,6 +1765,27 @@ export function createClient(config: ClientConfig) {
    */
   getWidgetProjectsProjectKnowledge(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/widget/projects/{project}/knowledge", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/widget/projects/{project}/realtime/replay
+   */
+  postWidgetProjectsProjectRealtimeReplay(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/realtime/replay", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/widget/projects/{project}/realtime/snapshot
+   */
+  postWidgetProjectsProjectRealtimeSnapshot(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/realtime/snapshot", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/widget/projects/{project}/realtime/stream
+   */
+  postWidgetProjectsProjectRealtimeStream(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/realtime/stream", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1509,6 +1810,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/widget/projects/{project}/tickets
+   */
+  getWidgetProjectsProjectTickets(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/widget/projects/{project}/tickets", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/widget/projects/{project}/tickets
    */
   postWidgetProjectsProjectTickets(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1520,6 +1828,13 @@ export function createClient(config: ClientConfig) {
    */
   getWidgetProjectsProjectTicketsId(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/widget/projects/{project}/tickets/{id}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/widget/projects/{project}/tickets/{id}/follow-ups
+   */
+  postWidgetProjectsProjectTicketsIdFollowUps(input: { "project": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/widget/projects/{project}/tickets/{id}/follow-ups", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1614,6 +1929,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /auth/passkeys/confirmation/options
+   */
+  postAuthPasskeysConfirmationOptions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/auth/passkeys/confirmation/options", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /auth/passkeys/registration
    */
   postAuthPasskeysRegistration(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1632,6 +1954,13 @@ export function createClient(config: ClientConfig) {
    */
   deleteAuthPasskeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "DELETE", "/auth/passkeys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /auth/passkeys/{id}
+   */
+  patchAuthPasskeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/auth/passkeys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1667,6 +1996,20 @@ export function createClient(config: ClientConfig) {
    */
   postDisableTwoFactor(input: { body: { "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/disable-two-factor", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * email.change
+   */
+  emailChange(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/email/change/{token}", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * email.resend
+   */
+  emailResend(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/email/verification-notification", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -1733,10 +2076,59 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * PATCH /me
+   */
+  patchMe(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/me", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /me/data-export
    */
   getMeDataExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/me/data-export", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /me/email
+   */
+  postMeEmail(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/me/email", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /me/password
+   */
+  putMePassword(input: { body: { "current_password": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/me/password", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/sessions
+   */
+  getMeSessions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/sessions", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/sessions/{id}
+   */
+  deleteMeSessionsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/sessions/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/social-accounts
+   */
+  getMeSocialAccounts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/social-accounts", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/social-accounts/{id}
+   */
+  deleteMeSocialAccountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/social-accounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1824,10 +2216,31 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /two-factor
+   */
+  getTwoFactor(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/two-factor", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /two-factor/recovery-codes
+   */
+  postTwoFactorRecoveryCodes(input: { body: { "code": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/two-factor/recovery-codes", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
    * POST /verify-authentication
    */
   postVerifyAuthentication(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/verify-authentication", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * email.verify
+   */
+  emailVerify(input: { "id": string; "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/verify-email/{id}/{token}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"token","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**

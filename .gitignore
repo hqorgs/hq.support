@@ -217,3 +217,6 @@ docs/erd.md
 # Rebuilt by the native stx web-component pipeline.
 /public/widgets/bundle.js
 /public/widgets/custom-elements.json
+/storage/framework/desktop
+/storage/app/desktop-updates
+/build/

@@ -1,0 +1,56 @@
+<script client>
+import type { SupportProfile, SupportUsageMeter } from '../support-client'
+import { activeProfile, fetchSupportDashboard, formatCount, triggerHaptic } from '../support-client'
+
+const profile = state<SupportProfile | null>(activeProfile())
+const loading = state(false)
+const meters = state<SupportUsageMeter[]>([])
+
+async function refresh(): Promise<void> {
+  triggerHaptic('selection')
+  const current = activeProfile()
+  profile.set(current)
+  if (!current)
+    return
+  loading.set(true)
+  try {
+    const data = await fetchSupportDashboard(current)
+    meters.set(data.usage)
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+onMount(() => {
+  if (profile())
+    void refresh()
+})
+</script>
+
+<scroll-view class="flex-1 bg-stone-100 dark:bg-neutral-950 px-4">
+  <view class="pt-4 pb-3 flex-row items-center justify-between">
+    <view>
+      <text class="font-bold text-2xl text-neutral-900 dark:text-white">Quotas</text>
+      <text class="text-xs text-neutral-500 dark:text-neutral-400">Workspace seats, channels, and volume</text>
+    </view>
+    <a class="px-3.5 py-2 bg-teal-700 rounded-xl" @click="refresh">
+      <text class="font-semibold text-xs text-white" :text="loading() ? 'Syncing...' : 'Refresh'"></text>
+    </a>
+  </view>
+
+  <view class="bg-white dark:bg-neutral-900 rounded-2xl overflow-hidden mb-6">
+    @if(!profile())
+      <view class="p-4"><text class="text-sm text-neutral-500 dark:text-neutral-400">Connect HQ.support in Settings to view quotas.</text></view>
+    @elseif(meters().length === 0)
+      <view class="p-4"><text class="text-sm text-neutral-500 dark:text-neutral-400">No usage meters reported yet.</text></view>
+    @else
+      @foreach(meters() as m)
+        <view class="px-4 py-3.5 border-b border-neutral-100 dark:border-neutral-800 flex-row items-center justify-between">
+          <text class="font-medium text-sm text-neutral-900 dark:text-white" :text="m.label"></text>
+          <text class="text-sm font-semibold text-teal-700 dark:text-teal-400" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)"></text>
+        </view>
+      @endforeach
+    @endif
+  </view>
+</scroll-view>

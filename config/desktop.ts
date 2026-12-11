@@ -24,7 +24,7 @@ const config: DesktopConfig = {
     initialScreen: 'Main',
     urlSchemes: ['hqsupport'],
     window: { width: 1180, height: 760, minWidth: 840, minHeight: 540 },
-    icon: 'resources/desktop/icon.png',
+    icon: 'resources/desktop/icon-macos.png',
     sandbox: true,
     privacy: {
       tracking: false,

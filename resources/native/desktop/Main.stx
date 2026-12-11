@@ -1,0 +1,271 @@
+<script client>
+import type { SupportConversation, SupportProfile, SupportUsageMeter } from '../support-client'
+import {
+  activeProfile,
+  DEFAULT_SUPPORT_URL,
+  fetchSupportDashboard,
+  formatCount,
+  loadProfiles,
+  maskSupportKey,
+  openExternalUrl,
+  pollBrowserConnect,
+  readEventText,
+  removeProfile,
+  selectProfile,
+  startBrowserConnect,
+  verifyAndSaveKey,
+} from '../support-client'
+
+const activeSection = state<'inbox' | 'quotas' | 'settings'>('inbox')
+const statusFilter = state<'open' | 'all' | 'closed'>('open')
+const profile = state<SupportProfile | null>(activeProfile())
+const profiles = state<SupportProfile[]>(loadProfiles().profiles)
+const loading = state(false)
+const errorText = state('')
+const fetchedAt = state('')
+const conversations = state<SupportConversation[]>([])
+const usage = state<SupportUsageMeter[]>([])
+const counts = state({ total: 0, open: 0, pending: 0, closed: 0 })
+
+const formUrl = state(profile()?.url || DEFAULT_SUPPORT_URL)
+const formProject = state(profile()?.project || 'default')
+const formKey = state('')
+const formNotice = state('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+
+const filteredConversations = derived(() => {
+  const f = statusFilter()
+  if (f === 'all')
+    return conversations()
+  if (f === 'closed')
+    return conversations().filter(c => c.status === 'closed' || c.status === 'resolved')
+  return conversations().filter(c => c.status !== 'closed' && c.status !== 'resolved')
+})
+
+const sidebarSections = derived(() => [
+  {
+    id: 'workspace',
+    title: 'HQ.support',
+    items: [
+      { id: 'inbox', title: 'Inbox', symbol: 'tray.full.fill' },
+      { id: 'quotas', title: 'Quotas', symbol: 'gauge.with.dots.needle.67percent' },
+      { id: 'settings', title: 'Connection', symbol: 'gearshape.fill' },
+    ],
+  },
+])
+
+function stopPolling(): void {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function refresh(): Promise<void> {
+  const current = activeProfile()
+  profile.set(current)
+  profiles.set(loadProfiles().profiles)
+  if (!current)
+    return
+  loading.set(true)
+  errorText.set('')
+  try {
+    const data = await fetchSupportDashboard(current)
+    conversations.set(data.conversations)
+    usage.set(data.usage)
+    counts.set(data.counts)
+    fetchedAt.set(data.fetchedAt)
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Failed to load HQ.support inbox.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function saveManualKey(): Promise<void> {
+  formNotice.set('')
+  try {
+    const res = await verifyAndSaveKey(formUrl(), formProject(), formKey())
+    profile.set(res.profile)
+    profiles.set(loadProfiles().profiles)
+    formKey.set('')
+    formNotice.set(`Connected to ${res.profile.url}`)
+    activeSection.set('inbox')
+    await refresh()
+  }
+  catch (err) {
+    formNotice.set(err instanceof Error ? err.message : 'Could not connect.')
+  }
+}
+
+async function beginConnect(): Promise<void> {
+  formNotice.set('')
+  stopPolling()
+  try {
+    const session = await startBrowserConnect(formUrl(), 'HQ.support macOS')
+    openExternalUrl(session.approveUrl)
+    formNotice.set(`Opened browser approval (code ${session.code})...`)
+    pollTimer = setInterval(async () => {
+      const res = await pollBrowserConnect(session)
+      if (res.status === 'approved' && res.profile) {
+        stopPolling()
+        profile.set(res.profile)
+        profiles.set(loadProfiles().profiles)
+        formNotice.set(`Connected to ${res.profile.url}`)
+        activeSection.set('inbox')
+        await refresh()
+      }
+      else if (res.status === 'expired') {
+        stopPolling()
+        formNotice.set('Browser sign-in expired. Try again.')
+      }
+    }, 2500)
+  }
+  catch (err) {
+    formNotice.set(err instanceof Error ? err.message : 'Could not start browser sign-in.')
+  }
+}
+
+function pickSection(event: unknown): void {
+  const val = readEventText(event)
+  if (val === 'inbox' || val === 'quotas' || val === 'settings')
+    activeSection.set(val)
+}
+
+function chooseProfile(id: string): void {
+  selectProfile(id)
+  void refresh()
+}
+
+function disconnectProfile(id: string): void {
+  removeProfile(id)
+  profile.set(activeProfile())
+  profiles.set(loadProfiles().profiles)
+  if (profile())
+    void refresh()
+}
+
+onMount(() => {
+  if (profile())
+    void refresh()
+  return () => stopPolling()
+})
+</script>
+
+<View class="flex-1 flex-row" testID="hqsupport-main">
+  <View class="flex-col shrink-0 w-[224px] border-r" style="border-color: separator" material="sidebar">
+    <View class="flex-row gap-[8px] items-center px-[16px] pt-[16px] pb-[8px]">
+      <Icon symbol="tray.full.fill" class="h-[18px] w-[18px]" style="color: #126d60" />
+      <Text class="font-bold text-[15px]" :text="'HQ.support'" />
+    </View>
+    <NativeSidebar class="flex-1" rowHeight="28" labelFontSize="14" :sections="sidebarSections()" :selected="activeSection()" @change="pickSection($event)" />
+    <View class="flex-row items-center px-[12px] h-[40px] border-t" style="border-color: separator">
+      <Text class="flex-1 text-[11px]" style="color: secondaryLabel" :numberOfLines="1" :text="profile() ? profile()!.name : 'Not connected'" />
+      <Button title="Refresh" symbol="arrow.clockwise" variant="ghost" class="text-[12px]" @click="refresh()" />
+    </View>
+  </View>
+
+  <ScrollView class="flex-1">
+    <View class="flex-col gap-[16px] p-[28px]">
+      <View class="flex-row items-center justify-between">
+        <View class="flex-col gap-[2px]">
+          <Text class="font-bold text-[22px]" :text="activeSection() === 'inbox' ? 'Support Inbox' : activeSection() === 'quotas' ? 'Quotas' : 'Connection'" />
+          <Text class="text-[12px]" style="color: secondaryLabel" :text="fetchedAt() ? ('Updated ' + fetchedAt()) : (profile() ? profile()!.url : 'Connect your HQ.support workspace')" />
+        </View>
+        <View class="flex-row gap-[8px]">
+          <Button :if="profile()" title="Refresh" symbol="arrow.clockwise" @click="refresh()" />
+          <Button title="Open Web" symbol="safari" variant="ghost" @click="openExternalUrl(profile()?.url || DEFAULT_SUPPORT_URL)" />
+        </View>
+      </View>
+
+      <View :if="errorText()" class="p-[12px] border rounded-[10px]" style="border-color: #ef4444">
+        <Text class="text-[13px]" style="color: #ef4444" :text="errorText()" />
+      </View>
+
+      <View :if="!profile() && activeSection() !== 'settings'" class="flex-col gap-[10px] p-[20px] border rounded-[12px]" style="border-color: separator">
+        <Text class="font-semibold text-[15px]" :text="'Connect your HQ.support workspace'" />
+        <Text class="text-[13px]" style="color: secondaryLabel" :text="'Sign in with your browser or enter your project slug and API key to manage customer conversations natively.'" />
+        <View class="flex-row gap-[8px] pt-[4px]">
+          <Button title="Sign In with Browser" symbol="safari" @click="beginConnect()" />
+          <Button title="Enter API Key" symbol="key.fill" variant="ghost" @click="activeSection.set('settings')" />
+        </View>
+      </View>
+
+      <View :if="profile() && activeSection() === 'inbox'" class="flex-col gap-[14px]">
+        <View class="flex-row gap-[12px]">
+          <View class="flex-1 flex-col gap-[4px] p-[16px] border rounded-[12px]" style="border-color: separator">
+            <Text class="text-[12px]" style="color: secondaryLabel" :text="'Open'" />
+            <Text class="font-bold text-[24px]" style="color: #126d60" :text="formatCount(counts().open)" />
+          </View>
+          <View class="flex-1 flex-col gap-[4px] p-[16px] border rounded-[12px]" style="border-color: separator">
+            <Text class="text-[12px]" style="color: secondaryLabel" :text="'Pending'" />
+            <Text class="font-bold text-[24px]" :text="formatCount(counts().pending)" />
+          </View>
+          <View class="flex-1 flex-col gap-[4px] p-[16px] border rounded-[12px]" style="border-color: separator">
+            <Text class="text-[12px]" style="color: secondaryLabel" :text="'Closed'" />
+            <Text class="font-bold text-[24px]" :text="formatCount(counts().closed)" />
+          </View>
+        </View>
+
+        <View class="flex-row gap-[8px]">
+          <Button title="Open" :variant="statusFilter() === 'open' ? 'primary' : 'ghost'" @click="statusFilter.set('open')" />
+          <Button title="Closed" :variant="statusFilter() === 'closed' ? 'primary' : 'ghost'" @click="statusFilter.set('closed')" />
+          <Button title="All" :variant="statusFilter() === 'all' ? 'primary' : 'ghost'" @click="statusFilter.set('all')" />
+        </View>
+
+        <View class="flex-col gap-[8px] p-[16px] border rounded-[12px]" style="border-color: separator">
+          <Text :if="filteredConversations().length === 0" class="text-[13px]" style="color: secondaryLabel" :text="'Inbox zero — no matching conversations.'" />
+          <View :for="conv in filteredConversations()" :key="conv.id" class="flex-row items-center justify-between py-[8px] border-t" style="border-color: separator">
+            <View class="flex-col flex-1 min-w-0 pr-[12px]">
+              <Text class="font-medium text-[13px]" :numberOfLines="1" :text="conv.subject" />
+              <Text class="text-[11px]" style="color: secondaryLabel" :numberOfLines="1" :text="conv.customerName + (conv.preview ? (' · ' + conv.preview) : '')" />
+            </View>
+            <Text class="text-[12px] font-semibold" style="color: #126d60" :text="conv.status + ' · ' + conv.channel" />
+          </View>
+        </View>
+      </View>
+
+      <View :if="profile() && activeSection() === 'quotas'" class="flex-col gap-[8px] p-[16px] border rounded-[12px]" style="border-color: separator">
+        <Text class="font-semibold text-[14px]" :text="'Workspace Quotas'" />
+        <Text :if="usage().length === 0" class="text-[13px]" style="color: secondaryLabel" :text="'No usage meters reported yet.'" />
+        <View :for="m in usage()" :key="m.label" class="flex-row items-center justify-between py-[8px] border-t" style="border-color: separator">
+          <Text class="font-medium text-[13px]" :text="m.label" />
+          <Text class="text-[13px]" style="color: secondaryLabel" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)" />
+        </View>
+      </View>
+
+      <View :if="activeSection() === 'settings'" class="flex-col gap-[14px]">
+        <View class="flex-col gap-[10px] p-[16px] border rounded-[12px]" style="border-color: separator">
+          <Text class="font-semibold text-[14px]" :text="'Connect HQ.support Workspace'" />
+          <Text class="text-[12px]" style="color: secondaryLabel" :text="'Host URL'" />
+          <TextInput class="h-[32px] text-[13px]" placeholder="https://hq.support" :value="formUrl()" @input="formUrl.set(readEventText($event))" />
+          <Text class="text-[12px]" style="color: secondaryLabel" :text="'Project Slug'" />
+          <TextInput class="h-[32px] text-[13px]" placeholder="default" :value="formProject()" @input="formProject.set(readEventText($event))" />
+          <Text class="text-[12px]" style="color: secondaryLabel" :text="'API Key'" />
+          <TextInput class="h-[32px] text-[13px]" placeholder="hqs_..." :value="formKey()" @input="formKey.set(readEventText($event))" />
+          <View class="flex-row gap-[8px] pt-[6px]">
+            <Button title="Save Key" symbol="checkmark.circle.fill" @click="saveManualKey()" />
+            <Button title="Browser Sign-In" symbol="safari" variant="ghost" @click="beginConnect()" />
+          </View>
+          <Text :if="formNotice()" class="text-[12px]" style="color: secondaryLabel" :text="formNotice()" />
+        </View>
+
+        <View :if="profiles().length > 0" class="flex-col gap-[8px] p-[16px] border rounded-[12px]" style="border-color: separator">
+          <Text class="font-semibold text-[14px]" :text="'Saved Workspaces'" />
+          <View :for="item in profiles()" :key="item.id" class="flex-row items-center justify-between py-[8px] border-t" style="border-color: separator">
+            <View class="flex-col">
+              <Text class="font-medium text-[13px]" :text="item.name" />
+              <Text class="text-[11px]" style="color: secondaryLabel" :text="item.project + ' · ' + maskSupportKey(item.readKey)" />
+            </View>
+            <View class="flex-row gap-[8px]">
+              <Button title="Use" variant="ghost" @click="chooseProfile(item.id)" />
+              <Button title="Remove" variant="ghost" @click="disconnectProfile(item.id)" />
+            </View>
+          </View>
+        </View>
+      </View>
+    </View>
+  </ScrollView>
+</View>

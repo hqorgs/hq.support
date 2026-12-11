@@ -1,0 +1,326 @@
+export interface SupportProfile {
+  id: string
+  name: string
+  url: string
+  project: string
+  readKey: string
+  createdAt: string
+}
+
+export interface SupportConversation {
+  id: string
+  subject: string
+  customerName: string
+  customerEmail: string
+  status: string
+  channel: string
+  priority: string
+  updatedAt: string
+  preview: string
+}
+
+export interface SupportUsageMeter {
+  label: string
+  used: number
+  limit: number | null
+}
+
+export interface SupportConnectSession {
+  host: string
+  code: string
+  approveUrl: string
+}
+
+export const DEFAULT_SUPPORT_URL = 'https://hq.support'
+const STORAGE_KEY = 'hqsupport.native.profiles.v1'
+
+interface StoredProfiles {
+  activeId: string
+  profiles: SupportProfile[]
+}
+
+function craftHandle(): any {
+  return (globalThis as Record<string, any>).craft ?? null
+}
+
+function readRawStorage(key: string): string | null {
+  try {
+    const craft = craftHandle()
+    if (craft?.storage?.get) {
+      const val = craft.storage.get(key)
+      if (typeof val === 'string' && val.length > 0)
+        return val
+    }
+    if (typeof localStorage !== 'undefined')
+      return localStorage.getItem(key)
+  }
+  catch {}
+  return null
+}
+
+function writeRawStorage(key: string, value: string): void {
+  try {
+    const craft = craftHandle()
+    if (craft?.storage?.set)
+      craft.storage.set(key, value)
+    if (typeof localStorage !== 'undefined')
+      localStorage.setItem(key, value)
+  }
+  catch {}
+}
+
+export function normalizeSupportHost(raw: string | undefined | null): string {
+  const trimmed = String(raw ?? '').trim() || DEFAULT_SUPPORT_URL
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  const parsed = new URL(withProto)
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+    throw new Error('URL must start with https:// or http://')
+  return parsed.origin
+}
+
+export function maskSupportKey(key: string): string {
+  const k = key.trim()
+  if (k.length <= 12)
+    return k ? `${k.slice(0, 4)}...` : ''
+  return `${k.slice(0, 10)}...${k.slice(-4)}`
+}
+
+export function loadProfiles(): StoredProfiles {
+  const raw = readRawStorage(STORAGE_KEY)
+  if (!raw)
+    return { activeId: '', profiles: [] }
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredProfiles>
+    const profiles = Array.isArray(parsed.profiles) ? parsed.profiles.filter(p => p && p.id && p.url && p.readKey) : []
+    const activeId = parsed.activeId && profiles.some(p => p.id === parsed.activeId)
+      ? parsed.activeId
+      : (profiles[0]?.id ?? '')
+    return { activeId, profiles }
+  }
+  catch {
+    return { activeId: '', profiles: [] }
+  }
+}
+
+export function saveProfiles(store: StoredProfiles): void {
+  writeRawStorage(STORAGE_KEY, JSON.stringify(store))
+}
+
+export function activeProfile(): SupportProfile | null {
+  const store = loadProfiles()
+  return store.profiles.find(p => p.id === store.activeId) ?? store.profiles[0] ?? null
+}
+
+export function upsertProfile(input: { url: string, project: string, readKey: string, name?: string }): SupportProfile {
+  const url = normalizeSupportHost(input.url)
+  const project = input.project.trim()
+  const readKey = input.readKey.trim()
+  const name = (input.name ?? '').trim() || project || new URL(url).hostname
+  const store = loadProfiles()
+  const existing = store.profiles.find(p => p.url === url && p.project === project)
+  if (existing) {
+    existing.readKey = readKey
+    existing.name = name
+    store.activeId = existing.id
+    saveProfiles(store)
+    return existing
+  }
+  const created: SupportProfile = {
+    id: `hqs-${Date.now().toString(36)}`,
+    name,
+    url,
+    project,
+    readKey,
+    createdAt: new Date().toISOString(),
+  }
+  store.profiles.push(created)
+  store.activeId = created.id
+  saveProfiles(store)
+  return created
+}
+
+export function selectProfile(id: string): SupportProfile | null {
+  const store = loadProfiles()
+  const target = store.profiles.find(p => p.id === id)
+  if (!target)
+    return null
+  store.activeId = target.id
+  saveProfiles(store)
+  return target
+}
+
+export function removeProfile(id?: string): void {
+  const store = loadProfiles()
+  const targetId = id || store.activeId
+  store.profiles = store.profiles.filter(p => p.id !== targetId)
+  store.activeId = store.profiles[0]?.id ?? ''
+  saveProfiles(store)
+}
+
+export function triggerHaptic(kind: 'selection' | 'success' | 'error' = 'selection'): void {
+  try {
+    const haptics = craftHandle()?.haptics
+    if (!haptics)
+      return
+    if (kind === 'selection' && haptics.selection)
+      haptics.selection()
+    else if (kind === 'success' && haptics.notification)
+      haptics.notification('success')
+    else if (kind === 'error' && haptics.notification)
+      haptics.notification('error')
+  }
+  catch {}
+}
+
+export function openExternalUrl(url: string): void {
+  try {
+    const craft = craftHandle()
+    if (craft?.browser?.open) {
+      craft.browser.open(url)
+      return
+    }
+    if (craft?.shell?.openExternal) {
+      craft.shell.openExternal(url)
+      return
+    }
+    if (typeof window !== 'undefined' && window.open)
+      window.open(url, '_blank')
+  }
+  catch {}
+}
+
+export function readEventText(e: unknown): string {
+  if (typeof e === 'string')
+    return e
+  const obj = e as { value?: string, text?: string, target?: { value?: string } } | null
+  return String(obj?.value ?? obj?.text ?? obj?.target?.value ?? '')
+}
+
+async function apiGet(host: string, path: string, readKey: string, fetcher: typeof fetch = globalThis.fetch): Promise<{ ok: boolean, status: number, body: any }> {
+  const res = await fetcher(`${host}${path}`, {
+    headers: { Authorization: `Bearer ${readKey}`, Accept: 'application/json' },
+  })
+  const body = await res.json().catch(() => null)
+  return { ok: res.ok, status: res.status, body }
+}
+
+export function normalizeConversation(raw: Record<string, unknown>): SupportConversation {
+  return {
+    id: String(raw.id ?? ''),
+    subject: String(raw.subject ?? raw.title ?? 'Conversation'),
+    customerName: String(raw.customer_name ?? raw.customerName ?? raw.contact_name ?? 'Customer'),
+    customerEmail: String(raw.customer_email ?? raw.customerEmail ?? ''),
+    status: String(raw.status ?? 'open').toLowerCase(),
+    channel: String(raw.channel ?? 'web').toLowerCase(),
+    priority: String(raw.priority ?? 'normal').toLowerCase(),
+    updatedAt: String(raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? ''),
+    preview: String(raw.last_message_preview ?? raw.preview ?? raw.body ?? ''),
+  }
+}
+
+export function parseUsageMeters(payload: any): SupportUsageMeter[] {
+  const list = Array.isArray(payload?.meters) ? payload.meters : (Array.isArray(payload?.usage) ? payload.usage : null)
+  if (!list)
+    return []
+  return list.map((m: any) => ({
+    label: String(m.label ?? m.name ?? m.key ?? 'Meter'),
+    used: Number(m.used ?? m.current ?? 0) || 0,
+    limit: m.limit != null ? Number(m.limit) : null,
+  }))
+}
+
+export async function verifyAndSaveKey(
+  urlInput: string,
+  project: string,
+  readKey: string,
+  name?: string,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<{ profile: SupportProfile, usage: SupportUsageMeter[] }> {
+  const host = normalizeSupportHost(urlInput)
+  const proj = project.trim() || 'default'
+  const key = readKey.trim()
+  if (!key)
+    throw new Error('HQ.support API key is required.')
+  const check = await apiGet(host, '/api/v1/usage', key, fetcher)
+  if (!check.ok) {
+    if (check.status === 401)
+      throw new Error('HQ.support rejected that API key.')
+    throw new Error(check.body?.error || `Could not reach HQ.support (HTTP ${check.status}).`)
+  }
+  return { profile: upsertProfile({ url: host, project: proj, readKey: key, name }), usage: parseUsageMeters(check.body) }
+}
+
+export async function startBrowserConnect(
+  urlInput: string,
+  appLabel = 'HQ.support Native',
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<SupportConnectSession> {
+  const host = normalizeSupportHost(urlInput)
+  const res = await fetcher(`${host}/api/cli/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ app: appLabel }),
+  })
+  const body = await res.json().catch(() => null) as any
+  if (!res.ok || !body?.code)
+    throw new Error(body?.error || `Connect request failed (HTTP ${res.status}).`)
+  const code = String(body.code)
+  return { host, code, approveUrl: String(body.approveUrl || `${host}/connect/${code}`) }
+}
+
+export async function pollBrowserConnect(
+  session: SupportConnectSession,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<{ status: 'pending' | 'approved' | 'expired', profile?: SupportProfile }> {
+  const res = await fetcher(`${session.host}/api/cli/connect/${encodeURIComponent(session.code)}`, {
+    headers: { Accept: 'application/json' },
+  })
+  const body = await res.json().catch(() => null) as any
+  if (!res.ok)
+    return { status: res.status === 404 || res.status === 410 ? 'expired' : 'pending' }
+  const readKey = String(body?.readKey || body?.read_key || body?.token || '').trim()
+  if (readKey) {
+    const project = String(body?.project || body?.projectSlug || 'default')
+    const profile = upsertProfile({
+      url: session.host,
+      project,
+      readKey,
+      name: body?.projectName || body?.workspaceName || 'HQ.support',
+    })
+    return { status: 'approved', profile }
+  }
+  return { status: body?.status === 'expired' ? 'expired' : 'pending' }
+}
+
+export async function fetchSupportDashboard(
+  profile: SupportProfile,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<{ conversations: SupportConversation[], usage: SupportUsageMeter[], counts: { total: number, open: number, pending: number, closed: number }, fetchedAt: string }> {
+  const [usageRes, convRes] = await Promise.all([
+    apiGet(profile.url, '/api/v1/usage', profile.readKey, fetcher),
+    apiGet(profile.url, `/api/v1/projects/${encodeURIComponent(profile.project)}/conversations`, profile.readKey, fetcher).catch(() => ({ ok: false, status: 0, body: null })),
+  ])
+  if (!usageRes.ok)
+    throw new Error(usageRes.body?.error || `HQ.support returned HTTP ${usageRes.status}.`)
+  const rawList = Array.isArray(convRes.body)
+    ? convRes.body
+    : (Array.isArray(convRes.body?.conversations) ? convRes.body.conversations : (Array.isArray(convRes.body?.data) ? convRes.body.data : []))
+  const conversations: SupportConversation[] = rawList.map((item: any) => normalizeConversation(item))
+  const open = conversations.filter(c => c.status === 'open').length
+  const pending = conversations.filter(c => c.status === 'pending' || c.status === 'snoozed').length
+  const closed = conversations.filter(c => c.status === 'closed' || c.status === 'resolved').length
+  return {
+    conversations,
+    usage: parseUsageMeters(usageRes.body),
+    counts: { total: conversations.length, open, pending, closed },
+    fetchedAt: new Date().toLocaleTimeString(),
+  }
+}
+
+export function formatCount(n: number): string {
+  if (n >= 1_000_000)
+    return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000)
+    return `${(n / 1_000).toFixed(1)}k`
+  return String(n)
+}

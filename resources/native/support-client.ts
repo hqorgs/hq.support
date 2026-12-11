@@ -317,6 +317,48 @@ export async function fetchSupportDashboard(
   }
 }
 
+export async function sendSupportMessage(
+  profile: SupportProfile,
+  conversationId: string,
+  bodyText: string,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<boolean> {
+  const text = bodyText.trim()
+  if (!text)
+    throw new Error('Reply message cannot be empty.')
+  const res = await fetcher(`${profile.url}/api/v1/projects/${encodeURIComponent(profile.project)}/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${profile.readKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ body: text, role: 'agent' }),
+  })
+  const data = await res.json().catch(() => null) as any
+  if (!res.ok)
+    throw new Error(data?.error?.message || data?.error || `Could not send reply (HTTP ${res.status}).`)
+  return true
+}
+
+export function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso)
+    return 'just now'
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts))
+    return iso
+  const sec = Math.max(0, Math.round((Date.now() - ts) / 1000))
+  if (sec < 60)
+    return `${sec}s ago`
+  const min = Math.round(sec / 60)
+  if (min < 60)
+    return `${min}m ago`
+  const hr = Math.round(min / 60)
+  if (hr < 24)
+    return `${hr}h ago`
+  return `${Math.round(hr / 24)}d ago`
+}
+
 export function formatCount(n: number): string {
   if (n >= 1_000_000)
     return `${(n / 1_000_000).toFixed(1)}M`

@@ -56,6 +56,16 @@ const envSchema = defineEnv({
     default: 'base64:1234567890',
   },
 
+  ALERTS_DISCORD_WEBHOOK_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  ALERTS_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
   ANALYTICSHQ_SITE_ID: {
     validation: schema.string(),
     default: '',

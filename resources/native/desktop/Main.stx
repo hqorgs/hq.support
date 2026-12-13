@@ -28,7 +28,28 @@ import {
 
 type Section = 'overview' | 'inbox' | 'channels' | 'quotas' | 'settings'
 
+interface SectionTheme {
+  canvasFrom: string
+  canvasVia: string
+  canvasTo: string
+  accent: string
+  badgeText: string
+}
+
+const SECTION_THEMES: Record<Section, SectionTheme> = {
+  overview: { canvasFrom: '#0f766e', canvasVia: '#0d4a46', canvasTo: '#042321', accent: '#0d9488', badgeText: '#0d4a46' },
+  inbox: { canvasFrom: '#1d4ed8', canvasVia: '#1e3a8a', canvasTo: '#0c1a4b', accent: '#2563eb', badgeText: '#1e3a8a' },
+  channels: { canvasFrom: '#6d28d9', canvasVia: '#4c1d95', canvasTo: '#220d4a', accent: '#7c3aed', badgeText: '#4c1d95' },
+  quotas: { canvasFrom: '#b45309', canvasVia: '#78350f', canvasTo: '#381706', accent: '#d97706', badgeText: '#78350f' },
+  settings: { canvasFrom: '#be123c', canvasVia: '#881337', canvasTo: '#3b0718', accent: '#e11d48', badgeText: '#881337' },
+}
+
 const activeSection = state<Section>('overview')
+const activeTheme = derived(() => SECTION_THEMES[activeSection()])
+const rootCanvasStyle = derived(() => {
+  const t = activeTheme()
+  return `gradient-direction: to-br; gradient-from: ${t.canvasFrom}; gradient-via: ${t.canvasVia}; gradient-to: ${t.canvasTo}`
+})
 const profile = state<SupportProfile | null>(activeProfile())
 const profiles = state<SupportProfile[]>(loadProfiles().profiles)
 const loading = state(false)
@@ -333,11 +354,12 @@ onMount(() => {
 })
 </script>
 
-<View class="flex-1 flex-row bg-gradient-to-br from-[#0f766e] via-[#0d4a46] to-[#042321]" testID="hqsupport-main">
-  <!-- SystemCleaner-style Single-Color Deep Teal Sidebar -->
+<View class="flex-1 flex-row" :style="rootCanvasStyle()" testID="hqsupport-main">
+  <!-- Multi-Color Sidebar (each page has its own distinct accent & backdrop color) -->
   <View class="w-[220px] shrink-0 flex-col justify-between pt-[48px] pb-[14px] px-[12px]">
     <View class="flex-col">
       <Pressable
+        testID="nav-overview"
         class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
         :style="activeSection() === 'overview' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
         @click="activeSection.set('overview')"
@@ -352,36 +374,39 @@ onMount(() => {
 
       <View class="flex-col gap-[3px]">
         <Pressable
+          testID="nav-inbox"
           class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
           :style="activeSection() === 'inbox' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="activeSection.set('inbox')"
         >
-          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-sm">
+          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb] shadow-sm">
             <Icon symbol="tray.full.fill" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Inbox'" />
-          <View :if="counts().open > 0" class="px-[6px] h-[18px] rounded-full items-center justify-center" style="background-color: #ffffff">
-            <Text class="text-[10px] font-bold" style="color: #0d4a46" :text="formatCount(counts().open)" />
+          <View :if="counts().open > 0" class="min-w-[20px] h-[20px] px-[6px] rounded-full items-center justify-center" style="background-color: #ffffff">
+            <Text class="text-[11px] font-bold text-center" :style="'color: ' + activeTheme().badgeText" :text="formatCount(counts().open)" />
           </View>
         </Pressable>
 
         <Pressable
+          testID="nav-channels"
           class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
           :style="activeSection() === 'channels' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="activeSection.set('channels')"
         >
-          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-sm">
+          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] shadow-sm">
             <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Channels'" />
         </Pressable>
 
         <Pressable
+          testID="nav-quotas"
           class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
           :style="activeSection() === 'quotas' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="activeSection.set('quotas')"
         >
-          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-sm">
+          <View class="w-[28px] h-[28px] rounded-[8px] items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706] shadow-sm">
             <Icon symbol="gauge.with.dots.needle.67percent" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Quotas'" />
@@ -532,7 +557,7 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff12; border-color: #ffffff22" @click="activeSection.set('inbox')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Unified Inbox'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb]">
                   <Icon symbol="tray.full.fill" class="w-[16px] h-[16px]" style="color: #ffffff" />
                 </View>
               </View>
@@ -542,7 +567,7 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff12; border-color: #ffffff22" @click="activeSection.set('channels')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Support Channels'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed]">
                   <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[16px] h-[16px]" style="color: #ffffff" />
                 </View>
               </View>
@@ -552,7 +577,7 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff12; border-color: #ffffff22" @click="activeSection.set('quotas')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Workspace Quotas'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706]">
                   <Icon symbol="gauge.with.dots.needle.67percent" class="w-[16px] h-[16px]" style="color: #ffffff" />
                 </View>
               </View>
@@ -564,35 +589,35 @@ onMount(() => {
         <!-- Connected Overview Hub -->
         <View :if="profile()" class="flex-col gap-[24px]">
           <View class="flex-row items-center gap-[28px] pt-[6px]">
-            <View class="w-[132px] h-[132px] rounded-full items-center justify-center border-[10px]" style="background-color: #00000028; border-color: #ffffff44">
-              <Text class="text-[32px] font-bold" style="color: #ffffff" :text="formatCount(counts().open)" />
-              <Text class="text-[9px] font-bold" style="color: #ffffffc8" :text="inboxLabel()" />
+            <View class="w-[132px] h-[132px] rounded-full items-center justify-center gap-[2px] border-[10px]" style="background-color: #00000028; border-color: #ffffff44">
+              <Text class="text-[32px] font-bold text-center" style="color: #ffffff" :text="formatCount(counts().open)" />
+              <Text class="text-[9px] font-bold text-center" style="color: #ffffffc8" :text="inboxLabel()" />
             </View>
             <View class="flex-1 flex-col gap-[10px]">
               <Text class="text-[28px] font-bold" style="color: #ffffff" :text="counts().open === 0 ? 'Inbox zero achieved' : (formatCount(counts().open) + ' open conversations waiting')" />
               <Text class="text-[13px]" style="color: #ffffffcc" :text="'Customer conversations, channel volume, and replies synced from ' + profileHost() + '.'" />
               <View class="flex-row items-center gap-[8px] pt-[2px]">
-                <View class="flex-row items-center gap-[6px] px-[10px] py-[5px] rounded-full" style="background-color: #ffffff1c">
+                <View class="h-[26px] flex-row items-center justify-center gap-[6px] px-[10px] rounded-full" style="background-color: #ffffff1c">
                   <Icon symbol="tray.full.fill" class="w-[11px] h-[11px]" style="color: #ffffff" />
-                  <Text class="text-[11px] font-medium" style="color: #ffffff" :text="formatCount(counts().total) + ' total'" />
+                  <Text class="text-[11px] font-medium text-center" style="color: #ffffff" :text="formatCount(counts().total) + ' total'" />
                 </View>
-                <View class="flex-row items-center gap-[6px] px-[10px] py-[5px] rounded-full" style="background-color: #ffffff1c">
+                <View class="h-[26px] flex-row items-center justify-center gap-[6px] px-[10px] rounded-full" style="background-color: #ffffff1c">
                   <Icon symbol="clock.fill" class="w-[11px] h-[11px]" style="color: #ffffff" />
-                  <Text class="text-[11px] font-medium" style="color: #ffffff" :text="formatCount(counts().pending) + ' pending'" />
+                  <Text class="text-[11px] font-medium text-center" style="color: #ffffff" :text="formatCount(counts().pending) + ' pending'" />
                 </View>
-                <View class="flex-row items-center gap-[6px] px-[10px] py-[5px] rounded-full" style="background-color: #ffffff1c">
+                <View class="h-[26px] flex-row items-center justify-center gap-[6px] px-[10px] rounded-full" style="background-color: #ffffff1c">
                   <Icon symbol="checkmark.circle.fill" class="w-[11px] h-[11px]" style="color: #ffffff" />
-                  <Text class="text-[11px] font-medium" style="color: #ffffff" :text="formatCount(counts().closed) + ' closed'" />
+                  <Text class="text-[11px] font-medium text-center" style="color: #ffffff" :text="formatCount(counts().closed) + ' closed'" />
                 </View>
               </View>
               <View class="flex-row items-center gap-[10px] pt-[4px]">
-                <Pressable class="flex-row items-center gap-[6px] h-[34px] px-[16px] rounded-full" style="background-color: #ffffff" @click="activeSection.set('inbox')">
+                <Pressable class="flex-row items-center justify-center gap-[6px] h-[34px] px-[16px] rounded-full" style="background-color: #ffffff" @click="activeSection.set('inbox')">
                   <Icon symbol="tray.full.fill" class="w-[13px] h-[13px]" style="color: #0d4a46" />
-                  <Text class="text-[12px] font-bold" style="color: #0d4a46" :text="'Open Support Inbox'" />
+                  <Text class="text-[12px] font-bold text-center" style="color: #0d4a46" :text="'Open Support Inbox'" />
                 </Pressable>
-                <Pressable class="flex-row items-center gap-[6px] h-[34px] px-[14px] rounded-full border" style="background-color: #ffffff14; border-color: #ffffff30" @click="openExternalUrl(profileDashboardUrl())">
+                <Pressable class="flex-row items-center justify-center gap-[6px] h-[34px] px-[14px] rounded-full border" style="background-color: #ffffff14; border-color: #ffffff30" @click="openExternalUrl(profileDashboardUrl())">
                   <Icon symbol="safari" class="w-[13px] h-[13px]" style="color: #ffffff" />
-                  <Text class="text-[12px] font-semibold" style="color: #ffffff" :text="'Open Web Dashboard'" />
+                  <Text class="text-[12px] font-semibold text-center" style="color: #ffffff" :text="'Open Web Dashboard'" />
                 </Pressable>
               </View>
             </View>
@@ -603,12 +628,12 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff14; border-color: #ffffff24" @click="statusFilter.set('open'); activeSection.set('inbox')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb]">
                       <Icon symbol="tray.full.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
                     </View>
                     <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Open Queue'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-md">
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb] shadow-md">
                     <Icon symbol="tray.and.arrow.down.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
                   </View>
                 </View>
@@ -617,8 +642,8 @@ onMount(() => {
                     <Text class="text-[26px] font-bold" style="color: #ffffff" :text="formatCount(counts().open)" />
                     <Text class="text-[12px]" style="color: #ffffffb8" :text="'needs response'" />
                   </View>
-                  <View class="px-[12px] py-[5px] rounded-full" style="background-color: #ffffff22">
-                    <Text class="text-[11px] font-semibold" style="color: #ffffff" :text="'Reply'" />
+                  <View class="h-[24px] px-[12px] rounded-full items-center justify-center" style="background-color: #ffffff22">
+                    <Text class="text-[11px] font-semibold text-center" style="color: #ffffff" :text="'Reply'" />
                   </View>
                 </View>
               </Pressable>
@@ -626,12 +651,12 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff14; border-color: #ffffff24" @click="statusFilter.set('pending'); activeSection.set('inbox')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#fb7185] to-[#e11d48]">
                       <Icon symbol="clock.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
                     </View>
                     <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Pending'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-md">
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#fb7185] to-[#e11d48] shadow-md">
                     <Icon symbol="hourglass" class="w-[20px] h-[20px]" style="color: #ffffff" />
                   </View>
                 </View>
@@ -640,8 +665,8 @@ onMount(() => {
                     <Text class="text-[26px] font-bold" style="color: #ffffff" :text="formatCount(counts().pending)" />
                     <Text class="text-[12px]" style="color: #ffffffb8" :text="'awaiting customer reply'" />
                   </View>
-                  <View class="px-[12px] py-[5px] rounded-full" style="background-color: #ffffff22">
-                    <Text class="text-[11px] font-semibold" style="color: #ffffff" :text="'Review'" />
+                  <View class="h-[24px] px-[12px] rounded-full items-center justify-center" style="background-color: #ffffff22">
+                    <Text class="text-[11px] font-semibold text-center" style="color: #ffffff" :text="'Review'" />
                   </View>
                 </View>
               </Pressable>
@@ -651,12 +676,12 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff14; border-color: #ffffff24" @click="activeSection.set('channels')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed]">
                       <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
                     </View>
                     <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Channels'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-md">
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] shadow-md">
                     <Icon symbol="message.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
                   </View>
                 </View>
@@ -665,8 +690,8 @@ onMount(() => {
                     <Text class="text-[26px] font-bold" style="color: #ffffff" :text="String(channelStats().length)" />
                     <Text class="text-[12px]" style="color: #ffffffb8" :text="formatCount(counts().closed) + ' resolved threads'" />
                   </View>
-                  <View class="px-[12px] py-[5px] rounded-full" style="background-color: #ffffff22">
-                    <Text class="text-[11px] font-semibold" style="color: #ffffff" :text="'Inspect'" />
+                  <View class="h-[24px] px-[12px] rounded-full items-center justify-center" style="background-color: #ffffff22">
+                    <Text class="text-[11px] font-semibold text-center" style="color: #ffffff" :text="'Inspect'" />
                   </View>
                 </View>
               </Pressable>
@@ -674,12 +699,12 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" style="background-color: #ffffff14; border-color: #ffffff24" @click="activeSection.set('quotas')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706]">
                       <Icon symbol="gauge.with.dots.needle.67percent" class="w-[12px] h-[12px]" style="color: #ffffff" />
                     </View>
                     <Text class="text-[13px] font-semibold" style="color: #ffffff" :text="'Workspace Quotas'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] shadow-md">
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706] shadow-md">
                     <Icon symbol="chart.bar.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
                   </View>
                 </View>
@@ -688,8 +713,8 @@ onMount(() => {
                     <Text class="text-[26px] font-bold" style="color: #ffffff" :text="primaryQuota().value" />
                     <Text class="text-[12px]" style="color: #ffffffb8" :text="primaryQuota().label" />
                   </View>
-                  <View class="px-[12px] py-[5px] rounded-full" style="background-color: #ffffff22">
-                    <Text class="text-[11px] font-semibold" style="color: #ffffff" :text="'Meters'" />
+                  <View class="h-[24px] px-[12px] rounded-full items-center justify-center" style="background-color: #ffffff22">
+                    <Text class="text-[11px] font-semibold text-center" style="color: #ffffff" :text="'Meters'" />
                   </View>
                 </View>
               </Pressable>
@@ -699,8 +724,8 @@ onMount(() => {
           <View class="flex-col gap-[8px] p-[18px] rounded-[18px] border" style="background-color: #ffffff12; border-color: #ffffff22">
             <View class="flex-row items-center justify-between pb-[4px]">
               <Text class="text-[14px] font-semibold" style="color: #ffffff" :text="'Recent Conversations'" />
-              <Pressable class="px-[10px] py-[4px] rounded-full" style="background-color: #ffffff18" @click="activeSection.set('inbox')">
-                <Text class="text-[11px] font-semibold" style="color: #ffffff" :text="'Open Inbox'" />
+              <Pressable class="h-[24px] px-[12px] rounded-full items-center justify-center" style="background-color: #ffffff18" @click="activeSection.set('inbox')">
+                <Text class="text-[11px] font-semibold text-center" style="color: #ffffff" :text="'Open Inbox'" />
               </Pressable>
             </View>
             <Text :if="conversations().length === 0" class="text-[13px] py-[12px]" style="color: #ffffffa8" :text="'Inbox zero - no active conversations.'" />
@@ -732,49 +757,49 @@ onMount(() => {
       </View>
       <View class="flex-row items-center gap-[8px]">
         <Text :if="fetchedAt()" class="text-[11px]" style="color: secondaryLabel" :text="'Synced ' + fetchedAt()" />
-        <Pressable :if="profile()" class="flex-row items-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" style="border-color: separator" @click="refresh()">
-          <Icon symbol="arrow.clockwise" class="w-[12px] h-[12px]" style="color: #0d9488" />
-          <Text class="text-[12px] font-medium" style="color: label" :text="loading() ? 'Syncing...' : 'Refresh'" />
+        <Pressable :if="profile()" class="flex-row items-center justify-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" style="border-color: separator" @click="refresh()">
+          <Icon symbol="arrow.clockwise" class="w-[12px] h-[12px]" :style="'color: ' + activeTheme().accent" />
+          <Text class="text-[12px] font-medium text-center" style="color: label" :text="loading() ? 'Syncing...' : 'Refresh'" />
         </Pressable>
-        <Pressable class="flex-row items-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" style="border-color: separator" @click="openExternalUrl(profile()?.url || DEFAULT_SUPPORT_URL)">
+        <Pressable class="flex-row items-center justify-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" style="border-color: separator" @click="openExternalUrl(profile()?.url || DEFAULT_SUPPORT_URL)">
           <Icon symbol="safari" class="w-[12px] h-[12px]" style="color: secondaryLabel" />
-          <Text class="text-[12px] font-medium" style="color: label" :text="'Web'" />
+          <Text class="text-[12px] font-medium text-center" style="color: label" :text="'Web'" />
         </Pressable>
       </View>
     </View>
 
-    <!-- INBOX SECTION (Master-Detail + Reply Composer) -->
+    <!-- INBOX SECTION (Royal Blue Accent — Master-Detail + Reply Composer) -->
     <View :if="activeSection() === 'inbox'" class="flex-1 flex-col min-h-0">
       <View class="px-[20px] py-[12px] flex-row items-center justify-between gap-[12px] border-b shrink-0" style="border-color: separator">
         <View class="flex-row items-center gap-[6px]">
-          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center" :style="statusFilter() === 'open' ? 'background-color: #0d9488' : 'background-color: controlBackground'" @click="statusFilter.set('open')">
-            <Text class="text-[12px] font-semibold" :style="statusFilter() === 'open' ? 'color: #ffffff' : 'color: label'" :text="'Open (' + counts().open + ')'" />
+          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center border" :style="statusFilter() === 'open' ? 'background-color: #2563eb; border-color: #2563eb' : 'background-color: #80808012; border-color: separator'" @click="statusFilter.set('open')">
+            <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'open' ? 'color: #ffffff' : 'color: label'" :text="'Open (' + counts().open + ')'" />
           </Pressable>
-          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center" :style="statusFilter() === 'pending' ? 'background-color: #0d9488' : 'background-color: controlBackground'" @click="statusFilter.set('pending')">
-            <Text class="text-[12px] font-semibold" :style="statusFilter() === 'pending' ? 'color: #ffffff' : 'color: label'" :text="'Pending (' + counts().pending + ')'" />
+          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center border" :style="statusFilter() === 'pending' ? 'background-color: #2563eb; border-color: #2563eb' : 'background-color: #80808012; border-color: separator'" @click="statusFilter.set('pending')">
+            <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'pending' ? 'color: #ffffff' : 'color: label'" :text="'Pending (' + counts().pending + ')'" />
           </Pressable>
-          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center" :style="statusFilter() === 'closed' ? 'background-color: #0d9488' : 'background-color: controlBackground'" @click="statusFilter.set('closed')">
-            <Text class="text-[12px] font-semibold" :style="statusFilter() === 'closed' ? 'color: #ffffff' : 'color: label'" :text="'Closed'" />
+          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center border" :style="statusFilter() === 'closed' ? 'background-color: #2563eb; border-color: #2563eb' : 'background-color: #80808012; border-color: separator'" @click="statusFilter.set('closed')">
+            <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'closed' ? 'color: #ffffff' : 'color: label'" :text="'Closed'" />
           </Pressable>
-          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center" :style="statusFilter() === 'all' ? 'background-color: #0d9488' : 'background-color: controlBackground'" @click="statusFilter.set('all')">
-            <Text class="text-[12px] font-semibold" :style="statusFilter() === 'all' ? 'color: #ffffff' : 'color: label'" :text="'All'" />
+          <Pressable class="px-[12px] h-[28px] rounded-full items-center justify-center border" :style="statusFilter() === 'all' ? 'background-color: #2563eb; border-color: #2563eb' : 'background-color: #80808012; border-color: separator'" @click="statusFilter.set('all')">
+            <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'all' ? 'color: #ffffff' : 'color: label'" :text="'All'" />
           </Pressable>
         </View>
-        <TextInput class="w-[240px] h-[30px] px-[10px] rounded-[8px] text-[12px]" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
+        <TextInput class="w-[240px] h-[30px] px-[10px] rounded-[8px] border text-[12px]" style="border-color: separator; background-color: controlBackground" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
       </View>
 
       <View class="flex-1 flex-row min-h-0">
         <ScrollView class="flex-1">
           <View class="flex-col p-[12px] gap-[4px]">
             <View :if="filteredConversations().length === 0" class="items-center justify-center py-[48px] gap-[6px]">
-              <Icon symbol="tray.full.fill" class="w-[28px] h-[28px]" style="color: #0d9488" />
-              <Text class="text-[14px] font-semibold" style="color: label" :text="profile() ? 'Inbox zero for this filter' : 'Connect HQ.support in Settings'" />
+              <Icon symbol="tray.full.fill" class="w-[28px] h-[28px]" style="color: #2563eb" />
+              <Text class="text-[14px] font-semibold text-center" style="color: label" :text="profile() ? 'Inbox zero for this filter' : 'Connect HQ.support in Settings'" />
             </View>
             <Pressable
               :for="conv in filteredConversations()"
               :key="conv.id"
               class="flex-row items-center justify-between px-[12px] py-[10px] rounded-[10px]"
-              :style="selectedConv()?.id === conv.id ? 'background-color: #0d94881c' : 'background-color: transparent'"
+              :style="selectedConv()?.id === conv.id ? 'background-color: #2563eb1c' : 'background-color: transparent'"
               @click="selectedConv.set(conv); replyNotice.set('')"
             >
               <View class="flex-col flex-1 min-w-0 pr-[12px] gap-[2px]">
@@ -782,7 +807,7 @@ onMount(() => {
                 <Text class="text-[11px]" style="color: secondaryLabel" :numberOfLines="1" :text="conv.customerName + (conv.preview ? (' · ' + conv.preview) : '')" />
               </View>
               <View class="flex-col items-end shrink-0 gap-[2px]">
-                <Text class="text-[11px] font-semibold" style="color: #0d9488" :text="conv.channel" />
+                <Text class="text-[11px] font-semibold" style="color: #2563eb" :text="conv.channel" />
                 <Text class="text-[10px]" style="color: secondaryLabel" :text="formatRelativeTime(conv.updatedAt)" />
               </View>
             </Pressable>
@@ -793,7 +818,7 @@ onMount(() => {
         <View class="w-[390px] shrink-0 flex-col border-l" style="border-color: separator; background-color: controlBackground">
           <View :if="!selectedConv()" class="flex-1 items-center justify-center p-[24px] gap-[8px]">
             <Icon symbol="bubble.left.and.bubble.right" class="w-[26px] h-[26px]" style="color: secondaryLabel" />
-            <Text class="text-[13px] font-semibold" style="color: label" :text="'Select a conversation'" />
+            <Text class="text-[13px] font-semibold text-center" style="color: label" :text="'Select a conversation'" />
             <Text class="text-[12px] text-center" style="color: secondaryLabel" :text="'Read customer context and send a reply directly from the inspector.'" />
           </View>
 
@@ -801,11 +826,11 @@ onMount(() => {
             <View class="flex-col gap-[14px] p-[18px]">
               <View class="flex-row items-center justify-between">
                 <View class="flex-row items-center gap-[6px]">
-                  <View class="px-[8px] py-[3px] rounded-full" style="background-color: #0d94881e">
-                    <Text class="text-[11px] font-bold" style="color: #0d9488" :text="selStatus()" />
+                  <View class="h-[22px] px-[9px] rounded-full items-center justify-center" style="background-color: #2563eb1e">
+                    <Text class="text-[11px] font-bold text-center" style="color: #2563eb" :text="selStatus()" />
                   </View>
-                  <View class="px-[8px] py-[3px] rounded-full" style="background-color: windowBackground">
-                    <Text class="text-[11px] font-medium" style="color: secondaryLabel" :text="selChannel() + ' · ' + selPriority()" />
+                  <View class="h-[22px] px-[9px] rounded-full items-center justify-center" style="background-color: windowBackground">
+                    <Text class="text-[11px] font-medium text-center" style="color: secondaryLabel" :text="selChannel() + ' · ' + selPriority()" />
                   </View>
                 </View>
                 <Pressable @click="selectedConv.set(null)">
@@ -824,11 +849,11 @@ onMount(() => {
 
               <View class="flex-col gap-[8px] pt-[6px] border-t" style="border-color: separator">
                 <Text class="text-[11px] font-semibold" style="color: secondaryLabel" :text="'SEND REPLY'" />
-                <TextInput class="h-[72px] p-[10px] rounded-[10px] text-[13px]" placeholder="Write your reply to this customer..." :value="replyText()" @input="replyText.set(readEventText($event))" />
+                <TextInput class="h-[72px] p-[10px] rounded-[10px] border text-[13px]" style="border-color: separator; background-color: windowBackground" placeholder="Write your reply to this customer..." :value="replyText()" @input="replyText.set(readEventText($event))" />
                 <View class="flex-row items-center justify-between">
-                  <Text class="text-[11px]" style="color: #0d9488" :text="replyNotice()" />
-                  <Pressable class="h-[32px] px-[16px] rounded-full items-center justify-center" style="background-color: #0d9488" @click="submitReply()">
-                    <Text class="text-[12px] font-semibold" style="color: #ffffff" :text="sendingReply() ? 'Sending...' : 'Send Reply'" />
+                  <Text class="text-[11px]" style="color: #2563eb" :text="replyNotice()" />
+                  <Pressable class="h-[32px] px-[16px] rounded-full items-center justify-center" style="background-color: #2563eb" @click="submitReply()">
+                    <Text class="text-[12px] font-semibold text-center" style="color: #ffffff" :text="sendingReply() ? 'Sending...' : 'Send Reply'" />
                   </Pressable>
                 </View>
               </View>
@@ -838,7 +863,7 @@ onMount(() => {
       </View>
     </View>
 
-    <!-- CHANNELS SECTION -->
+    <!-- CHANNELS SECTION (Royal Violet Accent) -->
     <ScrollView :if="activeSection() === 'channels'" class="flex-1">
       <View class="flex-col gap-[14px] p-[24px]">
         <View class="flex-col gap-[10px] p-[18px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
@@ -847,29 +872,29 @@ onMount(() => {
           <View :for="row in channelStats()" :key="row.name" class="flex-col gap-[5px] py-[6px]">
             <View class="flex-row items-center justify-between">
               <Text class="text-[13px] font-semibold" style="color: label" :text="row.name" />
-              <Text class="text-[12px] font-semibold" style="color: #0d9488" :text="formatCount(row.count) + ' conversations'" />
+              <Text class="text-[12px] font-semibold" style="color: #7c3aed" :text="formatCount(row.count) + ' conversations'" />
             </View>
             <View class="h-[6px] rounded-full overflow-hidden" style="background-color: windowBackground">
-              <View class="h-[6px] rounded-full" :style="'background-color: #0d9488; width: ' + row.pct + '%'" />
+              <View class="h-[6px] rounded-full" :style="'background-color: #7c3aed; width: ' + row.pct + '%'" />
             </View>
           </View>
         </View>
       </View>
     </ScrollView>
 
-    <!-- QUOTAS SECTION -->
+    <!-- QUOTAS SECTION (Warm Amber Accent) -->
     <ScrollView :if="activeSection() === 'quotas'" class="flex-1">
       <View class="flex-col gap-[14px] p-[24px]">
         <View class="flex-col gap-[12px] p-[18px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
           <Text class="text-[15px] font-semibold" style="color: label" :text="'Workspace Quotas'" />
-          <Text :if="usage().length === 0" class="text-[13px]" style="color: secondaryLabel" :text="'Connect an HQ.support workspace to view usage meters.'" />
+          <Text :if="usage().length === 0" class="text-[13px]" style="color: secondaryLabel" :text="profile() ? 'No plan quota limits reported for this workspace yet. All ' + formatCount(counts().total) + ' conversations are within allowance.' : 'Connect an HQ.support workspace to view usage meters.'" />
           <View :for="m in usage()" :key="m.label" class="flex-col gap-[6px] py-[8px] border-t" style="border-color: separator">
             <View class="flex-row items-center justify-between">
               <Text class="text-[13px] font-semibold" style="color: label" :text="m.label" />
-              <Text class="text-[12px] font-semibold" style="color: #0d9488" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)" />
+              <Text class="text-[12px] font-semibold" style="color: #d97706" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)" />
             </View>
             <View class="h-[7px] rounded-full overflow-hidden" style="background-color: windowBackground">
-              <View class="h-[7px] rounded-full" :style="'background-color: #0d9488; width: ' + (m.limit ? Math.min(100, Math.max(4, Math.round((m.used / m.limit) * 100))) : 20) + '%'" />
+              <View class="h-[7px] rounded-full" :style="'background-color: #d97706; width: ' + (m.limit ? Math.min(100, Math.max(4, Math.round((m.used / m.limit) * 100))) : 20) + '%'" />
             </View>
           </View>
         </View>

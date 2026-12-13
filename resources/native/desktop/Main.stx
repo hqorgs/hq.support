@@ -20,9 +20,12 @@ import {
   verifyAndSaveKey,
 } from '../support-client'
 import {
+  getDesktopUpdateStatus,
   getRefreshIntervalSec,
   onDesktopCommand,
   onDesktopMessage,
+  onDesktopUpdateChange,
+  setNativeAppMenus,
   sourceLabel,
 } from '../desktop-sync'
 
@@ -79,6 +82,15 @@ const profileName = derived(() => profile()?.name || 'HQ.support Workspace')
 const profileProject = derived(() => profile()?.project || 'Connect')
 const switcherOpen = state(false)
 const projectSearch = state('')
+const hasPendingUpdate = state(false)
+const refreshIntervalLabel = derived(() => {
+  const sec = getRefreshIntervalSec()
+  if (sec === 0)
+    return 'Manual only'
+  if (sec < 60)
+    return `Every ${sec}s`
+  return `Every ${Math.round(sec / 60)}m`
+})
 const filteredProfiles = derived(() => {
   const q = projectSearch().trim().toLowerCase()
   const list = profiles()
@@ -344,11 +356,52 @@ function disconnectProfile(id: string): void {
 }
 
 onMount(() => {
+  setNativeAppMenus([
+    {
+      title: 'Go',
+      items: [
+        { id: 'nav-overview', label: 'Overview', shortcut: 'cmd+1', icon: 'sparkles' },
+        { id: 'nav-inbox', label: 'Support Inbox', shortcut: 'cmd+2', icon: 'tray.full.fill' },
+        { id: 'nav-channels', label: 'Channels', shortcut: 'cmd+3', icon: 'bubble.left.and.bubble.right.fill' },
+        { id: 'nav-quotas', label: 'Quotas', shortcut: 'cmd+4', icon: 'gauge.with.dots.needle.67percent' },
+        { separator: true },
+        { id: 'switcher', label: 'Switch Workspace…', shortcut: 'cmd+k', icon: 'tray.2.fill' },
+        { id: 'refresh', label: 'Refresh Data', shortcut: 'cmd+r', icon: 'arrow.clockwise' },
+        { id: 'open-web', label: 'Open Web Dashboard', shortcut: 'cmd+shift+o', icon: 'safari' },
+      ],
+    },
+  ])
+  void getDesktopUpdateStatus().then((st) => {
+    hasPendingUpdate.set(Boolean(st.selfUpdating && (st.state === 'available' || st.state === 'installed')))
+  })
+  const stopUpdates = onDesktopUpdateChange((st) => {
+    hasPendingUpdate.set(Boolean(st.selfUpdating && (st.state === 'available' || st.state === 'installed')))
+  })
   const stopCommands = onDesktopCommand((id) => {
     if (id === 'settings')
-      openSettings('workspaces')
+      openSettings(hasPendingUpdate() ? 'general' : 'workspaces')
     else if (id === 'refresh')
       void refresh()
+    else if (id === 'switcher')
+      toggleSwitcher()
+    else if (id === 'open-web')
+      openExternalUrl(profileDashboardUrl())
+    else if (id === 'nav-overview') {
+      switcherOpen.set(false)
+      activeSection.set('overview')
+    }
+    else if (id === 'nav-inbox') {
+      switcherOpen.set(false)
+      activeSection.set('inbox')
+    }
+    else if (id === 'nav-channels') {
+      switcherOpen.set(false)
+      activeSection.set('channels')
+    }
+    else if (id === 'nav-quotas') {
+      switcherOpen.set(false)
+      activeSection.set('quotas')
+    }
   })
   const stopMessages = onDesktopMessage((msg) => {
     if (msg.type === 'hq:sync') {
@@ -369,6 +422,7 @@ onMount(() => {
   void syncAndRefresh(false)
   return () => {
     stopPolling()
+    stopUpdates()
     stopCommands()
     stopMessages()
     if (autoRefreshTimer)
@@ -385,7 +439,7 @@ onMount(() => {
       <View class="flex-col mb-[10px]">
         <Pressable
           testID="project-switcher"
-          class="flex-row items-center gap-[8px] h-[36px] px-[10px] rounded-[10px] border"
+          class="flex-row items-center gap-[8px] h-[36px] px-[10px] rounded-[10px] border hover:bg-[#ffffff2b] active:bg-[#ffffff36]"
           style="background-color: #ffffff1c; border-color: #ffffff2e"
           @click="toggleSwitcher()"
         >
@@ -393,6 +447,7 @@ onMount(() => {
             <Icon symbol="tray.2.fill" class="w-[11px] h-[11px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[12px] font-semibold" style="color: #ffffff" :numberOfLines="1" :text="profile() ? profileName() : 'Connect Workspace'" />
+          <Text class="text-[10px] font-medium" style="color: #ffffff78" :text="'⌘K'" />
           <Icon :symbol="switcherOpen() ? 'chevron.up' : 'chevron.up.chevron.down'" class="w-[10px] h-[10px]" style="color: #ffffffbf" />
         </Pressable>
 
@@ -405,10 +460,14 @@ onMount(() => {
               class="flex-1 h-[18px] text-[12px]"
               style="color: #ffffff"
               :bordered="false"
+              :autoFocus="true"
               placeholder="Switch workspace..."
               :value="projectSearch()"
               @input="projectSearch.set(readEventText($event))"
             />
+            <Pressable :if="projectSearch().length > 0" class="w-[16px] h-[16px] rounded-full items-center justify-center" style="background-color: #ffffff28" @click="projectSearch.set('')">
+              <Icon symbol="xmark" class="w-[8px] h-[8px]" style="color: #ffffff" />
+            </Pressable>
           </View>
 
           <ScrollView class="mt-[6px]" :style="'height: ' + Math.min(200, Math.max(36, filteredProfiles().length * 32)) + 'px'">
@@ -416,7 +475,7 @@ onMount(() => {
               <Pressable
                 :for="item in filteredProfiles()"
                 :key="item.id"
-                class="flex-row items-center gap-[8px] h-[30px] px-[8px] rounded-[7px]"
+                class="flex-row items-center gap-[8px] h-[30px] px-[8px] rounded-[7px] hover:bg-[#ffffff20]"
                 :style="profile()?.id === item.id ? 'background-color: #ffffff28' : 'background-color: transparent'"
                 @click="chooseProfile(item.id)"
               >
@@ -435,7 +494,7 @@ onMount(() => {
 
           <View class="h-[1px] my-[6px]" style="background-color: #ffffff22" />
           <Pressable
-            class="flex-row items-center gap-[6px] h-[28px] px-[8px] rounded-[7px]"
+            class="flex-row items-center gap-[6px] h-[28px] px-[8px] rounded-[7px] hover:bg-[#ffffff1c]"
             @click="switcherOpen.set(false); projectSearch.set(''); openSettings('workspaces')"
           >
             <Icon symbol="gearshape" class="w-[11px] h-[11px]" style="color: #ffffffb8" />
@@ -445,7 +504,7 @@ onMount(() => {
       </View>
       <Pressable
         testID="nav-overview"
-        class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
+        class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px] hover:bg-[#ffffff1c]"
         :style="activeSection() === 'overview' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
         @click="switcherOpen.set(false); activeSection.set('overview')"
       >
@@ -453,6 +512,7 @@ onMount(() => {
           <Icon symbol="sparkles" class="w-[14px] h-[14px]" style="color: #ffffff" />
         </View>
         <Text class="flex-1 text-[13px] font-semibold" style="color: #ffffff" :text="'Overview'" />
+        <Text class="text-[10px] font-medium" style="color: #ffffff66" :text="'⌘1'" />
       </Pressable>
 
       <View class="h-[1px] my-[10px] mx-[4px]" style="background-color: #ffffff22" />
@@ -460,7 +520,7 @@ onMount(() => {
       <View class="flex-col gap-[3px]">
         <Pressable
           testID="nav-inbox"
-          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
+          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px] hover:bg-[#ffffff1c]"
           :style="activeSection() === 'inbox' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="switcherOpen.set(false); activeSection.set('inbox')"
         >
@@ -471,11 +531,12 @@ onMount(() => {
           <View :if="counts().open > 0" class="min-w-[20px] h-[20px] px-[6px] rounded-full items-center justify-center" style="background-color: #ffffff">
             <Text class="text-[11px] font-bold text-center" :style="'color: ' + activeTheme().badgeText" :text="formatCount(counts().open)" />
           </View>
+          <Text :if="counts().open === 0" class="text-[10px] font-medium" style="color: #ffffff66" :text="\'⌘2\'" />
         </Pressable>
 
         <Pressable
           testID="nav-channels"
-          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
+          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px] hover:bg-[#ffffff1c]"
           :style="activeSection() === 'channels' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="switcherOpen.set(false); activeSection.set('channels')"
         >
@@ -483,11 +544,12 @@ onMount(() => {
             <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Channels'" />
+          <Text class="text-[10px] font-medium" style="color: #ffffff66" :text="\'⌘3\'" />
         </Pressable>
 
         <Pressable
           testID="nav-quotas"
-          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px]"
+          class="flex-row items-center gap-[10px] h-[40px] px-[10px] rounded-[10px] hover:bg-[#ffffff1c]"
           :style="activeSection() === 'quotas' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
           @click="switcherOpen.set(false); activeSection.set('quotas')"
         >
@@ -495,6 +557,7 @@ onMount(() => {
             <Icon symbol="gauge.with.dots.needle.67percent" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Quotas'" />
+          <Text class="text-[10px] font-medium" style="color: #ffffff66" :text="'⌘4'" />
         </Pressable>
       </View>
     </View>
@@ -502,14 +565,15 @@ onMount(() => {
     <!-- Sidebar Footer -->
     <View class="flex-col gap-[8px]">
       <Pressable
-        class="flex-row items-center gap-[10px] h-[34px] px-[10px] rounded-[9px]"
+        class="flex-row items-center gap-[10px] h-[34px] px-[10px] rounded-[9px] hover:bg-[#ffffff1c]"
         :style="activeSection() === 'settings' ? 'background-color: #ffffff2e' : 'background-color: transparent'"
-        @click="openSettings('workspaces')"
+        @click="openSettings(hasPendingUpdate() ? 'general' : 'workspaces')"
       >
         <View class="w-[28px] items-center justify-center">
           <Icon symbol="gearshape.fill" class="w-[14px] h-[14px]" style="color: #ffffffc8" />
         </View>
         <Text class="flex-1 text-[13px] font-medium" style="color: #ffffffe0" :text="'Settings'" />
+        <View :if="hasPendingUpdate()" class="w-[7px] h-[7px] rounded-full" style="background-color: #fbbf24" />
         <Text class="text-[10px] font-medium" style="color: #ffffff78" :text="'⌘,'" />
       </Pressable>
 
@@ -542,9 +606,9 @@ onMount(() => {
           <Icon symbol="arrow.clockwise" class="w-[12px] h-[12px]" style="color: #ffffff" />
           <Text class="text-[12px] font-medium" style="color: #ffffff" :text="loading() ? 'Syncing' : 'Refresh'" />
         </Pressable>
-        <Pressable class="flex-row items-center gap-[6px] h-[28px] px-[12px] rounded-full" style="background-color: #ffffff1c" @click="openSettings('workspaces')">
-          <Icon symbol="folder.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
-          <Text class="text-[12px] font-medium" style="color: #ffffff" :text="profile() ? profileName() : 'Connect'" />
+        <Pressable class="flex-row items-center justify-center gap-[6px] h-[28px] px-[12px] rounded-full hover:bg-[#ffffff2c]" style="background-color: #ffffff1c" @click="openExternalUrl(profileDashboardUrl())">
+          <Icon symbol="safari" class="w-[12px] h-[12px]" style="color: #ffffff" />
+          <Text class="text-[12px] font-medium text-center" style="color: #ffffff" :text="'Web'" />
         </Pressable>
       </View>
     </View>
@@ -842,7 +906,13 @@ onMount(() => {
             <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'all' ? 'color: #ffffff' : 'color: label'" :text="'All'" />
           </Pressable>
         </View>
-        <TextInput class="w-[240px] h-[30px] px-[10px] rounded-[8px] border text-[12px]" style="border-color: separator; background-color: controlBackground" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
+        <View class="flex-row items-center gap-[6px] w-[256px] h-[30px] px-[10px] rounded-[8px] border" style="border-color: separator; background-color: controlBackground">
+          <Icon symbol="magnifyingglass" class="w-[12px] h-[12px]" style="color: secondaryLabel" />
+          <TextInput class="flex-1 h-[20px] text-[12px]" :bordered="false" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
+          <Pressable :if="searchQuery().length > 0" class="w-[16px] h-[16px] rounded-full items-center justify-center" style="background-color: #80808028" @click="searchQuery.set('')">
+            <Icon symbol="xmark" class="w-[8px] h-[8px]" style="color: secondaryLabel" />
+          </Pressable>
+        </View>
       </View>
 
       <View class="flex-1 flex-row min-h-0">
@@ -941,7 +1011,31 @@ onMount(() => {
 
     <!-- QUOTAS SECTION (Warm Amber Accent) -->
     <ScrollView :if="activeSection() === 'quotas'" class="flex-1">
-      <View class="flex-col gap-[14px] p-[24px]">
+      <View class="flex-col gap-[16px] p-[24px]">
+        <!-- Workspace Telemetry Summary Strip -->
+        <View :if="profile()" class="flex-row gap-[12px]">
+          <View class="flex-1 flex-col gap-[4px] p-[16px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
+            <Text class="text-[10px] font-bold tracking-wider" style="color: secondaryLabel" :text="'ACTIVE WORKSPACE'" />
+            <Text class="text-[16px] font-bold" style="color: label" :numberOfLines="1" :text="profileName()" />
+            <Text class="text-[11px]" style="color: secondaryLabel" :numberOfLines="1" :text="profileHost()" />
+          </View>
+          <View class="flex-1 flex-col gap-[4px] p-[16px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
+            <Text class="text-[10px] font-bold tracking-wider" style="color: secondaryLabel" :text="'INBOX VOLUME'" />
+            <Text class="text-[16px] font-bold" style="color: #d97706" :text="formatCount(counts().total) + (counts().total === 1 ? ' thread' : ' threads')" />
+            <Text class="text-[11px]" style="color: secondaryLabel" :text="formatCount(counts().open) + ' open · ' + formatCount(counts().pending) + ' pending · ' + formatCount(counts().closed) + ' closed'" />
+          </View>
+          <View class="flex-1 flex-col gap-[4px] p-[16px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
+            <View class="flex-row items-center justify-between">
+              <Text class="text-[10px] font-bold tracking-wider" style="color: secondaryLabel" :text="'SYNC SCHEDULE'" />
+              <Pressable @click="openSettings('general')">
+                <Text class="text-[11px] font-semibold" style="color: #d97706" :text="'Configure'" />
+              </Pressable>
+            </View>
+            <Text class="text-[16px] font-bold" style="color: label" :text="refreshIntervalLabel()" />
+            <Text class="text-[11px]" style="color: secondaryLabel" :text="fetchedAt() ? ('Last synced ' + fetchedAt()) : 'Ready to sync'" />
+          </View>
+        </View>
+
         <View class="flex-col gap-[12px] p-[18px] rounded-[12px] border" style="background-color: controlBackground; border-color: separator">
           <Text class="text-[15px] font-semibold" style="color: label" :text="'Workspace Quotas'" />
           <Text :if="usage().length === 0" class="text-[13px]" style="color: secondaryLabel" :text="profile() ? 'No plan quota limits reported for this workspace yet. All ' + formatCount(counts().total) + ' conversations are within allowance.' : 'Connect an HQ.support workspace to view usage meters.'" />

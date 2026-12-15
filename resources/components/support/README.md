@@ -8,9 +8,9 @@ isolated open shadow roots. The application pages use ts-css utilities.
 
 Pin a published `@stacksjs/support-elements` alpha version in your app.
 Each candidate passes CI for its source commit and a clean consumer install
-before publication. The package contains the five elements, their declarations, custom-elements
-metadata, per-element CSS and the native SSR entry. The hosted controller below
-is a separate artifact built from the same native bundle.
+before publication. The package contains the five elements, their declarations,
+custom-elements metadata, per-element CSS and the native SSR entry. The hosted
+controller below is a separate artifact built from the same native bundle.
 
 After publication, a browser bundler can load one element explicitly:
 
@@ -19,6 +19,13 @@ import '@stacksjs/support-elements/hq-support-messenger.js'
 import type { Messenger } from '@stacksjs/support-elements'
 
 const messenger = document.createElement('hq-support-messenger') as Messenger
+messenger.configure({
+  theme: 'auto',
+  brandName: 'Acme Support',
+  heading: 'How can we help?',
+  submitOnEnter: true,
+  quickReplies: ['Billing question', 'SSO setup'],
+})
 document.body.append(messenger)
 await messenger.boot({
   url: 'https://api.hq.support',
@@ -45,14 +52,52 @@ customer API CORS separately requires an exact origin allowed by the project.
 
 ## Hosted loader
 
-Import the ESM entry in your own external module, then await boot before commands:
+Import the ESM entry in your own external module, then await `boot` before commands:
 
 ```ts
 import support, { createSupport } from 'https://hq.support/support.js'
-await support.boot({ project: 'PUBLIC_PROJECT_ID', sessionToken: customerSessionToken })
+
+await support.boot({
+  project: 'PUBLIC_PROJECT_ID',
+  sessionToken: customerSessionToken,
+  locale: 'en', // 'en' | 'de' | 'ar'
+  theme: 'auto', // 'auto' | 'light' | 'dark'
+  position: 'bottom-right', // 'bottom-right' | 'bottom-left'
+  appearance: {
+    accent: '#126d60',
+    radius: '20px',
+    fontFamily: 'Geist, system-ui, sans-serif',
+  },
+  launcher: {
+    label: 'Ask support',
+    variant: 'pill', // 'pill' | 'fab' | 'compact'
+    size: 'md', // 'sm' | 'md' | 'lg'
+    pulse: true,
+    maxBadge: 99,
+  },
+  copy: {
+    brandName: 'Acme Support',
+    heading: 'How can we help?',
+    subtitle: 'Send a message to the team.',
+    placeholder: 'Write your message...',
+  },
+  behavior: {
+    autoOpen: false,
+    closeOnEscape: true,
+    submitOnEnter: true,
+    hideBranding: false,
+    showTimestamps: true,
+    pollInterval: 5000,
+    quickReplies: ['Billing question', 'SSO setup'],
+  },
+})
+
 support.open()
-await support.update({ sessionToken: nextCustomerSessionToken })
+support.toggle()
+await support.update({ locale: 'ar', theme: 'dark' })
+support.setAppearance({ accent: '#0f6292' })
 await support.track('project.viewed', { section: 'settings' })
+const state = support.getState()
 support.close()
 support.shutdown() // Sign-out: clears identity, stops work and removes its owned DOM.
 ```
@@ -60,8 +105,8 @@ support.shutdown() // Sign-out: clears identity, stops work and removes its owne
 The customer token must come from your server. Never use a project API key in a
 browser. `endpoint` defaults to the hosted module origin; supply it for a separate API
 origin. The loader imports the native bundle only when boot is called, mounts a
-launcher and messenger, and forwards native events through `on(name, listener)`
-(which returns an unsubscribe function) and `addEventListener`/`removeEventListener`.
+launcher and messenger, and forwards native events through `on(name, listener)` /
+`once(name, listener)` / `off(name, listener)` and `addEventListener`/`removeEventListener`.
 On a trusted site with anonymous messaging enabled, set `resumeAnonymousSession`
 to retain the conversation across reloads in the same tab. The anonymous token
 is stored in the embedding site's session storage under the endpoint and project.
@@ -72,8 +117,8 @@ Set `locale` in `boot`, or call `support.update({ locale: 'ar' })` to switch lan
 without resetting the customer session, conversation, draft or focus. The same options
 are available on the direct Messenger element. Each controller uses its own locale.
 Custom launcher labels and customer or agent messages keep their original text.
-Use `createSupport({ container: HTMLElement, inline?: boolean })` for independent
-instances owned by a component. A supplied container defaults to inline positioning.
+Use `createSupport({ container: HTMLElement, inline?: boolean, theme?, position?, appearance? })`
+for independent instances owned by a component. A supplied container defaults to inline positioning.
 Boot options `mount: HTMLElement` and `inline: boolean` can override those defaults.
 Do not mount multiple fixed instances over one another. Reboot or shutdown while
 an import/request is pending invalidates the previous operation.
@@ -87,37 +132,41 @@ change styles independently of its CSP hashes. The browser fixture `/loader-proo
 checks a policy with no unsafe-inline or unsafe-eval and verifies independent
 instances, token handling, identity updates and complete shutdown.
 
-## Messenger lifecycle
+## Element API summary
 
-`hq-support-messenger` supports:
+### `hq-support-messenger`
+- **Attributes / Properties**: `apiUrl`, `projectId`, `sessionToken` (`attribute: false, reflect: false`), `theme` (`auto | light | dark`), `brandName`, `heading`, `subtitle`, `welcomeTitle`, `welcomeMessage`, `placeholder`, `sendLabel`, `hideBranding`, `showTimestamps`, `submitOnEnter`, `pollInterval`, `maxLength`, `quickReplies` (`attribute: false`), `locale`.
+- **Methods**: `boot({ url, project, token?, locale?, theme? })`, `open()`, `close()`, `toggle()`, `openConversation(id)`, `update({ token?, locale?, theme? })`, `configure(options)`, `setTheme(theme)`, `setLocale(locale)`, `setDraft(text)`, `clearDraft()`, `sendMessage(body)`, `useQuickReply(text)`, `track({ event, attributes? })`, `getState()`, `shutdown()`.
+- **Events**: `ready`, `opened`, `closed`, `unread`, `delivery`, `draft`, `csat-submitted`, `state-change`, `error`.
+- **Parts**: `panel`, `header`, `brand`, `title`, `subtitle`, `close`, `messages`, `message`, `welcome`, `typing`, `composer`, `textarea`, `send-button`, `footer`.
 
-- `boot({ url, project, token?, locale? })`, where token is a server-issued customer session.
-- `open()`, `close()`, `update({ token?, locale? })`, `track({ event, attributes? })`, and `shutdown()`.
-- `ready`, `opened`, `closed`, `unread`, `delivery`, and `error` events.
+### `hq-support-launcher`
+- **Attributes / Properties**: `label`, `unread`, `variant` (`pill | fab | compact`), `size` (`sm | md | lg`), `theme` (`auto | light | dark`), `accent`, `hideLabel`, `hideBadge`, `maxBadge`, `pulse`, `disabled`.
+- **Methods**: `setLocale(language, label?)`, `setUnread(count)`, `setExpanded(expanded)`, `setTheme(theme)`, `configure(options)`, `toggle()`.
+- **Events**: `opened`, `toggled`.
+- **Parts**: `button`, `icon`, `label`, `badge`.
 
-API credentials are server only. Set a customer session token as a JavaScript
-property or boot option, never as an HTML attribute. Session properties have
-`attribute: false` and `reflect: false`. Anonymous sessions require a project
-setting and an allowed host origin.
+### `hq-support-help-search`
+- **Attributes / Properties**: `apiUrl`, `projectId`, `sessionToken` (`attribute: false`), `heading`, `placeholder`, `submitLabel`, `emptyMessage`, `theme`, `hideHeading`, `liveSearch`, `debounceMs`, `minLength`, `maxResults`, `openFirst`.
+- **Methods**: `searchQuery(query)`, `clear()`, `configure(options)`, `setTheme(theme)`, `getResults()`.
+- **Events**: `results`, `article-select`, `clear`, `error`.
+- **Parts**: `container`, `form`, `heading`, `input`, `button`, `results`, `article`, `summary`, `excerpt`, `notice`.
 
-The messenger polls the scoped customer conversation every five seconds. It
-preserves an unsent draft when a reply arrives, aborts stale work, and clears
-polling and customer state on shutdown or disconnection. Its unread event counts
-agent messages received while this connected instance is closed; it does not
-claim a durable cross-device read cursor.
+### `hq-support-ticket-form`
+- **Attributes / Properties**: `apiUrl`, `projectId`, `sessionToken` (`attribute: false`), `typeId`, `heading`, `description`, `submitLabel`, `subjectLabel`, `subjectPlaceholder`, `detailsLabel`, `detailsPlaceholder`, `successMessage`, `theme`, `hideHeading`, `hideTypeSelector`, `hideRefresh`.
+- **Methods**: `prefill({ subject?, body?, typeId?, customFields? })`, `reset()`, `validate()`, `getValues()`, `setTheme(theme)`, `refresh()`, `shutdown()`.
+- **Events**: `ready`, `delivery`, `type-change`, `draft-change`, `error`.
+- **Parts**: `form`, `heading`, `description`, `label`, `input`, `textarea`, `select`, `submit-button`, `refresh-button`, `notice`.
 
-`hq-support-launcher` emits `opened`; the host connects that event to its
-messenger's `open()` method. `hq-support-help-search`, `hq-support-ticket-form`,
-and `hq-support-ticket-status` accept `apiUrl`, `projectId`, and the non-reflected
-`sessionToken` property. The ticket status element accepts `ticketId` for a
-single-ticket view. Leave it unset to offer a private, paginated ticket history.
-The element loads when the customer chooses Load tickets or the host calls
-`refresh()`. It clears list and detail data when the customer session changes.
+### `hq-support-ticket-status`
+- **Attributes / Properties**: `apiUrl`, `projectId`, `sessionToken` (`attribute: false`), `ticketId`, `heading`, `theme`, `autoLoad`, `defaultScope` (`personal | shared`), `hideHeading`, `hideScopeToggle`, `hideFollowUp`, `hideRefresh`, `emptyMessage`.
+- **Methods**: `refresh()`, `showTicket(id)`, `backToTickets()`, `setFilter({ scope?, query?, status? })`, `resetFilters()`, `setTheme(theme)`, `shutdown()`.
+- **Events**: `loaded`, `open-conversation`, `scope-change`, `follow-up-sent`, `error`.
+- **Parts**: `container`, `detail`, `heading`, `filters`, `list`, `ticket-row`, `status-badge`, `follow-up-form`, `action-button`, `notice`.
 
 When a ticket has a conversation, Open conversation emits `open-conversation`
 with `detail.conversationId`. Pass that ID to a Messenger booted with the same
 customer session through `await messenger.openConversation(conversationId)`.
-The Messenger verifies customer access before switching and protects unsent drafts.
 
 ```ts
 ticketStatus.addEventListener('open-conversation', async (event) => {
@@ -139,8 +188,6 @@ changed question. Its own saved receipt remains an immutable snapshot.
 Feedback values and receipts never reflect into host attributes. Switching
 customer/project/API identity, shutdown, disconnection or a current revoked
 session clears them; generation checks reject stale previous-session responses.
-See `docs/customer-satisfaction.md` for the native API/browser proof and its
-currently failing upstream production STX qualification gate.
 
 ## Compiler boundary
 
@@ -150,29 +197,8 @@ or install the page runtime's ambient `state`, `onMount`, or `window.stx` global
 The native library compiler supports a different subset from the page compiler:
 use bare method names in event directives and property paths in dynamic bindings.
 
-This delivery is qualified for browser loading. The installed native library
-SSR helper does not execute these conditional/loop templates or `this` property
-expressions. Do not use its generated `ssr.js` as customer-facing rendered HTML.
-
 ## Verification
 
 `bun test tests/widget-elements.test.ts` checks the emitted package boundary.
-`bun tests/widget-preview.ts` serves `/proof` on port 4407. Its plain HTML host
-loads the actual emitted module and reports browser assertions for registration,
-shadow isolation, no ambient runtime, pre-upgrade properties, escaped content,
-scoped HTTP delivery, failed-draft retention, and lifecycle cleanup.
-
-For real native API browser QA, use a disposable SQLite database:
-
-```sh
-SUPPORT_NATIVE_UI=1 DB_DATABASE_PATH=/tmp/hq-support-ui-browser.sqlite \
-  DB_CONNECTION=sqlite APP_ENV=test STACKS_DEFAULT_ROUTES=auth \
-  bun --no-env-file tests/widget-preview.ts
-```
-
-This migrates only the explicitly named test database, captures outgoing mail,
-and exposes the native APIs on port 4407 with a separate customer host on 4409.
-Register a local test account, create a workspace and project, then allow
-`http://127.0.0.1:4409` in its messenger settings. Open the customer host with
-`?project=THE_PUBLIC_PROJECT_ID`. Add `&native=1` to load the ESM asset from a
-separately running native frontend on port 4411 and verify public asset CORS.
+`bun test tests/widget-loader.test.ts` verifies the hosted publication manifest,
+CSP style hashes, and gzip bundle budget.

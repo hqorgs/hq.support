@@ -1,13 +1,13 @@
 <script server>
 const pageTitle = 'HQ.support | Customer support you can run yourself'
-const pageDescription = 'Shared inbox, embeddable Messenger, tickets, and grounded knowledge built on Stacks. Self-host the MIT core or run a hosted workspace.'
+const pageDescription = 'Shared inbox, configurable Shadow DOM web components, tickets, and grounded knowledge built on Stacks. Self-host the MIT core or run a hosted workspace.'
 const canonicalPath = '/'
 const schemaJson = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'HQ.support',
   applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web, Linux, macOS',
+  operatingSystem: 'Web, Linux, macOS, iOS, Android',
   url: 'https://hq.support',
   license: 'https://github.com/hqorgs/hq.support/blob/main/LICENSE',
   description: pageDescription,
@@ -26,7 +26,122 @@ const connecting = state(false)
 const chatUnavailable = state(false)
 const chatOpen = state(false)
 const unread = state(0)
-const installTab = state<'stacks' | 'web'>('stacks')
+const installTab = state<'stacks' | 'web' | 'npm' | 'themed'>('stacks')
+const copiedInstall = state(false)
+const copiedPlayground = state(false)
+
+// Interactive Web Component Studio state
+const demoTheme = state<'light' | 'dark'>('light')
+const demoAccent = state<'emerald' | 'ocean' | 'indigo' | 'amber' | 'slate'>('emerald')
+const demoVariant = state<'pill' | 'fab' | 'compact'>('pill')
+const demoLocale = state<'en' | 'de' | 'ar'>('en')
+const demoRadius = state<'10px' | '20px' | '26px'>('20px')
+const demoTab = state<'html' | 'js'>('html')
+
+const accentMap: Record<'emerald' | 'ocean' | 'indigo' | 'amber' | 'slate', string> = {
+  emerald: '#126d60',
+  ocean: '#0f6292',
+  indigo: '#4f46e5',
+  amber: '#b45309',
+  slate: '#334155',
+}
+
+const demoAccentHex = derived(() => accentMap[demoAccent()])
+const demoDir = derived(() => demoLocale() === 'ar' ? 'rtl' : 'ltr')
+
+const demoHeading = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Wie können wir helfen?'
+  if (loc === 'ar') return 'كيف يمكننا مساعدتك؟'
+  return 'How can we help?'
+})
+
+const demoSubtitle = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Senden Sie eine Nachricht an das Team.'
+  if (loc === 'ar') return 'أرسل رسالة إلى فريق الدعم.'
+  return 'Send a message to the team.'
+})
+
+const demoAgentReply = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Hallo! Fragen Sie uns jederzeit zu Ihrem Workspace oder API-Schlüsseln.'
+  if (loc === 'ar') return 'مرحباً! اسألنا في أي وقت عن مساحة العمل أو إعدادات الجلسة.'
+  return 'Hey there! Ask us anything about your workspace, sessions, or self-hosting.'
+})
+
+const demoCustomerReply = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Kann ich das Theme dynamisch zur Laufzeit umschalten?'
+  if (loc === 'ar') return 'هل يمكنني تغيير السمة واللغة مباشرة أثناء التشغيل؟'
+  return 'Can we switch theme and locale at runtime without dropping drafts?'
+})
+
+const demoPlaceholder = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Schreiben Sie Ihre Nachricht...'
+  if (loc === 'ar') return 'اكتب رسالتك هنا...'
+  return 'Write your message...'
+})
+
+const demoSendLabel = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Senden'
+  if (loc === 'ar') return 'إرسال'
+  return 'Send message'
+})
+
+const demoLauncherLabel = derived(() => {
+  const loc = demoLocale()
+  if (loc === 'de') return 'Support kontaktieren'
+  if (loc === 'ar') return 'تواصل مع الدعم'
+  return 'Contact support'
+})
+
+const demoPreviewStyle = derived(() => `--demo-accent:${demoAccentHex()};--demo-radius:${demoRadius()}`)
+
+const installSnippet = derived(() => {
+  const tab = installTab()
+  if (tab === 'stacks') return 'buddy support:install --messenger\nbuddy support:doctor'
+  if (tab === 'web') return '<script type="module" src="https://hq.support/support.js"><' + '/script>\n<hq-support-messenger project-id="YOUR_PROJECT_ID"></hq-support-messenger>'
+  if (tab === 'npm') return 'bun add @stacksjs/support-elements\n\nimport "@stacksjs/support-elements/hq-support-messenger.js"'
+  return 'import support from "https://hq.support/support.js"\n\nawait support.boot({\n  project: "YOUR_PROJECT_ID",\n  sessionToken: serverSignedToken,\n  theme: "auto",\n  appearance: { accent: "#126d60", radius: "20px" },\n  launcher: { variant: "pill", pulse: true },\n})'
+})
+
+const playgroundSnippet = derived(() => {
+  const accent = demoAccentHex()
+  const theme = demoTheme()
+  const variant = demoVariant()
+  const locale = demoLocale()
+  const radius = demoRadius()
+  if (demoTab() === 'html') {
+    return `<hq-support-launcher\n  variant="${variant}"\n  theme="${theme}"\n  accent="${accent}"\n  pulse\n></hq-support-launcher>\n\n<hq-support-messenger\n  project-id="YOUR_PROJECT_ID"\n  theme="${theme}"\n  brand-name="Acme Support"\n  heading="${demoHeading()}"\n  submit-on-enter\n  style="--hq-support-accent:${accent}; --hq-support-radius:${radius}"\n></hq-support-messenger>`
+  }
+  return `import support from "https://hq.support/support.js"\n\nawait support.boot({\n  project: "YOUR_PROJECT_ID",\n  sessionToken: serverIssuedToken,\n  locale: "${locale}",\n  theme: "${theme}",\n  position: "bottom-right",\n  appearance: {\n    accent: "${accent}",\n    radius: "${radius}",\n  },\n  launcher: {\n    variant: "${variant}",\n    pulse: true,\n  },\n  behavior: {\n    submitOnEnter: true,\n    quickReplies: ["Billing question", "SSO setup"],\n  },\n})`
+})
+
+async function copyInstall(): Promise<void> {
+  try {
+    await navigator.clipboard?.writeText(installSnippet())
+    copiedInstall.set(true)
+    setTimeout(() => copiedInstall.set(false), 1800)
+  }
+  catch {
+    // Clipboard unavailable
+  }
+}
+
+async function copyPlayground(): Promise<void> {
+  try {
+    await navigator.clipboard?.writeText(playgroundSnippet())
+    copiedPlayground.set(true)
+    setTimeout(() => copiedPlayground.set(false), 1800)
+  }
+  catch {
+    // Clipboard unavailable
+  }
+}
+
 const connection = new AbortController()
 let messenger: Awaited<ReturnType<typeof connectSiteMessenger>> | undefined
 
@@ -64,79 +179,315 @@ onDestroy(() => {
 @extends('default')
 @section('content')
 <script type="application/ld+json">{!! schemaJson !!}</script>
-<div class="mx-auto px-6 max-w-7xl">
-  <section class="grid gap-10 grid-cols-1 items-center lg:grid-cols-12 hero marketing-hero">
-    <div class="lg:col-span-6">
-      <h1>Customer support you can run yourself.</h1>
-      <p class="intro">Embed native web components in any site, answer from one shared inbox, and keep every customer conversation in your database.</p>
-      <div class="flex flex-wrap gap-3 items-center">
-        <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
-        <a href="/help/getting-started" class="button button-outline">Installation guide</a>
+
+<div class="hero-stage">
+  <div class="mx-auto px-6 max-w-7xl">
+    <section class="grid gap-12 grid-cols-1 items-center lg:grid-cols-12 hero marketing-hero">
+      <div class="lg:col-span-6">
+        <a href="https://github.com/hqorgs/hq.support" class="hero-pill">
+          <span class="hero-pill-dot" aria-hidden="true"></span>
+          <span>Open-source MIT core · Built on Stacks</span>
+          <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i>
+        </a>
+        <h1>Customer support you can run yourself.</h1>
+        <p class="intro">Embed configurable native web components in any site, answer from one shared inbox, and keep every customer conversation in your database.</p>
+        <div class="flex flex-wrap gap-3 items-center">
+          <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+          <a href="/help/getting-started" class="button button-outline">Installation guide</a>
+          <a href="#components" class="button button-ghost">Explore components</a>
+        </div>
+        <dl class="hero-metrics" aria-label="Platform highlights">
+          <div>
+            <dt>License</dt>
+            <dd>MIT core</dd>
+          </div>
+          <div>
+            <dt>Web components</dt>
+            <dd>5 Shadow DOM</dd>
+          </div>
+          <div>
+            <dt>Bundle budget</dt>
+            <dd>&lt; 45 KB gzip</dd>
+          </div>
+          <div>
+            <dt>Storage</dt>
+            <dd>Postgres &amp; SQLite</dd>
+          </div>
+        </dl>
       </div>
-    </div>
 
-    <div class="lg:col-span-6">
-      <figure class="hero-media">
-        <img src="/images/marketing-hero.jpg" alt="HQ.support shared inbox beside the embedded customer messenger" width="1200" height="896" fetchpriority="high" decoding="async">
-      </figure>
-    </div>
-  </section>
+      <div class="lg:col-span-6">
+        <figure class="hero-media">
+          @include('illustration-hero')
+        </figure>
+      </div>
+    </section>
+  </div>
+</div>
 
+<div class="mx-auto px-6 max-w-7xl">
   <section class="install-band" aria-label="Quick integration">
     <div class="install-band-grid">
       <div class="install-copy">
+        <span class="section-eyebrow">Quick start</span>
         <h2>Connect an app in minutes.</h2>
-        <p>Install the native Stacks SDK with Buddy, or load the five Shadow DOM elements from any frontend.</p>
+        <p>Install the native Stacks SDK with Buddy, or load the five Shadow DOM web components from any frontend with strict CSP.</p>
         <div class="install-tabs" role="tablist" aria-label="Integration method">
-          <button type="button" role="tab" :aria-selected="installTab() === 'stacks' ? 'true' : 'false'" :class="installTab() === 'stacks' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('stacks')">Stacks app</button>
-          <button type="button" role="tab" :aria-selected="installTab() === 'web' ? 'true' : 'false'" :class="installTab() === 'web' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('web')">Any website</button>
+          <button type="button" role="tab" :aria-selected="installTab() === 'stacks' ? 'true' : 'false'" :class="installTab() === 'stacks' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('stacks')">Stacks CLI</button>
+          <button type="button" role="tab" :aria-selected="installTab() === 'web' ? 'true' : 'false'" :class="installTab() === 'web' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('web')">HTML / CDN</button>
+          <button type="button" role="tab" :aria-selected="installTab() === 'npm' ? 'true' : 'false'" :class="installTab() === 'npm' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('npm')">npm</button>
+          <button type="button" role="tab" :aria-selected="installTab() === 'themed' ? 'true' : 'false'" :class="installTab() === 'themed' ? 'install-tab is-active' : 'install-tab'" @click="installTab.set('themed')">Controller API</button>
         </div>
       </div>
       <div class="install-code-wrap">
-        <pre :if="installTab() === 'stacks'" class="install-code"><code><span class="code-line">buddy support:install --messenger</span><span class="code-line">buddy support:doctor</span></code></pre>
-        <pre :if="installTab() === 'web'" class="install-code"><code><span class="code-line">&lt;script type="module" src="https://cdn.hq.support/support.js"&gt;&lt;/script&gt;</span><span class="code-line">&lt;hq-support-messenger project-id="YOUR_PROJECT_ID"&gt;&lt;/hq-support-messenger&gt;</span></code></pre>
+        <div class="code-shell">
+          <div class="code-shell-bar">
+            <span class="code-shell-label">{{ installTab() === 'stacks' ? 'Terminal' : installTab() === 'web' ? 'index.html' : installTab() === 'npm' ? 'app.ts' : 'support.ts' }}</span>
+            <button type="button" class="copy-btn" @click="copyInstall()">
+              <i :class="copiedInstall() ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'" aria-hidden="true"></i>
+              <span>{{ copiedInstall() ? 'Copied' : 'Copy' }}</span>
+            </button>
+          </div>
+          <pre class="install-code"><code>{{ installSnippet() }}</code></pre>
+        </div>
         <ul class="install-facts">
-          <li><i class="i-hugeicons-source-code" aria-hidden="true"></i> MIT-licensed core</li>
+          <li><i class="i-hugeicons-source-code" aria-hidden="true"></i> Zero framework lock-in</li>
           <li><i class="i-hugeicons-database" aria-hidden="true"></i> PostgreSQL and SQLite</li>
           <li><i class="i-hugeicons-lock-key" aria-hidden="true"></i> Server-signed sessions</li>
-          <li><i class="i-hugeicons-globe-02" aria-hidden="true"></i> Strict CSP and RTL</li>
+          <li><i class="i-hugeicons-globe-02" aria-hidden="true"></i> Strict CSP, EN / DE / AR RTL</li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section id="components" class="studio-section" aria-labelledby="studio-heading">
+    <div class="studio-header">
+      <div>
+        <span class="section-eyebrow">Web Components Studio</span>
+        <h2 id="studio-heading" class="section-title">Configurable down to every token, variant, and event.</h2>
+        <p class="section-lead">Drop in declarative HTML attributes, style any surface with CSS custom properties or <code>::part()</code> selectors, or drive everything programmatically through the typed controller API.</p>
+      </div>
+      <a href="/help/messenger" class="button button-outline">Read the component API <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+    </div>
+
+    <div class="studio-grid">
+      <div class="studio-controls">
+        <div class="control-group">
+          <span class="control-label">Theme</span>
+          <div class="control-pills">
+            <button type="button" :class="demoTheme() === 'light' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoTheme.set('light')">Light</button>
+            <button type="button" :class="demoTheme() === 'dark' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoTheme.set('dark')">Dark</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Brand accent</span>
+          <div class="swatch-row">
+            <button type="button" aria-label="Emerald accent" :class="demoAccent() === 'emerald' ? 'swatch is-active' : 'swatch'" style="--swatch:#126d60" @click="demoAccent.set('emerald')"></button>
+            <button type="button" aria-label="Ocean accent" :class="demoAccent() === 'ocean' ? 'swatch is-active' : 'swatch'" style="--swatch:#0f6292" @click="demoAccent.set('ocean')"></button>
+            <button type="button" aria-label="Indigo accent" :class="demoAccent() === 'indigo' ? 'swatch is-active' : 'swatch'" style="--swatch:#4f46e5" @click="demoAccent.set('indigo')"></button>
+            <button type="button" aria-label="Amber accent" :class="demoAccent() === 'amber' ? 'swatch is-active' : 'swatch'" style="--swatch:#b45309" @click="demoAccent.set('amber')"></button>
+            <button type="button" aria-label="Slate accent" :class="demoAccent() === 'slate' ? 'swatch is-active' : 'swatch'" style="--swatch:#334155" @click="demoAccent.set('slate')"></button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Launcher variant</span>
+          <div class="control-pills">
+            <button type="button" :class="demoVariant() === 'pill' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoVariant.set('pill')">Pill</button>
+            <button type="button" :class="demoVariant() === 'fab' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoVariant.set('fab')">FAB</button>
+            <button type="button" :class="demoVariant() === 'compact' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoVariant.set('compact')">Compact</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Locale &amp; direction</span>
+          <div class="control-pills">
+            <button type="button" :class="demoLocale() === 'en' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoLocale.set('en')">English (LTR)</button>
+            <button type="button" :class="demoLocale() === 'de' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoLocale.set('de')">Deutsch</button>
+            <button type="button" :class="demoLocale() === 'ar' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoLocale.set('ar')">العربية (RTL)</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Corner radius</span>
+          <div class="control-pills">
+            <button type="button" :class="demoRadius() === '10px' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoRadius.set('10px')">Crisp 10px</button>
+            <button type="button" :class="demoRadius() === '20px' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoRadius.set('20px')">Soft 20px</button>
+            <button type="button" :class="demoRadius() === '26px' ? 'ctrl-pill is-active' : 'ctrl-pill'" @click="demoRadius.set('26px')">Round 26px</button>
+          </div>
+        </div>
+
+        <div class="code-shell studio-code-shell">
+          <div class="code-shell-bar">
+            <div class="studio-code-tabs">
+              <button type="button" :class="demoTab() === 'html' ? 'code-tab is-active' : 'code-tab'" @click="demoTab.set('html')">Declarative HTML</button>
+              <button type="button" :class="demoTab() === 'js' ? 'code-tab is-active' : 'code-tab'" @click="demoTab.set('js')">Controller JS</button>
+            </div>
+            <button type="button" class="copy-btn" @click="copyPlayground()">
+              <i :class="copiedPlayground() ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'" aria-hidden="true"></i>
+              <span>{{ copiedPlayground() ? 'Copied' : 'Copy' }}</span>
+            </button>
+          </div>
+          <pre class="install-code studio-code"><code>{{ playgroundSnippet() }}</code></pre>
+        </div>
+      </div>
+
+      <div :class="demoTheme() === 'dark' ? 'studio-stage is-dark' : 'studio-stage'" :style="demoPreviewStyle()">
+        <div class="studio-preview-messenger" :dir="demoDir()" :lang="demoLocale()">
+          <div class="spm-header">
+            <div>
+              <span class="spm-brand">Acme Support</span>
+              <h3>{{ demoHeading() }}</h3>
+              <p>{{ demoSubtitle() }}</p>
+            </div>
+            <span class="spm-close" aria-hidden="true">×</span>
+          </div>
+          <div class="spm-messages">
+            <div class="spm-msg spm-msg-agent">
+              <small>Support · just now</small>
+              <p>{{ demoAgentReply() }}</p>
+            </div>
+            <div class="spm-msg spm-msg-customer">
+              <small>You</small>
+              <p>{{ demoCustomerReply() }}</p>
+            </div>
+            <div class="spm-chips">
+              <span>Billing question</span>
+              <span>SSO setup</span>
+            </div>
+          </div>
+          <div class="spm-composer">
+            <div class="spm-input">{{ demoPlaceholder() }}</div>
+            <div class="spm-send-row">
+              <span class="spm-powered">Powered by HQ.support</span>
+              <span class="spm-send-btn">{{ demoSendLabel() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-preview-launcher-wrap" :dir="demoDir()">
+          <div :class="'spl-button spl-' + demoVariant()">
+            <span class="spl-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.5 18.75C16.5 16.68 18.18 15 20.25 15C22.32 15 24 16.68 24 18.75V28.4C25.95 25.85 29 24.3 32.65 24.3C39.65 24.3 45 29.25 45 36.85V45.25C45 47.32 43.32 49 41.25 49C39.18 49 37.5 47.32 37.5 45.25V37.2C37.5 33.35 35.05 30.85 31.35 30.85C27.35 30.85 24 33.65 24 37.95V45.25C24 47.32 22.32 49 20.25 49C18.18 49 16.5 47.32 16.5 45.25V18.75Z" fill="currentColor"/><circle cx="46.5" cy="18" r="4.5" fill="#8ffbe4"/></svg>
+            </span>
+            <span :if="demoVariant() !== 'fab'" class="spl-label">{{ demoLauncherLabel() }}</span>
+            <span class="spl-badge">2</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="element-catalog" aria-label="Included custom elements">
+      <article class="element-chip">
+        <code>&lt;hq-support-messenger&gt;</code>
+        <p>Full real-time conversation panel with typing streams, pagination, CSAT, quick replies, and runtime theming.</p>
+      </article>
+      <article class="element-chip">
+        <code>&lt;hq-support-launcher&gt;</code>
+        <p>Configurable pill, FAB, or compact launcher with unread caps, pulse beacon, sizes, and localized ARIA labels.</p>
+      </article>
+      <article class="element-chip">
+        <code>&lt;hq-support-help-search&gt;</code>
+        <p>Debounced live knowledge search with expandable article previews, max-result controls, and article events.</p>
+      </article>
+      <article class="element-chip">
+        <code>&lt;hq-support-ticket-form&gt;</code>
+        <p>Dynamic schema-driven customer ticket forms with validation, prefill, draft preservation, and idempotent submit.</p>
+      </article>
+      <article class="element-chip">
+        <code>&lt;hq-support-ticket-status&gt;</code>
+        <p>Personal and shared ticket history with status filtering, follow-up replies, and direct handoff to Messenger.</p>
+      </article>
     </div>
   </section>
 
   <section class="bento-section" aria-labelledby="capabilities-heading">
     <span class="section-eyebrow">Platform</span>
     <h2 id="capabilities-heading" class="section-title">Everything a support team uses each day.</h2>
+    <p class="section-lead">One cohesive Stacks codebase from customer browser to database queue, designed for teams that care about reliability and control.</p>
     <div class="grid gap-5 grid-cols-1 md:grid-cols-6 mt-10 bento-grid">
       <article class="md:col-span-4 bento-cell bento-cell-elevated">
-        <i class="bento-icon i-hugeicons-inbox" aria-hidden="true"></i>
-        <h3>Shared team inbox with live presence</h3>
-        <p>Search full transcripts, route by agent capacity and round robin, see live typing indicators, and keep internal notes private from customer threads.</p>
+        @include('illustration-inbox')
+        <div class="bento-copy">
+          <div class="bento-kicker"><i class="bento-icon i-hugeicons-inbox" aria-hidden="true"></i><span>Shared inbox</span></div>
+          <h3>Shared team inbox with live presence</h3>
+          <p>Search full transcripts, route by agent capacity and round robin, see live typing indicators, and keep internal notes strictly private from customer threads.</p>
+        </div>
       </article>
       <article class="md:col-span-2 bento-cell bento-cell-sage">
-        <i class="bento-icon i-hugeicons-message-01" aria-hidden="true"></i>
-        <h3>Five native web components</h3>
-        <p>Ship Messenger, launcher, help search, ticket form, and ticket status inside isolated Shadow DOM roots with zero framework lock-in.</p>
+        @include('illustration-elements')
+        <div class="bento-copy">
+          <div class="bento-kicker"><i class="bento-icon i-hugeicons-message-01" aria-hidden="true"></i><span>Shadow DOM</span></div>
+          <h3>Five native web components</h3>
+          <p>Ship Messenger, launcher, help search, ticket form, and ticket status inside isolated Shadow DOM roots with zero framework lock-in.</p>
+        </div>
       </article>
       <article class="md:col-span-2 bento-cell bento-cell-stone">
-        <i class="bento-icon i-hugeicons-book-open-01" aria-hidden="true"></i>
-        <h3>Grounded knowledge and AI</h3>
-        <p>Publish versioned help articles, index with pgvector or full-text search, cite exact sources in AI answers, and hand off cleanly to a human.</p>
+        @include('illustration-knowledge')
+        <div class="bento-copy">
+          <div class="bento-kicker"><i class="bento-icon i-hugeicons-book-open-01" aria-hidden="true"></i><span>Knowledge &amp; AI</span></div>
+          <h3>Grounded knowledge and AI</h3>
+          <p>Publish versioned help articles, index with pgvector or full-text search, cite exact sources in AI answers, and hand off cleanly to a human.</p>
+        </div>
       </article>
       <article class="md:col-span-4 bento-cell bento-cell-elevated">
-        <i class="bento-icon i-hugeicons-workflow-circle-01" aria-hidden="true"></i>
-        <h3>Tickets, SLA clocks, and durable workflows</h3>
-        <p>Configure custom customer forms, business-hour SLA timers, restart-safe workflow waits, and saved replies backed by durable database queues.</p>
+        @include('illustration-workflows')
+        <div class="bento-copy">
+          <div class="bento-kicker"><i class="bento-icon i-hugeicons-workflow-circle-01" aria-hidden="true"></i><span>Automation &amp; SLAs</span></div>
+          <h3>Tickets, SLA clocks, and durable workflows</h3>
+          <p>Configure custom customer forms, business-hour SLA timers, restart-safe workflow waits, and saved replies backed by durable database queues.</p>
+        </div>
       </article>
     </div>
   </section>
 
+  <section class="channels-strip section-line" aria-labelledby="channels-heading">
+    <div class="channels-header">
+      <span class="section-eyebrow">Omnichannel &amp; Native</span>
+      <h2 id="channels-heading" class="section-title">Every channel, plus native desktop and mobile apps.</h2>
+    </div>
+    <div class="channels-grid">
+      <div class="channel-tile">
+        <i class="i-hugeicons-message-01" aria-hidden="true"></i>
+        <strong>Web Messenger</strong>
+        <span>Real-time Shadow DOM chat</span>
+      </div>
+      <div class="channel-tile">
+        <i class="i-hugeicons-mail-01" aria-hidden="true"></i>
+        <strong>Inbound Email</strong>
+        <span>Thread-aware SES ingestion</span>
+      </div>
+      <div class="channel-tile">
+        <i class="i-hugeicons-ticket-01" aria-hidden="true"></i>
+        <strong>Structured Tickets</strong>
+        <span>Custom fields and SLA timers</span>
+      </div>
+      <div class="channel-tile">
+        <i class="i-hugeicons-call" aria-hidden="true"></i>
+        <strong>Voice &amp; Phone</strong>
+        <span>Twilio voice SDK integration</span>
+      </div>
+      <div class="channel-tile">
+        <i class="i-hugeicons-star" aria-hidden="true"></i>
+        <strong>CSAT Surveys</strong>
+        <span>Immutable post-resolution scores</span>
+      </div>
+      <div class="channel-tile">
+        <i class="i-hugeicons-laptop" aria-hidden="true"></i>
+        <strong>macOS, iOS &amp; Android</strong>
+        <span>Native Craft + STX apps</span>
+      </div>
+    </div>
+  </section>
+
   <section class="ownership-section section-line" aria-labelledby="ownership-heading">
+    <span class="section-eyebrow">Deployment</span>
     <h2 id="ownership-heading" class="section-title">Self-host the core, or start on hosted infrastructure.</h2>
     <p class="section-lead">Run the exact same Bun and TypeScript codebase on your own servers or let us host your workspace with transparent limits.</p>
     <div class="grid gap-6 grid-cols-1 md:grid-cols-2 mt-10">
       <article class="ownership-card">
+        <span class="card-tag">MIT Open Source</span>
         <h3>Self-hosted MIT core</h3>
         <p>Deploy on your own PostgreSQL and Redis with zero seat caps, zero conversation caps, and full control over backups and data residency.</p>
         <ul class="ownership-list">
@@ -147,6 +498,7 @@ onDestroy(() => {
         <a href="/help/getting-started" class="inline-link">Read the self-hosting guide <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
       </article>
       <article class="ownership-card ownership-card-featured">
+        <span class="card-tag card-tag-accent">Managed &amp; Stacks Free Tier</span>
         <h3>Hosted workspace and Stacks free tier</h3>
         <p>Verified Stacks apps include 2 human agents, 100 monthly conversations with 20% grace, 10 AI conversations, and 300 MB storage free.</p>
         <ul class="ownership-list">
@@ -161,12 +513,12 @@ onDestroy(() => {
 
   <section class="proof-section section-line" aria-labelledby="architecture-heading">
     <div class="grid gap-12 grid-cols-1 items-center lg:grid-cols-12">
-      <div class="lg:col-span-5">
+      <div class="lg:col-span-6">
         <figure class="proof-media">
-          <img src="/images/marketing-architecture.jpg" alt="Modular database storage, routed workflows, and archived support records" width="1264" height="848" decoding="async">
+          @include('illustration-architecture')
         </figure>
       </div>
-      <div class="lg:col-span-7">
+      <div class="lg:col-span-6">
         <span class="section-eyebrow">Architecture</span>
         <h2 id="architecture-heading" class="section-title">Built for teams who inspect what they run.</h2>
         <div class="proof-list">
@@ -187,10 +539,39 @@ onDestroy(() => {
     </div>
   </section>
 
-  <section class="flex flex-col gap-8 items-start justify-between md:flex-row open-source">
+  <section class="faq-section section-line" aria-labelledby="faq-heading">
+    <div class="grid gap-10 grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-4">
+        <span class="section-eyebrow">Questions</span>
+        <h2 id="faq-heading" class="section-title">Clear answers before you deploy.</h2>
+        <p class="section-lead">Straight technical facts about security, licensing, CSP, and migrating your team.</p>
+      </div>
+      <div class="lg:col-span-8 faq-list">
+        <details class="faq-item" open>
+          <summary>Do the web components work with React, Vue, Svelte, or plain HTML?</summary>
+          <p>Yes. All five components are standard Custom Elements with open Shadow DOM roots. They carry their own scoped CSS, expose CSS custom properties and <code>::part()</code> selectors, and never install global runtimes or leak styles into your app.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Are the widgets compatible with strict Content Security Policy (CSP)?</summary>
+          <p>Yes. The hosted build emits zero <code>eval</code> or inline scripts, publishes exact SHA-256 style hashes in <code>manifest.json</code>, supports a runtime style <code>nonce</code>, and pins immutable content-addressed entrypoints.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How is customer identity kept secure in the browser?</summary>
+          <p>API keys stay strictly on your server. Your backend creates a short-lived customer session token scoped to a single contact and project, passed to <code>boot()</code> in memory (never reflected to HTML attributes) and verified against your project's exact origin allowlist.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What is the difference between self-hosted MIT core and hosted plans?</summary>
+          <p>Self-hosting gives you the full MIT core on your own PostgreSQL and Redis with no seat or conversation caps. Hosted workspaces handle infrastructure, backups, and managed channels with transparent monthly allowances and hard spending caps.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-8 items-start justify-between md:flex-row md:items-center open-source">
     <div>
+      <span class="section-eyebrow">Get started</span>
       <h2>Bring customer support into your stack.</h2>
-      <p>Start with the MIT source repository or open your workspace to connect your first project.</p>
+      <p>Start with the MIT source repository, preview the configurable web components, or open your workspace to connect your first project.</p>
     </div>
     <div class="flex flex-wrap gap-3">
       <a href="/app" class="button button-teal">Open inbox <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
@@ -198,6 +579,7 @@ onDestroy(() => {
     </div>
   </section>
 </div>
+
 <div class="site-chat-launcher">
   <p :if="chatUnavailable()" class="site-chat-status" role="status">Chat is unavailable right now. <a href="/help">Visit the help center</a>.</p>
   <button type="button" id="site-chat" class="site-chat-button" @click="openChat($event)"

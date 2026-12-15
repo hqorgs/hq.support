@@ -4,7 +4,7 @@
   @include('head')
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;550;600;650;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;550;600;650;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/support.css">
 </head>
 <body class="min-h-[100dvh] antialiased site-body">
@@ -12,27 +12,66 @@
   <header class="site-header-wrap">
     <div class="flex items-center justify-between mx-auto px-6 max-w-7xl site-header">
       <a href="/" class="wordmark" aria-label="HQ.support home">
-        <span class="brand-mark" aria-hidden="true">h</span>hq<span class="muted">.support</span>
+        @include('brand-mark')
+        <span class="wordmark-text">hq<span class="muted">.support</span></span>
       </a>
       <nav class="flex gap-7 items-center" aria-label="Main navigation">
+        <a href="/#components">Web components</a>
         <a href="/pricing">Pricing</a>
         <a href="/help">Help center</a>
         <a class="source-nav" href="https://github.com/hqorgs/hq.support">Source</a>
       </nav>
-      <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01"></i></a>
+      <div class="flex gap-3 items-center site-header-actions">
+        <a class="header-signin" href="/login">Sign in</a>
+        <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01"></i></a>
+      </div>
     </div>
   </header>
   <main id="main" tabindex="-1">@yield('content')</main>
   <footer class="site-footer-wrap">
-    <div class="flex flex-wrap items-center justify-between mx-auto px-6 max-w-7xl site-footer">
-      <a class="wordmark" href="/" aria-label="HQ.support home">hq<span class="muted">.support</span></a>
+    <div class="mx-auto px-6 max-w-7xl site-footer-grid">
+      <div class="site-footer-brand">
+        <a class="wordmark" href="/" aria-label="HQ.support home">
+          @include('brand-mark')
+          <span class="wordmark-text">hq<span class="muted">.support</span></span>
+        </a>
+        <p class="site-footer-tagline">Open-source customer support built on Stacks. Embed native Shadow DOM web components and keep every conversation in your database.</p>
+        <div class="site-footer-badges">
+          <span><i class="i-hugeicons-source-code" aria-hidden="true"></i> MIT Core</span>
+          <span><i class="i-hugeicons-database" aria-hidden="true"></i> Postgres &amp; SQLite</span>
+        </div>
+      </div>
+      <div class="site-footer-col">
+        <h3>Product</h3>
+        <nav aria-label="Product links">
+          <a href="/#capabilities-heading">Shared inbox</a>
+          <a href="/#components">Web components</a>
+          <a href="/pricing">Pricing &amp; plans</a>
+          <a href="/app">Open workspace</a>
+        </nav>
+      </div>
+      <div class="site-footer-col">
+        <h3>Developers</h3>
+        <nav aria-label="Developer links">
+          <a href="/help/getting-started">Self-hosting guide</a>
+          <a href="/help/messenger">Web components API</a>
+          <a href="/help/stacks">Stacks verification</a>
+          <a href="/help">Help center</a>
+        </nav>
+      </div>
+      <div class="site-footer-col">
+        <h3>Open source</h3>
+        <nav aria-label="Open source links">
+          <a href="https://github.com/hqorgs/hq.support">GitHub repository</a>
+          <a href="https://github.com/hqorgs/hq.support/blob/main/LICENSE">MIT license</a>
+          <a href="/login">Sign in</a>
+          <a href="/register">Create account</a>
+        </nav>
+      </div>
+    </div>
+    <div class="mx-auto px-6 max-w-7xl site-footer-bottom">
       <p>Built on Stacks. Open source at the core.</p>
-      <nav class="flex gap-5 items-center site-footer-links" aria-label="Footer navigation">
-        <a href="/pricing">Pricing</a>
-        <a href="/help">Help center</a>
-        <a href="https://github.com/hqorgs/hq.support">GitHub</a>
-        <a href="https://github.com/hqorgs/hq.support/blob/main/LICENSE">MIT license</a>
-      </nav>
+      <p class="site-footer-meta">Framework-independent Shadow DOM elements · Strict CSP &amp; RTL ready</p>
     </div>
   </footer>
   @stack('scripts')

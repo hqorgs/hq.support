@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
+  <defs>
+    <linearGradient id="og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d1715"/>
+      <stop offset="55%" stop-color="#11221e"/>
+      <stop offset="100%" stop-color="#0b1513"/>
+    </linearGradient>
+    <radialGradient id="og-aura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 150) rotate(135) scale(560)">
+      <stop offset="0%" stop-color="#25a992" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#25a992" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="og-mark" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1fa38e"/>
+      <stop offset="55%" stop-color="#126d60"/>
+      <stop offset="100%" stop-color="#0a463d"/>
+    </linearGradient>
+    <pattern id="og-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#og-bg)"/>
+  <rect width="1200" height="630" fill="url(#og-grid)"/>
+  <rect width="1200" height="630" fill="url(#og-aura)"/>
+  <g transform="translate(86, 86) scale(1.25)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#og-mark)"/>
+    <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#8ff5de" stroke-opacity="0.28" stroke-width="1.5"/>
+    <path d="M17 18.75C17 16.68 18.68 15 20.75 15C22.82 15 24.5 16.68 24.5 18.75V28.4C26.45 25.85 29.5 24.3 33.15 24.3C40.15 24.3 45.5 29.25 45.5 36.85V45.25C45.5 47.32 43.82 49 41.75 49C39.68 49 38 47.32 38 45.25V37.2C38 33.35 35.55 30.85 31.85 30.85C27.85 30.85 24.5 33.65 24.5 37.95V45.25C24.5 47.32 22.82 49 20.75 49C18.68 49 17 47.32 17 45.25V18.75Z" fill="#ffffff"/>
+    <circle cx="46.5" cy="18" r="7.5" fill="#6ef0d2" fill-opacity="0.25"/>
+    <circle cx="46.5" cy="18" r="4.2" fill="#8ffbe4"/>
+  </g>
+  <text x="184" y="138" fill="#eef6f3" font-family="Geist, ui-sans-serif, system-ui, sans-serif" font-size="38" font-weight="680" letter-spacing="-1.4">hq<tspan fill="#8ab5aa" font-weight="500">.support</tspan></text>
+  <text x="86" y="278" fill="#ffffff" font-family="Geist, ui-sans-serif, system-ui, sans-serif" font-size="62" font-weight="650" letter-spacing="-2.4">Customer support you</text>
+  <text x="86" y="352" fill="#ffffff" font-family="Geist, ui-sans-serif, system-ui, sans-serif" font-size="62" font-weight="650" letter-spacing="-2.4">can run yourself.</text>
+  <text x="86" y="422" fill="#9fb9b1" font-family="Geist, ui-sans-serif, system-ui, sans-serif" font-size="25" font-weight="420">Shared inbox, Shadow DOM web components, tickets, and grounded knowledge.</text>
+  <g transform="translate(86, 488)">
+    <rect width="176" height="44" rx="22" fill="#17342d" stroke="#2d6356" stroke-width="1.2"/>
+    <text x="88" y="28" text-anchor="middle" fill="#86edd6" font-family="Geist Mono, ui-monospace, monospace" font-size="15" font-weight="500">MIT Core</text>
+    <rect x="192" width="236" height="44" rx="22" fill="#17342d" stroke="#2d6356" stroke-width="1.2"/>
+    <text x="310" y="28" text-anchor="middle" fill="#86edd6" font-family="Geist Mono, ui-monospace, monospace" font-size="15" font-weight="500">5 Web Components</text>
+    <rect x="444" width="212" height="44" rx="22" fill="#17342d" stroke="#2d6356" stroke-width="1.2"/>
+    <text x="550" y="28" text-anchor="middle" fill="#86edd6" font-family="Geist Mono, ui-monospace, monospace" font-size="15" font-weight="500">Built on Stacks</text>
+  </g>
+</svg>

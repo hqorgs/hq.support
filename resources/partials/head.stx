@@ -25,17 +25,20 @@ const appName = config.app.name || 'My App'
 const rawUrl = String(config.app.url || '').replace(/\/+$/, '')
 const siteUrl = rawUrl && !/^https?:\/\//.test(rawUrl) ? `https://${rawUrl}` : rawUrl
 
-const headTitle = typeof pageTitle !== 'undefined' && pageTitle ? `${pageTitle} - ${appName}` : appName
+const headTitle = typeof pageTitle !== 'undefined' && pageTitle
+  ? (pageTitle.toLowerCase().includes(appName.toLowerCase()) ? pageTitle : `${pageTitle} - ${appName}`)
+  : appName
 const headDescription = typeof pageDescription !== 'undefined' && pageDescription ? pageDescription : `${appName} is up and running.`
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? canonicalPath : ''
 const canonicalUrl = siteUrl && headPath ? `${siteUrl}${headPath}` : ''
+const ogImageUrl = siteUrl ? `${siteUrl}/images/og-card.svg` : '/images/og-card.svg'
 const headRobots = typeof pageRobots !== 'undefined' && pageRobots ? pageRobots : ''
 const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageReferrer : ''
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fafbf9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141a18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8faf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <title>{{ headTitle }}</title>
 <meta name="description" content="{{ headDescription }}">
 @if(headRobots)
@@ -45,10 +48,13 @@ const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageR
   <meta name="referrer" content="{{ headReferrer }}">
 @endif
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/images/logos/favicon-dark.svg" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="{{ appName }}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{ headTitle }}">
 <meta property="og:description" content="{{ headDescription }}">
+<meta property="og:image" content="{{ ogImageUrl }}">
+<meta property="og:image:alt" content="{{ appName }} - Customer support built on Stacks">
 @if(canonicalUrl)
   <meta property="og:url" content="{{ canonicalUrl }}">
   <link rel="canonical" href="{{ canonicalUrl }}">
@@ -56,3 +62,4 @@ const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageR
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ headTitle }}">
 <meta name="twitter:description" content="{{ headDescription }}">
+<meta name="twitter:image" content="{{ ogImageUrl }}">

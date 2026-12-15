@@ -1,0 +1,7 @@
+<span class="brand-mark" aria-hidden="true">
+  <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+    <path d="M16.5 18.75C16.5 16.68 18.18 15 20.25 15C22.32 15 24 16.68 24 18.75V28.4C25.95 25.85 29 24.3 32.65 24.3C39.65 24.3 45 29.25 45 36.85V45.25C45 47.32 43.32 49 41.25 49C39.18 49 37.5 47.32 37.5 45.25V37.2C37.5 33.35 35.05 30.85 31.35 30.85C27.35 30.85 24 33.65 24 37.95V45.25C24 47.32 22.32 49 20.25 49C18.18 49 16.5 47.32 16.5 45.25V18.75Z" fill="currentColor"/>
+    <circle class="brand-mark-halo" cx="46.5" cy="18" r="7.5" fill="#7cf7dc" fill-opacity="0.26"/>
+    <circle class="brand-mark-beacon" cx="46.5" cy="18" r="4.3" fill="#8ffbe4"/>
+  </svg>
+</span>

@@ -1,7 +1,24 @@
 <script component type="application/json">
-{"tag":"hq-support-ticket-form","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"typeId":{"type":"string","default":""},"types":{"type":"array","attribute":false,"reflect":false},"fields":{"type":"array","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"loading":{"type":"boolean","attribute":false,"reflect":false},"blocked":{"type":"boolean","default":true,"attribute":false,"reflect":false},"ready":{"type":"boolean","attribute":false,"reflect":false},"loadError":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false}},"events":{"delivery":{},"error":{},"ready":{}}}
+{"tag":"hq-support-ticket-form","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"typeId":{"type":"string","default":""},"heading":{"type":"string","default":"Get help from the team"},"description":{"type":"string","default":""},"submitLabel":{"type":"string","default":"Submit ticket"},"subjectLabel":{"type":"string","default":"Subject"},"subjectPlaceholder":{"type":"string","default":"What do you need help with?"},"detailsLabel":{"type":"string","default":"Details"},"detailsPlaceholder":{"type":"string","default":"Include the steps you took and what you expected."},"successMessage":{"type":"string","default":"Your ticket has been submitted."},"theme":{"type":"string","default":"auto"},"hideHeading":{"type":"boolean","default":false},"hideTypeSelector":{"type":"boolean","default":false},"hideRefresh":{"type":"boolean","default":false},"types":{"type":"array","attribute":false,"reflect":false},"fields":{"type":"array","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"loading":{"type":"boolean","attribute":false,"reflect":false},"blocked":{"type":"boolean","default":true,"attribute":false,"reflect":false},"ready":{"type":"boolean","attribute":false,"reflect":false},"loadError":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false}},"events":{"delivery":{},"type-change":{},"draft-change":{},"error":{},"ready":{}}}
 </script>
 <script client>
+type ElementTheme = 'auto' | 'light' | 'dark'
+interface TicketPrefillOptions {
+  subject?: string
+  body?: string
+  typeId?: string
+  customFields?: Record<string, string | number | boolean>
+}
+interface TicketFormValues {
+  subject: string
+  body: string
+  typeId: string
+  customFields: Record<string, string>
+}
+interface TicketValidationResult {
+  valid: boolean
+  errors: string[]
+}
 interface PublicField { key: string, label: string, type: string, visibility?: string, required?: boolean, default?: unknown, options?: string[] }
 interface PublicType { id: string, name: string, fields: PublicField[] }
 interface InputField { key: string, label: string, type: string, required: boolean, value: string, options: { value: string, selected: boolean }[] }
@@ -26,6 +43,75 @@ function onConnect() {
   this._observe = () => { this.configure().catch(() => {}) }
   this.addEventListener('stx:updated', this._observe)
   this.configure().catch(() => {})
+}
+function normalizedTheme(): ElementTheme {
+  return this.theme === 'light' || this.theme === 'dark' ? this.theme : 'auto'
+}
+function setTheme(theme: ElementTheme): void {
+  this.theme = theme === 'light' || theme === 'dark' ? theme : 'auto'
+}
+function prefill(values: TicketPrefillOptions = {}): void {
+  if (values.subject !== undefined) this._subject = String(values.subject)
+  if (values.body !== undefined) this._body = String(values.body)
+  if (values.typeId !== undefined && this.types.some(type => type.id === values.typeId)) this.typeId = values.typeId
+  if (values.customFields) {
+    this._drafts = this._drafts || {}
+    const targetType = this.typeId || ''
+    const existing = this._drafts[targetType] || {}
+    for (const [key, val] of Object.entries(values.customFields)) existing[key] = String(val)
+    this._drafts[targetType] = existing
+  }
+  this.updateFields()
+  const form = this.shadowRoot?.querySelector<HTMLFormElement>('form')
+  const subjectEl = form?.querySelector<HTMLInputElement>('#ticket-subject')
+  const bodyEl = form?.querySelector<HTMLTextAreaElement>('#ticket-body')
+  if (subjectEl && values.subject !== undefined) subjectEl.value = this._subject || ''
+  if (bodyEl && values.body !== undefined) bodyEl.value = this._body || ''
+  this.emit('draft-change', this.getValues())
+}
+function reset(): void {
+  this._subject = ''
+  this._body = ''
+  this._drafts = {}
+  this._key = null
+  this._fingerprint = ''
+  this.notice = ''
+  this.updateFields()
+  this.shadowRoot?.querySelector<HTMLFormElement>('form')?.reset()
+  this.emit('draft-change', this.getValues())
+}
+function getValues(): TicketFormValues {
+  const draft = (this._drafts && this._drafts[this.typeId]) || {}
+  return {
+    subject: String(this._subject || ''),
+    body: String(this._body || ''),
+    typeId: String(this.typeId || ''),
+    customFields: { ...draft },
+  }
+}
+function validate(): TicketValidationResult {
+  const errors: string[] = []
+  if (!(this._subject || '').trim()) errors.push((this.subjectLabel || 'Subject') + ' is required.')
+  if (!(this._body || '').trim()) errors.push((this.detailsLabel || 'Details') + ' are required.')
+  for (const field of this.fields || []) {
+    const value = String(field.value || '').trim()
+    if (!value) {
+      if (field.required) errors.push(field.label + ' is required.')
+      continue
+    }
+    if (field.type === 'number' || field.type === 'integer') {
+      const number = Number(value)
+      if (!Number.isFinite(number) || (field.type === 'integer' && !Number.isInteger(number)))
+        errors.push(field.label + ' needs a valid ' + field.type + '.')
+    }
+    else if (field.type === 'boolean' && !['true', 'false'].includes(value)) {
+      errors.push(field.label + ' needs a yes or no answer.')
+    }
+    else if (field.type === 'enum' && field.options.length && !field.options.some(option => option.value === value)) {
+      errors.push(field.label + ' needs a valid option.')
+    }
+  }
+  return { valid: errors.length === 0, errors }
 }
 async function configure(force = false) {
   const identity = String(this.apiUrl) + '|' + String(this.projectId) + '|' + String(this.sessionToken)
@@ -108,8 +194,19 @@ function capture(form: HTMLFormElement | null | undefined) {
   this._drafts = this._drafts || {}
   this._drafts[this.typeId] = Object.fromEntries(this.fields.map(field => [field.key, String(values.get('custom__' + field.key) || '')]))
 }
-function edit(event: Event) { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) this.capture(event.target.form) }
-function chooseType(event: Event) { if (!(event.target instanceof HTMLSelectElement)) return; this.capture(event.target.form); this.typeId = event.target.value; this.updateFields() }
+function edit(event: Event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
+    this.capture(event.target.form)
+    this.emit('draft-change', this.getValues())
+  }
+}
+function chooseType(event: Event) {
+  if (!(event.target instanceof HTMLSelectElement)) return
+  this.capture(event.target.form)
+  this.typeId = event.target.value
+  this.updateFields()
+  this.emit('type-change', { typeId: this.typeId })
+}
 async function submit(event: Event) {
   event.preventDefault()
   if (!(event.target instanceof HTMLFormElement)) return
@@ -161,7 +258,7 @@ async function submit(event: Event) {
     this._body = ''
     this._drafts = {}
     this.updateFields()
-    this.notice = 'Your ticket has been submitted.'
+    this.notice = this.successMessage || 'Your ticket has been submitted.'
     this.emit('delivery', { ticket: data.ticket || data })
   }
   catch (error) { if (generation !== this._generation || (error instanceof Error && error.name === 'AbortError')) return; this.notice = error instanceof Error ? error.message : 'Your ticket could not be submitted.'; this.emit('error', { message: this.notice }) }
@@ -189,17 +286,91 @@ function shutdown(): void {
 function onDisconnect() { if (this._observe) this.removeEventListener('stx:updated', this._observe); this.shutdown() }
 </script>
 <template>
-<form @submit.prevent="submit" @input="edit"><h2>Get help from the team</h2><fieldset :disabled="this.blocked">@if(this.types.length > 0)<label for="ticket-type">Request type</label><select id="ticket-type" name="type" @change="chooseType">@foreach(this.types as type)@if(type.id === this.typeId)<option value="{{ type.id }}" selected>{{ type.name }}</option>@else<option value="{{ type.id }}">{{ type.name }}</option>@endif@endforeach</select>@endif<label for="ticket-subject">Subject</label><input id="ticket-subject" name="subject" required maxlength="200" placeholder="What do you need help with?" value="{{ this._subject || '' }}"><label for="ticket-body">Details</label><textarea id="ticket-body" name="body" required maxlength="10000" rows="5" placeholder="Include the steps you took and what you expected.">{{ this._body || '' }}</textarea>
-@foreach(this.fields as field)<label for="custom__{{ field.key }}">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-@if(field.type === 'enum')<select id="custom__{{ field.key }}" name="custom__{{ field.key }}" aria-required="{{ field.required }}"><option value="">Choose an answer</option>@foreach(field.options as option)@if(option.selected)<option value="{{ option.value }}" selected>{{ option.value }}</option>@else<option value="{{ option.value }}">{{ option.value }}</option>@endif@endforeach</select>
-@elseif(field.type === 'boolean')<select id="custom__{{ field.key }}" name="custom__{{ field.key }}" aria-required="{{ field.required }}"><option value="">Choose an answer</option>@if(field.value === 'true')<option value="true" selected>Yes</option>@else<option value="true">Yes</option>@endif@if(field.value === 'false')<option value="false" selected>No</option>@else<option value="false">No</option>@endif</select>
-@elseif(field.type === 'number')<input id="custom__{{ field.key }}" name="custom__{{ field.key }}" type="number" step="any" value="{{ field.value }}" aria-required="{{ field.required }}">
-@elseif(field.type === 'integer')<input id="custom__{{ field.key }}" name="custom__{{ field.key }}" type="number" step="1" value="{{ field.value }}" aria-required="{{ field.required }}">
-@elseif(field.type === 'email')<input id="custom__{{ field.key }}" name="custom__{{ field.key }}" type="email" value="{{ field.value }}" aria-required="{{ field.required }}">
-@elseif(field.type === 'date')<input id="custom__{{ field.key }}" name="custom__{{ field.key }}" type="date" value="{{ field.value }}" aria-required="{{ field.required }}">
-@else<input id="custom__{{ field.key }}" name="custom__{{ field.key }}" maxlength="4000" value="{{ field.value }}" aria-required="{{ field.required }}">@endif@endforeach
-<p role="status" aria-live="polite">{{ this.notice }}</p><button type="submit">{{ this.pending ? 'Submitting...' : this.loading ? 'Loading forms...' : 'Submit ticket' }}</button></fieldset><button type="button" class="refresh" @click="refresh" :disabled="this.pending">{{ this.loadError ? 'Retry loading ticket forms' : 'Refresh ticket forms' }}</button></form>
+<form class="ticket-form" part="form" data-theme="{{ this.normalizedTheme() }}" @submit.prevent="submit" @input="edit">
+  @if(!this.hideHeading)
+    <h2 part="heading">{{ this.heading || 'Get help from the team' }}</h2>
+  @endif
+  @if(this.description)
+    <p class="form-description" part="description">{{ this.description }}</p>
+  @endif
+  <fieldset :disabled="this.blocked">
+    @if(!this.hideTypeSelector && this.types.length > 0)
+      <label part="label" for="ticket-type">Request type</label>
+      <select id="ticket-type" part="select" name="type" @change="chooseType">
+        @foreach(this.types as type)
+          @if(type.id === this.typeId)
+            <option value="{{ type.id }}" selected>{{ type.name }}</option>
+          @else
+            <option value="{{ type.id }}">{{ type.name }}</option>
+          @endif
+        @endforeach
+      </select>
+    @endif
+    <label part="label" for="ticket-subject">{{ this.subjectLabel || 'Subject' }}</label>
+    <input id="ticket-subject" part="input" name="subject" required maxlength="200" placeholder="{{ this.subjectPlaceholder || 'What do you need help with?' }}" value="{{ this._subject || '' }}">
+    <label part="label" for="ticket-body">{{ this.detailsLabel || 'Details' }}</label>
+    <textarea id="ticket-body" part="textarea" name="body" required maxlength="10000" rows="5" placeholder="{{ this.detailsPlaceholder || 'Include the steps you took and what you expected.' }}">{{ this._body || '' }}</textarea>
+    @foreach(this.fields as field)
+      <label part="label" for="custom__{{ field.key }}">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+      @if(field.type === 'enum')
+        <select id="custom__{{ field.key }}" part="select" name="custom__{{ field.key }}" aria-required="{{ field.required }}">
+          <option value="">Choose an answer</option>
+          @foreach(field.options as option)
+            @if(option.selected)<option value="{{ option.value }}" selected>{{ option.value }}</option>@else<option value="{{ option.value }}">{{ option.value }}</option>@endif
+          @endforeach
+        </select>
+      @elseif(field.type === 'boolean')
+        <select id="custom__{{ field.key }}" part="select" name="custom__{{ field.key }}" aria-required="{{ field.required }}">
+          <option value="">Choose an answer</option>
+          @if(field.value === 'true')<option value="true" selected>Yes</option>@else<option value="true">Yes</option>@endif
+          @if(field.value === 'false')<option value="false" selected>No</option>@else<option value="false">No</option>@endif
+        </select>
+      @elseif(field.type === 'number')
+        <input id="custom__{{ field.key }}" part="input" name="custom__{{ field.key }}" type="number" step="any" value="{{ field.value }}" aria-required="{{ field.required }}">
+      @elseif(field.type === 'integer')
+        <input id="custom__{{ field.key }}" part="input" name="custom__{{ field.key }}" type="number" step="1" value="{{ field.value }}" aria-required="{{ field.required }}">
+      @elseif(field.type === 'email')
+        <input id="custom__{{ field.key }}" part="input" name="custom__{{ field.key }}" type="email" value="{{ field.value }}" aria-required="{{ field.required }}">
+      @elseif(field.type === 'date')
+        <input id="custom__{{ field.key }}" part="input" name="custom__{{ field.key }}" type="date" value="{{ field.value }}" aria-required="{{ field.required }}">
+      @else
+        <input id="custom__{{ field.key }}" part="input" name="custom__{{ field.key }}" maxlength="4000" value="{{ field.value }}" aria-required="{{ field.required }}">
+      @endif
+    @endforeach
+    <p part="notice" role="status" aria-live="polite">{{ this.notice }}</p>
+    <button part="submit-button" type="submit">{{ this.pending ? 'Submitting...' : this.loading ? 'Loading forms...' : (this.submitLabel || 'Submit ticket') }}</button>
+  </fieldset>
+  @if(!this.hideRefresh)
+    <button part="refresh-button" type="button" class="refresh" @click="refresh" :disabled="this.pending">{{ this.loadError ? 'Retry loading ticket forms' : 'Refresh ticket forms' }}</button>
+  @endif
+</form>
 </template>
 <style>
-:host{display:block;font:14px Geist,system-ui,sans-serif;color:#20332f}*{box-sizing:border-box}fieldset{border:0;padding:0;margin:0;min-width:0}h2{font-size:20px;letter-spacing:-.5px;margin:0 0 24px}label{display:block;font-size:12px;font-weight:600;margin:16px 0 8px}input,textarea,select{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #cddbd3;border-radius:9px;padding:12px}textarea{resize:vertical}p{color:#53665d;line-height:1.5}button{font:inherit;border:0;border-radius:9px;background:#126d60;color:#fff;padding:12px 18px;cursor:pointer}fieldset:disabled,button:disabled{opacity:.55}button:disabled{cursor:not-allowed}.refresh{background:transparent;color:#126d60;padding:12px 0;font-size:12px}input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #68bcab;outline-offset:3px}
+:host{display:block;font-family:var(--hq-support-font-family,Geist,system-ui,sans-serif);font-size:14px;color:var(--hq-support-text,#20332f)}
+*{box-sizing:border-box}
+.ticket-form{color:var(--hq-support-text,#20332f)}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+h2{font-size:20px;letter-spacing:-.5px;margin:0 0 12px}
+.form-description{margin:0 0 18px;font-size:13px;color:var(--hq-support-muted,#53665d)}
+label{display:block;font-size:12px;font-weight:600;margin:16px 0 8px}
+input,textarea,select{width:100%;font:inherit;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff);border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:9px;padding:12px}
+input::placeholder,textarea::placeholder{color:var(--hq-support-muted,#53665d);opacity:1}
+textarea{resize:vertical}
+p{color:var(--hq-support-muted,#53665d);line-height:1.5}
+button{font:inherit;font-weight:580;border:0;border-radius:9px;background:var(--hq-support-accent,#126d60);color:var(--hq-support-accent-text,#fff);padding:12px 18px;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(.94)}
+fieldset:disabled,button:disabled{opacity:.55}
+button:disabled{cursor:not-allowed}
+.refresh{background:transparent;color:var(--hq-support-highlight,#126d60);padding:12px 0;font-size:12px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
+.ticket-form[data-theme="dark"]{color-scheme:dark;color:var(--hq-support-text,#e5edeb)}
+.ticket-form[data-theme="dark"] input,.ticket-form[data-theme="dark"] textarea,.ticket-form[data-theme="dark"] select{background:var(--hq-support-input-surface,#202b28);border-color:var(--hq-support-control-border,#3b4a46);color:var(--hq-support-text,#e5edeb)}
+.ticket-form[data-theme="dark"] p{color:var(--hq-support-muted,#acbdb8)}
+.ticket-form[data-theme="dark"] .refresh{color:var(--hq-support-highlight,#83d9c7)}
+@media(prefers-color-scheme:dark){
+  .ticket-form:not([data-theme="light"]){color-scheme:dark;color:var(--hq-support-text,#e5edeb)}
+  .ticket-form:not([data-theme="light"]) input,.ticket-form:not([data-theme="light"]) textarea,.ticket-form:not([data-theme="light"]) select{background:var(--hq-support-input-surface,#202b28);border-color:var(--hq-support-control-border,#3b4a46);color:var(--hq-support-text,#e5edeb)}
+  .ticket-form:not([data-theme="light"]) p{color:var(--hq-support-muted,#acbdb8)}
+  .ticket-form:not([data-theme="light"]) .refresh{color:var(--hq-support-highlight,#83d9c7)}
+}
 </style>

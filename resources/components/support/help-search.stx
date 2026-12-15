@@ -1,37 +1,113 @@
 <script component type="application/json">
-{"tag":"hq-support-help-search","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"results":{"type":"array","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false}},"events":{"results":{},"error":{}}}
+{"tag":"hq-support-help-search","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"heading":{"type":"string","default":"Find an answer"},"placeholder":{"type":"string","default":"Search help articles"},"submitLabel":{"type":"string","default":"Search"},"emptyMessage":{"type":"string","default":"No matching articles. Try another search or message the team."},"theme":{"type":"string","default":"auto"},"hideHeading":{"type":"boolean","default":false},"liveSearch":{"type":"boolean","default":false},"debounceMs":{"type":"number","default":300},"minLength":{"type":"number","default":2},"maxResults":{"type":"number","default":20},"openFirst":{"type":"boolean","default":false},"query":{"type":"string","default":"","attribute":false,"reflect":false},"results":{"type":"array","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false}},"events":{"results":{},"article-select":{},"clear":{},"error":{}}}
 </script>
 <script client>
-interface ComponentState { _abort?: AbortController, _observe?: () => void, _identity?: string, results: { title: string, excerpt: string }[] }
-interface SearchResponse { articles?: { title: string, excerpt?: string, body?: string }[], error?: { message?: string }, message?: string }
+type ElementTheme = 'auto' | 'light' | 'dark'
+interface HelpSearchArticle { id?: string, slug?: string, title: string, excerpt: string }
+interface HelpSearchConfigOptions {
+  heading?: string
+  placeholder?: string
+  submitLabel?: string
+  emptyMessage?: string
+  theme?: ElementTheme
+  hideHeading?: boolean
+  liveSearch?: boolean
+  debounceMs?: number
+  minLength?: number
+  maxResults?: number
+  openFirst?: boolean
+}
+interface ComponentState {
+  _abort?: AbortController
+  _debounce?: ReturnType<typeof setTimeout>
+  _observe?: () => void
+  _identity?: string
+  results: HelpSearchArticle[]
+}
+interface SearchResponse { articles?: { id?: string, slug?: string, title: string, excerpt?: string, body?: string }[], error?: { message?: string }, message?: string }
 
 function onConnect() {
   this._observe = () => this.configure()
   this.addEventListener('stx:updated', this._observe)
   this.configure()
 }
+function normalizedTheme(): ElementTheme {
+  return this.theme === 'light' || this.theme === 'dark' ? this.theme : 'auto'
+}
 function identity(): string {
   return JSON.stringify([this.apiUrl, this.projectId, this.sessionToken])
 }
-function configure() {
+function configure(options?: HelpSearchConfigOptions) {
+  if (options) {
+    if (options.heading !== undefined) this.heading = String(options.heading)
+    if (options.placeholder !== undefined) this.placeholder = String(options.placeholder)
+    if (options.submitLabel !== undefined) this.submitLabel = String(options.submitLabel)
+    if (options.emptyMessage !== undefined) this.emptyMessage = String(options.emptyMessage)
+    if (options.theme !== undefined) this.setTheme(options.theme)
+    if (options.hideHeading !== undefined) this.hideHeading = Boolean(options.hideHeading)
+    if (options.liveSearch !== undefined) this.liveSearch = Boolean(options.liveSearch)
+    if (options.debounceMs !== undefined) this.debounceMs = Math.max(100, Math.floor(Number(options.debounceMs) || 300))
+    if (options.minLength !== undefined) this.minLength = Math.max(1, Math.floor(Number(options.minLength) || 2))
+    if (options.maxResults !== undefined) this.maxResults = Math.max(1, Math.min(50, Math.floor(Number(options.maxResults) || 20)))
+    if (options.openFirst !== undefined) this.openFirst = Boolean(options.openFirst)
+    return
+  }
   const next = this.identity()
   if (next === this._identity) return
   this._identity = next
+  clearTimeout(this._debounce)
   this._abort?.abort()
   this._abort = undefined
   this.results = []
   this.notice = ''
   this.pending = false
 }
-
-async function search(event: Event) {
-  event.preventDefault()
+function setTheme(theme: ElementTheme): void {
+  this.theme = theme === 'light' || theme === 'dark' ? theme : 'auto'
+}
+function getResults(): HelpSearchArticle[] {
+  return Array.isArray(this.results) ? [...this.results] : []
+}
+function clear(): void {
+  clearTimeout(this._debounce)
+  this._abort?.abort()
+  this._abort = undefined
+  this.query = ''
+  this.results = []
+  this.notice = ''
+  this.pending = false
+  const input = this.shadowRoot?.querySelector<HTMLInputElement>('#help-query')
+  if (input) input.value = ''
+  this.emit('clear', {})
+}
+function handleInput(event: Event): void {
+  if (!(event.target instanceof HTMLInputElement)) return
+  this.query = event.target.value
+  if (!this.liveSearch) return
+  clearTimeout(this._debounce)
+  const trimmed = this.query.trim()
+  const minimum = Math.max(1, Math.floor(Number(this.minLength) || 2))
+  if (!trimmed) {
+    this.results = []
+    this.notice = ''
+    return
+  }
+  if (trimmed.length < minimum) return
+  const delay = Math.max(100, Math.floor(Number(this.debounceMs) || 300))
+  this._debounce = setTimeout(() => {
+    void this.searchQuery(trimmed)
+  }, delay)
+}
+function selectArticle(article: HelpSearchArticle): void {
+  this.emit('article-select', { article })
+}
+async function searchQuery(rawQuery: string): Promise<HelpSearchArticle[]> {
   this.configure()
-  if (!(event.target instanceof HTMLFormElement)) return
-  const query = String(new FormData(event.target).get('q') || '').trim()
-  if (!query || !this.projectId) return
-  if (!this.sessionToken) { this.notice = 'A customer session is required.'; return }
-  if (this.apiUrl && !/^https?:\/\//.test(this.apiUrl)) { this.notice = 'Support URL must use HTTP or HTTPS.'; this.emit('error', { message: this.notice }); return }
+  const query = String(rawQuery || '').trim()
+  this.query = query
+  if (!query || !this.projectId) return []
+  if (!this.sessionToken) { this.notice = 'A customer session is required.'; return [] }
+  if (this.apiUrl && !/^https?:\/\//.test(this.apiUrl)) { this.notice = 'Support URL must use HTTP or HTTPS.'; this.emit('error', { message: this.notice }); return [] }
   this._abort?.abort()
   const controller = new AbortController()
   this._abort = controller
@@ -40,24 +116,35 @@ async function search(event: Event) {
   try {
     const response = await fetch(this.apiUrl.replace(/\/$/, '') + '/api/widget/projects/' + encodeURIComponent(this.projectId) + '/articles?q=' + encodeURIComponent(query), { signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'origin', headers: { Authorization: 'Bearer ' + this.sessionToken } })
     const data: SearchResponse = await response.json().catch(() => ({}))
-    if (this._abort !== controller) return
+    if (this._abort !== controller) return []
     if (response.status === 401) {
       this.sessionToken = ''
       this._identity = this.identity()
     }
     if (!response.ok) throw new Error(data.error?.message || data.message || 'Help search is unavailable.')
-    this.results = (data.articles || []).map(article => ({ title: article.title, excerpt: article.excerpt || article.body || '' }))
-    this.notice = this.results.length ? '' : 'No matching articles. Try another search or message the team.'
-    this.emit('results', { count: this.results.length })
+    const limit = Math.max(1, Math.min(50, Math.floor(Number(this.maxResults) || 20)))
+    this.results = (data.articles || []).slice(0, limit).map(article => ({ id: article.id, slug: article.slug, title: article.title, excerpt: article.excerpt || article.body || '' }))
+    this.notice = this.results.length ? '' : (this.emptyMessage || 'No matching articles. Try another search or message the team.')
+    this.emit('results', { count: this.results.length, query, results: this.results })
+    return this.results
   }
   catch (error) {
-    if (this._abort !== controller || (error instanceof Error && error.name === 'AbortError')) return
+    if (this._abort !== controller || (error instanceof Error && error.name === 'AbortError')) return []
     this.notice = error instanceof Error ? error.message : 'Help search is unavailable.'
     this.emit('error', { message: this.notice })
+    return []
   }
   finally { if (this._abort === controller) this.pending = false }
 }
+async function search(event: Event) {
+  event.preventDefault()
+  clearTimeout(this._debounce)
+  if (!(event.target instanceof HTMLFormElement)) return
+  const query = String(new FormData(event.target).get('q') || '').trim()
+  await this.searchQuery(query)
+}
 function onDisconnect() {
+  clearTimeout(this._debounce)
   if (this._observe) this.removeEventListener('stx:updated', this._observe)
   this._abort?.abort()
   this._abort = undefined
@@ -66,10 +153,56 @@ function onDisconnect() {
 }
 </script>
 <template>
-  <section aria-label="Search help"><form @submit.prevent="search"><label for="help-query">Find an answer</label><div class="row"><input id="help-query" type="search" name="q" required placeholder="Search help articles"><button type="submit" :disabled="this.pending">Search</button></div></form>
-  <div aria-live="polite">@if(this.notice)<p>{{ this.notice }}</p>@endif
-  @foreach(this.results as article)<article><details><summary>{{ article.title }}</summary><p>{{ article.excerpt }}</p></details></article>@endforeach</div></section>
+  <section class="help-search" part="container" data-theme="{{ this.normalizedTheme() }}" aria-label="{{ this.heading || 'Search help' }}">
+    <form part="form" @submit.prevent="search">
+      @if(!this.hideHeading)
+        <label part="heading" for="help-query">{{ this.heading || 'Find an answer' }}</label>
+      @endif
+      <div class="row">
+        <input id="help-query" part="input" type="search" name="q" required value="{{ this.query }}" placeholder="{{ this.placeholder || 'Search help articles' }}" aria-label="{{ this.heading || 'Search help articles' }}" @input="handleInput">
+        <button type="submit" part="button" :disabled="this.pending">{{ this.submitLabel || 'Search' }}</button>
+      </div>
+    </form>
+    <div class="results" part="results" aria-live="polite">
+      @if(this.notice)<p class="notice" part="notice">{{ this.notice }}</p>@endif
+      @foreach(this.results as article)
+        <article part="article">
+          <details :open="this.openFirst && article === this.results[0]">
+            <summary part="summary" @click="this.selectArticle(article)">{{ article.title }}</summary>
+            <p part="excerpt">{{ article.excerpt }}</p>
+          </details>
+        </article>
+      @endforeach
+    </div>
+  </section>
 </template>
 <style>
-:host{display:block;color:#20332f;font:14px Geist,system-ui,sans-serif}*{box-sizing:border-box}label{display:block;font-size:18px;font-weight:650;margin-bottom:14px}.row{display:flex;gap:8px}input{width:100%;min-width:0;border:1px solid #cddbd3;border-radius:9px;padding:12px;font:inherit;color:inherit;background:#fff}button{border:0;border-radius:9px;background:#126d60;color:#fff;padding:12px 18px;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #68bcab;outline-offset:3px}p{line-height:1.5;color:#53665d}article{padding:18px 0;border-bottom:1px solid #e5ebe7}a{color:#126d60;font-weight:600;text-decoration:none}a:hover{text-decoration:underline}
+:host{display:block;color:var(--hq-support-text,#20332f);font-family:var(--hq-support-font-family,Geist,system-ui,sans-serif);font-size:14px}
+*{box-sizing:border-box}
+.help-search{background:var(--hq-support-surface,transparent);color:var(--hq-support-text,#20332f);border-radius:var(--hq-support-radius,14px)}
+label{display:block;font-size:18px;font-weight:650;margin-bottom:14px}
+.row{display:flex;gap:8px}
+input{width:100%;min-width:0;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:9px;padding:12px;font:inherit;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff)}
+input::placeholder{color:var(--hq-support-muted,#53665d);opacity:1}
+button{border:0;border-radius:9px;background:var(--hq-support-accent,#126d60);color:var(--hq-support-accent-text,#fff);padding:12px 18px;font:inherit;font-weight:580;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){filter:brightness(.94)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
+p{line-height:1.6;color:var(--hq-support-muted,#53665d);margin:10px 0 0}
+article{padding:16px 0;border-bottom:1px solid var(--hq-support-border,#e5ebe7)}
+summary{cursor:pointer;font-weight:600;color:var(--hq-support-text,#20332f)}
+a{color:var(--hq-support-highlight,#126d60);font-weight:600;text-decoration:none}
+a:hover{text-decoration:underline}
+.help-search[data-theme="dark"]{color-scheme:dark;color:var(--hq-support-text,#e5edeb)}
+.help-search[data-theme="dark"] input{background:var(--hq-support-input-surface,#202b28);border-color:var(--hq-support-control-border,#3b4a46);color:var(--hq-support-text,#e5edeb)}
+.help-search[data-theme="dark"] p{color:var(--hq-support-muted,#acbdb8)}
+.help-search[data-theme="dark"] summary{color:var(--hq-support-text,#e5edeb)}
+.help-search[data-theme="dark"] article{border-color:var(--hq-support-border,#3b4a46)}
+@media(prefers-color-scheme:dark){
+  .help-search:not([data-theme="light"]){color-scheme:dark;color:var(--hq-support-text,#e5edeb)}
+  .help-search:not([data-theme="light"]) input{background:var(--hq-support-input-surface,#202b28);border-color:var(--hq-support-control-border,#3b4a46);color:var(--hq-support-text,#e5edeb)}
+  .help-search:not([data-theme="light"]) p{color:var(--hq-support-muted,#acbdb8)}
+  .help-search:not([data-theme="light"]) summary{color:var(--hq-support-text,#e5edeb)}
+  .help-search:not([data-theme="light"]) article{border-color:var(--hq-support-border,#3b4a46)}
+}
 </style>

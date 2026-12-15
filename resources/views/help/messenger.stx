@@ -1,11 +1,123 @@
 <script server>
-const pageTitle = 'Add the customer messenger'
-const pageDescription = 'A native custom element, with identity issued by your server.'
+const pageTitle = 'Configure the web components'
+const pageDescription = 'Framework-independent Shadow DOM custom elements with declarative attributes, typed controller methods, CSS custom properties, and server-signed sessions.'
 const canonicalPath = '/help/messenger'
 </script>
 @extends('default')
 @section('content')
-<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Guide</a><h1 class="mt-6">Add the customer messenger</h1><p>A native custom element, with identity issued by your server.</p></header><article class="article-prose"><h2>Build the web components</h2><p>HQ.support ships stx sources for its messenger, launcher, help search, ticket form, and ticket status. Run the native build with <code>bun scripts/build-support-elements.ts</code>. The generated module is served at <code>/widgets/bundle.js</code>.</p><h2>Boot a customer session</h2><p>Your server creates a short lived session with the server SDK. Pass only that session token and the public project ID into the browser. Keep API keys on your server.</p><pre><code>&lt;script type="module" src="https://hq.support/widgets/bundle.js"&gt;&lt;/script&gt;
-&lt;hq-support-messenger project-id="YOUR_PUBLIC_PROJECT_ID"&gt;
-&lt;/hq-support-messenger&gt;</code></pre><p>Call the element's <code>boot({ url, project, token })</code> method to connect a verified identity, then <code>open()</code> to show it. Use <code>shutdown()</code> when the customer signs out. Anonymous sessions require an allowed origin on the project.</p><h2>Follow delivery state</h2><p>The messenger emits ready, opened, closed, unread, delivery, and error events. A delivery event confirms that the customer API accepted the message. An error leaves the draft available for retry.</p><h2>Match your host</h2><p>Elements render inside isolated shadow roots. The messenger accepts the CSS custom property <code>--hq-support-accent</code>. Test your host's content security policy and allowed origins before rollout.</p></article></div>
+<div class="mx-auto px-6 help-layout">
+  <header class="page-heading">
+    <a href="/help" class="text-xs muted">Help center / Guide</a>
+    <h1 class="mt-6">Configure the web components</h1>
+    <p>Five isolated Shadow DOM custom elements with readable declarative attributes, a typed JavaScript controller, CSS custom properties, and strict CSP safety.</p>
+  </header>
+  <article class="article-prose">
+    <h2>Quick start with the hosted controller</h2>
+    <p>Import the lazy ESM entry and boot with a server-issued customer session token. Keep API keys strictly on your server. The loader registers elements only when <code>boot()</code> is called.</p>
+    <pre><code>import support from 'https://hq.support/support.js'
+
+await support.boot({
+  project: 'YOUR_PUBLIC_PROJECT_ID',
+  sessionToken: serverSignedToken,
+  locale: 'en', // 'en' | 'de' | 'ar'
+  theme: 'auto', // 'auto' | 'light' | 'dark'
+  position: 'bottom-right', // 'bottom-right' | 'bottom-left'
+  appearance: {
+    accent: '#126d60',
+    radius: '20px',
+    fontFamily: 'Geist, system-ui, sans-serif',
+  },
+  launcher: {
+    label: 'Ask support',
+    variant: 'pill', // 'pill' | 'fab' | 'compact'
+    size: 'md', // 'sm' | 'md' | 'lg'
+    pulse: true,
+    maxBadge: 99,
+  },
+  copy: {
+    brandName: 'Acme Support',
+    heading: 'How can we help?',
+    subtitle: 'Usually replies in under 10 minutes.',
+    placeholder: 'Describe what you are working on...',
+  },
+  behavior: {
+    submitOnEnter: true,
+    hideBranding: false,
+    quickReplies: ['Billing question', 'SSO setup', 'Report a bug'],
+  },
+})
+
+support.open()</code></pre>
+
+    <h2>Use any element declaratively</h2>
+    <p>All five custom elements can be used directly in HTML, React, Vue, Svelte, or stx. Pass non-sensitive configuration through attributes and keep <code>sessionToken</code> strictly as a JavaScript property.</p>
+    <pre><code>&lt;script type="module" src="https://hq.support/widgets/bundle.js"&gt;&lt;/script&gt;
+
+&lt;hq-support-launcher variant="pill" size="md" theme="auto" pulse&gt;&lt;/hq-support-launcher&gt;
+
+&lt;hq-support-messenger
+  project-id="YOUR_PUBLIC_PROJECT_ID"
+  theme="auto"
+  brand-name="Acme Support"
+  heading="How can we help?"
+  submit-on-enter
+&gt;&lt;/hq-support-messenger&gt;
+
+&lt;hq-support-help-search
+  project-id="YOUR_PUBLIC_PROJECT_ID"
+  live-search
+  debounce-ms="250"
+  placeholder="Search docs and guides..."
+&gt;&lt;/hq-support-help-search&gt;
+
+&lt;hq-support-ticket-form
+  project-id="YOUR_PUBLIC_PROJECT_ID"
+  heading="Open a support ticket"
+  submit-label="Create ticket"
+&gt;&lt;/hq-support-ticket-form&gt;
+
+&lt;hq-support-ticket-status
+  project-id="YOUR_PUBLIC_PROJECT_ID"
+  auto-load
+  default-scope="personal"
+&gt;&lt;/hq-support-ticket-status&gt;</code></pre>
+
+    <h2>Programmatic methods and events</h2>
+    <p>Drive conversations, themes, drafts, and lifecycle cleanly from your app code:</p>
+    <pre><code>// Runtime updates without losing customer drafts or focus
+await support.update({ locale: 'ar', theme: 'dark' })
+support.setAppearance({ accent: '#0f6292' })
+support.toggle()
+await support.openConversation('42')
+await support.track('billing.upgrade_viewed', { plan: 'growth' })
+
+const unsubscribe = support.on('delivery', (event) => {
+  console.log('Delivered:', event.detail)
+})
+
+// Clean up completely when the user signs out
+unsubscribe()
+support.shutdown()</code></pre>
+
+    <h2>Style with CSS tokens and ::part()</h2>
+    <p>Every element renders inside an isolated open Shadow DOM root and responds to <code>--hq-support-*</code> custom properties plus standard <code>::part()</code> selectors:</p>
+    <pre><code>hq-support-messenger,
+hq-support-launcher,
+hq-support-help-search,
+hq-support-ticket-form,
+hq-support-ticket-status {
+  --hq-support-accent: #126d60;
+  --hq-support-surface: #ffffff;
+  --hq-support-text: #1b2c28;
+  --hq-support-radius: 18px;
+}
+
+hq-support-messenger::part(header) {
+  border-bottom: 1px solid var(--hq-support-border);
+}</code></pre>
+
+    <h2>Build locally</h2>
+    <p>Compile all five standalone elements and regenerate the hosted CSP manifest with <code>bun scripts/build-support-elements.ts</code>. The bundle is served at <code>/widgets/bundle.js</code> and the lazy hosted controller at <code>/support.js</code>.</p>
+  </article>
+</div>
 @endsection

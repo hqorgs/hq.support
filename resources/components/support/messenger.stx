@@ -1,11 +1,40 @@
 <script component type="application/json">
-{"tag":"hq-support-messenger","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"opened":{"type":"boolean","default":false},"typing":{"type":"boolean","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"draftRequired":{"type":"boolean","attribute":false,"reflect":false},"deliveryNotice":{"type":"string","attribute":false,"reflect":false},"attachments":{"type":"array","attribute":false,"reflect":false},"thread":{"type":"array","attribute":false,"reflect":false},"conversationId":{"type":"string","attribute":false,"reflect":false},"heading":{"type":"string","default":""},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"csat":{"type":"object","attribute":false,"reflect":false},"csatOffer":{"type":"object","attribute":false,"reflect":false},"csatPending":{"type":"boolean","attribute":false,"reflect":false},"csatNotice":{"type":"string","attribute":false,"reflect":false},"csatChanged":{"type":"boolean","attribute":false,"reflect":false},"olderCursor":{"type":"string","attribute":false,"reflect":false},"olderPending":{"type":"boolean","attribute":false,"reflect":false},"olderFailed":{"type":"boolean","attribute":false,"reflect":false},"newerAvailable":{"type":"boolean","attribute":false,"reflect":false}},"events":{"ready":{},"opened":{},"closed":{},"unread":{},"delivery":{},"error":{}}}
+{"tag":"hq-support-messenger","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"opened":{"type":"boolean","default":false},"typing":{"type":"boolean","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"draftRequired":{"type":"boolean","attribute":false,"reflect":false},"deliveryNotice":{"type":"string","attribute":false,"reflect":false},"attachments":{"type":"array","attribute":false,"reflect":false},"thread":{"type":"array","attribute":false,"reflect":false},"conversationId":{"type":"string","attribute":false,"reflect":false},"heading":{"type":"string","default":""},"subtitle":{"type":"string","default":""},"brandName":{"type":"string","default":"hq.support"},"welcomeTitle":{"type":"string","default":""},"welcomeMessage":{"type":"string","default":""},"placeholder":{"type":"string","default":""},"sendLabel":{"type":"string","default":""},"theme":{"type":"string","default":"auto"},"hideBranding":{"type":"boolean","default":false},"showTimestamps":{"type":"boolean","default":true},"submitOnEnter":{"type":"boolean","default":false},"pollInterval":{"type":"number","default":5000},"maxLength":{"type":"number","default":10000},"quickReplies":{"type":"array","attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"csat":{"type":"object","attribute":false,"reflect":false},"csatOffer":{"type":"object","attribute":false,"reflect":false},"csatPending":{"type":"boolean","attribute":false,"reflect":false},"csatNotice":{"type":"string","attribute":false,"reflect":false},"csatChanged":{"type":"boolean","attribute":false,"reflect":false},"olderCursor":{"type":"string","attribute":false,"reflect":false},"olderPending":{"type":"boolean","attribute":false,"reflect":false},"olderFailed":{"type":"boolean","attribute":false,"reflect":false},"newerAvailable":{"type":"boolean","attribute":false,"reflect":false}},"events":{"ready":{},"opened":{},"closed":{},"unread":{},"delivery":{},"draft":{},"csat-submitted":{},"state-change":{},"error":{}}}
 </script>
 <script client>
 import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
 import { messengerDate, messengerDirection, messengerLocale, messengerText } from '../../functions/support/messenger-locale'
 import { createCustomerTyping } from '../../functions/support/customer-typing'
 
+type MessengerTheme = 'auto' | 'light' | 'dark'
+interface MessengerConfigOptions {
+  theme?: MessengerTheme
+  brandName?: string
+  heading?: string
+  subtitle?: string
+  welcomeTitle?: string
+  welcomeMessage?: string
+  placeholder?: string
+  sendLabel?: string
+  hideBranding?: boolean
+  showTimestamps?: boolean
+  submitOnEnter?: boolean
+  pollInterval?: number
+  maxLength?: number
+  quickReplies?: string[]
+  locale?: string
+}
+interface MessengerStateSnapshot {
+  opened: boolean
+  connected: boolean
+  pending: boolean
+  conversationId: string
+  locale: string
+  theme: MessengerTheme
+  unread: number
+  messageCount: number
+  typing: boolean
+}
 interface Message { id: string, body: string, author_type: string, created_at?: string, delivery_status?: string }
 interface Attachment { id: string, fileName: string, mimeType: string, bytes: number, visibility: string }
 interface CsatOffer { question: string, revision: number }
@@ -20,6 +49,7 @@ interface CustomerTyping {
 interface ComponentState {
   csat: CsatStatus
   csatOffer: Partial<CsatOffer>
+  quickReplies: string[]
   _csatConversation?: string
   _csatScore?: string
   _csatComment?: string
@@ -72,8 +102,105 @@ function direction(): 'rtl' | 'ltr' {
 function date(timestamp: string): string {
   return messengerDate(messengerLocale(this.locale), timestamp)
 }
-async function boot(options: { url?: string, project?: string, token?: string, locale?: string } = {}): Promise<void> {
+function normalizedTheme(): MessengerTheme {
+  return this.theme === 'light' || this.theme === 'dark' ? this.theme : 'auto'
+}
+function effectivePollInterval(): number {
+  const value = Number(this.pollInterval)
+  return Number.isFinite(value) && value >= 1500 ? Math.floor(value) : 5000
+}
+function effectiveMaxLength(): number {
+  const value = Number(this.maxLength)
+  return Number.isFinite(value) && value >= 100 && value <= 20000 ? Math.floor(value) : 10000
+}
+function emitState(): void {
+  this.emit('state-change', this.getState())
+}
+function getState(): MessengerStateSnapshot {
+  return {
+    opened: Boolean(this.opened),
+    connected: Boolean(this.sessionToken),
+    pending: Boolean(this.pending),
+    conversationId: String(this.conversationId || ''),
+    locale: messengerLocale(this.locale),
+    theme: this.normalizedTheme(),
+    unread: Number(this._unread || 0),
+    messageCount: Array.isArray(this.thread) ? this.thread.length : 0,
+    typing: Boolean(this.typing),
+  }
+}
+function setTheme(theme: MessengerTheme): void {
+  this.theme = theme === 'light' || theme === 'dark' ? theme : 'auto'
+  this.emitState()
+}
+function setLocale(language: string): void {
+  this.locale = messengerLocale(language)
+  this.emitState()
+}
+function configure(options: MessengerConfigOptions = {}): void {
+  if (options.locale !== undefined) this.locale = messengerLocale(options.locale)
+  if (options.theme !== undefined) this.theme = options.theme === 'light' || options.theme === 'dark' ? options.theme : 'auto'
+  if (options.brandName !== undefined) this.brandName = String(options.brandName)
+  if (options.heading !== undefined) this.heading = String(options.heading)
+  if (options.subtitle !== undefined) this.subtitle = String(options.subtitle)
+  if (options.welcomeTitle !== undefined) this.welcomeTitle = String(options.welcomeTitle)
+  if (options.welcomeMessage !== undefined) this.welcomeMessage = String(options.welcomeMessage)
+  if (options.placeholder !== undefined) this.placeholder = String(options.placeholder)
+  if (options.sendLabel !== undefined) this.sendLabel = String(options.sendLabel)
+  if (options.hideBranding !== undefined) this.hideBranding = Boolean(options.hideBranding)
+  if (options.showTimestamps !== undefined) this.showTimestamps = Boolean(options.showTimestamps)
+  if (options.submitOnEnter !== undefined) this.submitOnEnter = Boolean(options.submitOnEnter)
+  if (options.pollInterval !== undefined) this.pollInterval = this.effectivePollInterval() && Number(options.pollInterval) >= 1500 ? Math.floor(Number(options.pollInterval)) : 5000
+  if (options.maxLength !== undefined) this.maxLength = Number(options.maxLength) >= 100 && Number(options.maxLength) <= 20000 ? Math.floor(Number(options.maxLength)) : 10000
+  if (options.quickReplies !== undefined) this.quickReplies = Array.isArray(options.quickReplies) ? options.quickReplies.map(item => String(item).trim()).filter(Boolean).slice(0, 6) : []
+  this.emitState()
+}
+function setDraft(value: string): void {
+  const next = String(value ?? '').slice(0, this.effectiveMaxLength())
+  this._draft = next
+  const field = this.shadowRoot?.querySelector<HTMLTextAreaElement>('#support-body')
+  if (field && field.value !== next) field.value = next
+  const hasDraft = !!next.trim()
+  if (hasDraft && this.draftRequired) this.draftRequired = false
+  if (this.opened && this.sessionToken && !this.pending) this._customerTyping?.input(this.conversationId, hasDraft)
+  this.emit('draft', { value: next, length: next.length })
+}
+function clearDraft(): void {
+  this.setDraft('')
+}
+function useQuickReply(prompt: string): void {
+  const value = String(prompt || '').trim()
+  if (!value || this.pending) return
+  this.setDraft(value)
+  const field = this.shadowRoot?.querySelector<HTMLTextAreaElement>('#support-body')
+  if (field) {
+    field.focus()
+    field.setSelectionRange(value.length, value.length)
+  }
+}
+function handleComposerKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' || event.isComposing) return
+  const shouldSend = event.metaKey || event.ctrlKey || (this.submitOnEnter && !event.shiftKey)
+  if (!shouldSend) return
+  event.preventDefault()
+  if (event.target instanceof HTMLTextAreaElement) event.target.form?.requestSubmit()
+}
+function toggle(): void {
+  if (this.opened) this.close()
+  else this.open()
+}
+async function sendMessage(body: string): Promise<void> {
+  const trimmed = String(body || '').trim()
+  if (!trimmed) {
+    this.draftRequired = true
+    throw new Error('Enter a message.')
+  }
+  if (!this.sessionToken) throw new Error('Boot the messenger before sending messages.')
+  await this.deliverDraft(trimmed)
+}
+async function boot(options: { url?: string, project?: string, token?: string, locale?: string, theme?: MessengerTheme } = {}): Promise<void> {
   this.locale = messengerLocale(options.locale || this.locale)
+  if (options.theme !== undefined) this.theme = options.theme === 'light' || options.theme === 'dark' ? options.theme : 'auto'
   const wasOpened = this.opened
   const suppliedToken = options.token || this.sessionToken
   this.shutdown()
@@ -104,10 +231,11 @@ async function boot(options: { url?: string, project?: string, token?: string, l
     }
     this._poll = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.refresh().catch(() => {})
-    }, 5000)
+    }, this.effectivePollInterval())
     this.startTyping()
     this.emit('ready', { project: this.projectId })
     this.emit('unread', { count: 0 })
+    this.emitState()
   }
   catch (error) {
     if (generation !== this._generation || (error instanceof Error && error.name === 'AbortError')) return
@@ -125,6 +253,7 @@ function open(): void {
   this._unread = 0
   this.emit('unread', { count: 0 })
   this.emit('opened', {})
+  this.emitState()
   if (!this.sessionToken && !this.pending) this.boot().catch(() => {})
 }
 async function openConversation(id: string): Promise<void> {
@@ -167,10 +296,13 @@ function close(): void {
   this.stopTyping()
   this._customerTyping?.stop()
   this.emit('closed', {})
+  this.emitState()
 }
-async function update(options: { url?: string, project?: string, token?: string, locale?: string } = {}): Promise<void> {
-  if (options.locale && options.url === undefined && options.project === undefined && options.token === undefined) {
-    this.locale = messengerLocale(options.locale)
+async function update(options: { url?: string, project?: string, token?: string, locale?: string, theme?: MessengerTheme } = {}): Promise<void> {
+  if (options.url === undefined && options.project === undefined && options.token === undefined) {
+    if (options.locale !== undefined) this.locale = messengerLocale(options.locale)
+    if (options.theme !== undefined) this.theme = options.theme === 'light' || options.theme === 'dark' ? options.theme : 'auto'
+    this.emitState()
     return
   }
   return this.boot({ url: this.apiUrl, project: this.projectId, ...options })
@@ -372,6 +504,7 @@ function editDraft(event: Event) {
   const hasDraft = !!this._draft.trim()
   if (hasDraft && this.draftRequired) this.draftRequired = false
   if (this.opened && this.sessionToken && !this.pending) this._customerTyping?.input(this.conversationId, hasDraft)
+  this.emit('draft', { value: this._draft, length: this._draft.length })
 }
 function stopTyping(): void {
   clearTimeout(this._typingTimer)
@@ -509,6 +642,7 @@ async function submitCsat(event: Event): Promise<void> {
     if (generation !== this._generation || conversation !== this.conversationId) return
     if (!result.response?.id) throw new Error('Feedback could not be confirmed. Retry with the same score and comment.')
     this.csat = { available: false, reason: 'answered', response: result.response }; this.csatOffer = {}; this._csatScore = ''; this._csatComment = ''; this._csatOperation = null; this.csatChanged = false
+    this.emit('csat-submitted', { response: result.response })
   }
   catch (failure) {
     if (generation !== this._generation || conversation !== this.conversationId || (failure instanceof Error && failure.name === 'AbortError')) return
@@ -526,17 +660,10 @@ async function submitCsat(event: Event): Promise<void> {
   }
   finally { if (generation === this._generation && conversation === this.conversationId) this.csatPending = false }
 }
-async function send(event: Event) {
-  event.preventDefault()
-  if (!(event.target instanceof HTMLFormElement)) return
+async function deliverDraft(draft: string, form?: HTMLFormElement): Promise<void> {
   if (this.pending || !this.sessionToken) return
-  const form = event.target
-  const draft = String(new FormData(form).get('body') || ''), body = draft.trim()
-  if (!body) {
-    this.draftRequired = true
-    form.querySelector<HTMLTextAreaElement>('textarea[name=body]')?.focus()
-    return
-  }
+  const body = draft.trim()
+  if (!body) return
   this._customerTyping?.stop()
   this._draft = draft
   this.draftRequired = false
@@ -572,7 +699,7 @@ async function send(event: Event) {
     committed = true
     this._sendKey = null; this._sendFingerprint = ''
     this._draft = ''
-    form.reset()
+    form?.reset()
     const deliveryConversation = this.conversationId
     const historyRevision = this._historyRevision
     const detail = await this.request<ConversationResponse>('/conversations/' + encodeURIComponent(deliveryConversation))
@@ -581,6 +708,7 @@ async function send(event: Event) {
     await this.refreshCsat()
     if (generation !== this._generation || deliveryConversation !== this.conversationId) return
     this.emit('delivery', { conversationId: this.conversationId, status: deliveryStatus })
+    this.emitState()
   }
   catch (error) {
     if (generation !== this._generation || (error instanceof Error && error.name === 'AbortError')) return
@@ -595,11 +723,40 @@ async function send(event: Event) {
     if (generation === this._generation) this.pending = false
   }
 }
+async function send(event: Event) {
+  event.preventDefault()
+  if (!(event.target instanceof HTMLFormElement)) return
+  if (this.pending || !this.sessionToken) return
+  const form = event.target
+  const draft = String(new FormData(form).get('body') || ''), body = draft.trim()
+  if (!body) {
+    this.draftRequired = true
+    form.querySelector<HTMLTextAreaElement>('textarea[name=body]')?.focus()
+    return
+  }
+  await this.deliverDraft(draft, form)
+}
 </script>
 <template>
   @if(this.opened)
-    <section class="messenger" role="region" lang="{{ this.locale }}" dir="{{ this.direction() }}" aria-label="{{ this.text('region') }}">
-      <header><div><span class="brand">hq.support</span><h2>{{ this.heading || this.text('heading') }}</h2><p>{{ this.text('introduction') }}</p></div><button id="support-close" class="close" type="button" @click="close" aria-label="{{ this.text('close') }}">×</button></header>
+    <section class="messenger" part="panel" role="region" data-theme="{{ this.normalizedTheme() }}" lang="{{ this.locale }}" dir="{{ this.direction() }}" aria-label="{{ this.text('region') }}">
+      <header part="header">
+        <div>
+          @if(!this.hideBranding)
+            <span class="brand" part="brand">
+              <svg class="brand-glyph" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <rect x="2" y="2" width="60" height="60" rx="16" fill="currentColor"/>
+                <path d="M17 18.75C17 16.68 18.68 15 20.75 15C22.82 15 24.5 16.68 24.5 18.75V28.4C26.45 25.85 29.5 24.3 33.15 24.3C40.15 24.3 45.5 29.25 45.5 36.85V45.25C45.5 47.32 43.82 49 41.75 49C39.68 49 38 47.32 38 45.25V37.2C38 33.35 35.55 30.85 31.85 30.85C27.85 30.85 24.5 33.65 24.5 37.95V45.25C24.5 47.32 22.82 49 20.75 49C18.68 49 17 47.32 17 45.25V18.75Z" fill="#ffffff"/>
+                <circle cx="46.5" cy="18" r="4.5" fill="#8ffbe4"/>
+              </svg>
+              <span>{{ this.brandName || 'hq.support' }}</span>
+            </span>
+          @endif
+          <h2 part="title">{{ this.heading || this.text('heading') }}</h2>
+          <p part="subtitle">{{ this.subtitle || this.text('introduction') }}</p>
+        </div>
+        <button id="support-close" part="close" class="close" type="button" @click="close" aria-label="{{ this.text('close') }}">×</button>
+      </header>
       @if(this.olderCursor || this.newerAvailable)
         <div class="history-actions">
           @if(this.olderCursor)
@@ -610,15 +767,25 @@ async function send(event: Event) {
           @endif
         </div>
       @endif
-      <div id="support-history" class="messages{{ this.thread.length === 0 ? ' is-empty' : '' }}" role="log" aria-label="{{ this.text('conversation') }}" aria-live="polite" aria-relevant="additions text" tabindex="{{ this.thread.length ? '0' : '-1' }}">
+      <div id="support-history" part="messages" class="messages{{ this.thread.length === 0 ? ' is-empty' : '' }}" role="log" aria-label="{{ this.text('conversation') }}" aria-live="polite" aria-relevant="additions text" tabindex="{{ this.thread.length ? '0' : '-1' }}">
         @if(this.thread.length === 0)
-          <div class="welcome"><strong>{{ this.text('welcome') }}</strong><p>{{ this.text('context') }}</p></div>
+          <div class="welcome" part="welcome">
+            <strong>{{ this.welcomeTitle || this.text('welcome') }}</strong>
+            <p>{{ this.welcomeMessage || this.text('context') }}</p>
+            @if(this.quickReplies.length > 0)
+              <div class="quick-replies" role="group" aria-label="Suggested topics">
+                @foreach(this.quickReplies as prompt)
+                  <button type="button" class="quick-reply" @click="this.useQuickReply(prompt)">{{ prompt }}</button>
+                @endforeach
+              </div>
+            @endif
+          </div>
         @endif
         @foreach(this.thread as message)
-          <article class="message" data-message-id="{{ message.id }}"><small>{{ ['contact', 'customer'].includes(message.author_type) ? this.text('you') : this.text('support') }}</small>@if(message.created_at)<time datetime="{{ message.created_at }}">{{ this.date(message.created_at) }}</time>@endif<p dir="auto">{{ message.body }}</p></article>
+          <article class="message" part="message" data-author="{{ ['contact', 'customer'].includes(message.author_type) ? 'customer' : 'support' }}" data-message-id="{{ message.id }}"><small>{{ ['contact', 'customer'].includes(message.author_type) ? this.text('you') : this.text('support') }}</small>@if(this.showTimestamps && message.created_at)<time datetime="{{ message.created_at }}">{{ this.date(message.created_at) }}</time>@endif<p dir="auto">{{ message.body }}</p></article>
         @endforeach
       </div>
-      <div class="typing-status" role="status" aria-atomic="true">@if(this.typing)<span>{{ this.text('typing') }}</span>@endif</div>
+      <div class="typing-status" part="typing" role="status" aria-atomic="true">@if(this.typing)<span>{{ this.text('typing') }}</span>@endif</div>
       @if(this.notice)
         <p class="notice" role="alert">{{ this.notice }}</p>
       @endif
@@ -630,16 +797,16 @@ async function send(event: Event) {
       @elseif(this.csatOffer.revision && this.csatNotice)
         <section class="csat-answer" aria-label="{{ this.text('feedback') }}"><p>{{ this.csatOffer.question }}</p><p role="status">{{ this.csatNotice }}</p><button type="button" class="csat-review" @click="reviewCsatQuestion">{{ this.text('checkFeedback') }}</button></section>
       @endif
-      <form novalidate @submit.prevent="send">
+      <form part="composer" novalidate @submit.prevent="send">
         <label for="support-body">{{ this.text('message') }}</label>
-        <textarea id="support-body" name="body" @input="editDraft" required maxlength="10000" dir="auto" placeholder="{{ this.text('placeholder') }}" rows="3" :readonly="this.pending" aria-invalid="{{ this.draftRequired ? 'true' : 'false' }}" aria-describedby="support-body-error">{{ this._draft || '' }}</textarea>
+        <textarea id="support-body" part="textarea" name="body" @input="editDraft" @keydown="handleComposerKeydown" required maxlength="{{ this.effectiveMaxLength() }}" dir="auto" placeholder="{{ this.placeholder || this.text('placeholder') }}" rows="3" :readonly="this.pending" aria-invalid="{{ this.draftRequired ? 'true' : 'false' }}" aria-describedby="support-body-error">{{ this._draft || '' }}</textarea>
         <p id="support-body-error" class="draft-error" role="alert">{{ this.draftRequired ? this.text('messageRequired') : '' }}</p>
-        <div class="send-row">
+        <div class="send-row" part="footer">
           <span>
-            <span>{{ this.pending ? '' : this.text('powered') }}</span>
+            <span>{{ this.pending || this.hideBranding ? '' : this.text('powered') }}</span>
             <span role="status">{{ this.pending ? (this.sessionToken ? this.text('sending') : this.text('connecting')) : '' }}</span>
           </span>
-          <button id="support-send" type="submit" aria-disabled="{{ this.pending ? 'true' : 'false' }}">{{ this.text('send') }}</button>
+          <button id="support-send" part="send-button" type="submit" aria-disabled="{{ this.pending ? 'true' : 'false' }}">{{ this.sendLabel || this.text('send') }}</button>
         </div>
       </form>
     </section>
@@ -650,76 +817,142 @@ header > div{align-self:center}
 .message time{display:inline-block;margin-inline-start:8px;color:var(--hq-support-muted,#526760);font-size:11px}
 .messenger{text-align:start}
 .brand,header p,.messages.is-empty{display:var(--support-intro-display,revert)}
+.brand{display:var(--support-intro-display,inline-flex);align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--hq-support-highlight,#126d60)}
+.brand-glyph{width:18px;height:18px;flex-shrink:0;display:block}
 .messages:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:-3px}
 .history-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:8px 16px 0}
 .history-actions button{min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--support-accent);font:inherit;font-size:13px;font-weight:650;cursor:pointer}
 .history-actions button:hover,.history-actions button:focus-visible{background:var(--hq-support-secondary-surface,#eff6f3)}
 .history-actions button:focus-visible{outline:2px solid var(--hq-support-focus,#68bcab);outline-offset:2px}
 .history-actions button[aria-disabled=true]{opacity:.7;cursor:wait}
+.quick-replies{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.quick-reply{font:inherit;font-size:12px;font-weight:560;padding:6px 11px;border-radius:999px;border:1px solid var(--hq-support-control-border,#cddbd3);background:var(--hq-support-surface,#fff);color:var(--hq-support-text,#20332f);cursor:pointer}
+.quick-reply:hover{border-color:var(--support-accent);color:var(--support-accent)}
 textarea::placeholder{color:var(--hq-support-muted,#526760);opacity:1}
 .draft-error{color:var(--hq-support-error,#923a25);font-size:12px;overflow-wrap:anywhere}
 .draft-error:not(:empty){margin-top:6px}
 .send-row button[aria-disabled=true]{opacity:.55;cursor:wait}
 .typing-status span{display:block;padding:0 20px 10px;color:var(--hq-support-muted,#526760);font-size:12px}
-:host{display:block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-text,#20332f);--support-accent:var(--hq-support-accent,#126d60)}.messenger{width:var(--support-messenger-width,min(380px,calc(100vw - 32px)));max-width:100%;background:var(--hq-support-surface,#fff);border:1px solid var(--hq-support-border,#dce5e1);border-radius:var(--hq-support-radius,20px);box-shadow:var(--hq-support-shadow,0 18px 70px #122e2929);overflow:hidden}*{box-sizing:border-box}header{background:var(--hq-support-secondary-surface,#f0f7f4);padding:var(--hq-support-panel-padding,24px);display:flex;gap:12px;justify-content:space-between}.brand{font-size:12px;font-weight:700;color:var(--hq-support-highlight,#126d60)}h2{margin:var(--hq-support-heading-margin,18px 0 8px);font-size:25px;letter-spacing:-.8px;line-height:1.2}p{line-height:1.5;font-size:14px;margin:0}header p{color:var(--hq-support-muted,#526760)}.close{align-self:flex-start;width:var(--hq-support-control-height,32px);height:var(--hq-support-control-height,32px);flex:none;background:transparent;color:var(--hq-support-muted,#526760);border:0;font-size:25px;border-radius:8px;cursor:pointer}.messages{min-height:var(--support-history-height,220px);max-height:340px;overflow:auto;padding:var(--hq-support-panel-padding,20px)}.welcome{padding:30px 6px;color:var(--hq-support-muted,#526760)}.welcome strong{color:var(--hq-support-text,#263c34);font-size:14px}.welcome p{margin-top:9px}.message{background:var(--hq-support-secondary-surface,#f3f6f4);padding:12px 14px;border-radius:12px;margin:0 0 12px}.message small{font-size:11px;color:var(--hq-support-muted,#536d62);font-weight:650}.message p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}form{padding:var(--hq-support-panel-padding,16px 20px);border-top:1px solid var(--hq-support-border,#e5ebe7)}label{display:block;font-size:12px;font-weight:600;margin-bottom:8px}textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:10px;padding:12px;resize:vertical;min-height:80px;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff)}.send-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.send-row span{font-size:10px;color:var(--hq-support-muted,#62736c)}button[type=submit]{font:inherit;background:var(--support-accent);color:var(--hq-support-accent-text,#fff);border:0;border-radius:8px;min-height:var(--hq-support-control-height,0);padding:10px 13px;font-size:12px;font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:wait}button:focus-visible,textarea:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}.delivery-notice{padding:12px 20px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-secondary-surface,#e8f5ef);font-size:12px}.notice{padding:12px 20px;color:#923a25;background:#fff4ee;font-size:12px}@media(prefers-reduced-motion:no-preference){button{transition:background .15s}button:hover{filter:brightness(.94)}}
-.csat-form fieldset{border:0;margin:0;padding:0;min-width:0}.csat-form legend{font-size:15px;font-weight:650;line-height:1.5;margin-bottom:8px}.csat-help{font-size:11px;color:var(--hq-support-muted,#526760);margin:7px 0 12px}.csat-scores{display:flex;gap:8px;margin:14px 0}.csat-score{position:relative;display:flex;align-items:center;gap:4px;flex:1;padding:9px 4px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:8px;cursor:pointer;justify-content:center}.csat-score:has(input:checked){border-color:var(--support-accent);background:var(--hq-support-secondary-surface,#e5f3ed)}.csat-score input{margin:0;accent-color:var(--support-accent)}.csat-form>button{margin-top:12px}.csat-form .notice{margin-top:12px;border-radius:8px}.csat-answer{padding:var(--hq-support-panel-padding,18px 20px);border-top:1px solid var(--hq-support-border,#e5ebe7);background:var(--hq-support-secondary-surface,#f3f8f5)}.csat-answer h3{margin:0 0 10px;font-size:15px}.csat-answer p{font-size:12px;line-height:1.7;margin:7px 0}.csat-comment{white-space:pre-wrap;overflow-wrap:anywhere}.csat-review{font:inherit;font-size:12px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-input-surface,#fff);border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:8px;padding:9px 12px;cursor:pointer}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
-.messenger{max-height:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:var(--support-panel-height,calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain}header{position:sticky;top:0;z-index:1}
+:host{display:block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-text,#20332f);--support-accent:var(--hq-support-accent,#126d60)}
+.messenger{width:var(--support-messenger-width,min(380px,calc(100vw - 32px)));max-width:100%;background:var(--hq-support-surface,#fff);color:var(--hq-support-text,#20332f);border:1px solid var(--hq-support-border,#dce5e1);border-radius:var(--hq-support-radius,20px);box-shadow:var(--hq-support-shadow,0 18px 70px #122e2929);overflow:hidden}
+*{box-sizing:border-box}
+header{background:var(--hq-support-secondary-surface,#f0f7f4);padding:var(--hq-support-panel-padding,24px);display:flex;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:1}
+h2{margin:var(--hq-support-heading-margin,14px 0 6px);font-size:24px;letter-spacing:-.7px;line-height:1.2}
+p{line-height:1.5;font-size:14px;margin:0}
+header p{color:var(--hq-support-muted,#526760)}
+.close{align-self:flex-start;width:var(--hq-support-control-height,32px);height:var(--hq-support-control-height,32px);flex:none;background:transparent;color:var(--hq-support-muted,#526760);border:0;font-size:25px;border-radius:8px;cursor:pointer}
+.messages{min-height:var(--support-history-height,220px);max-height:340px;overflow:auto;padding:var(--hq-support-panel-padding,20px)}
+.welcome{padding:26px 6px;color:var(--hq-support-muted,#526760)}
+.welcome strong{color:var(--hq-support-text,#263c34);font-size:14px}
+.welcome p{margin-top:9px}
+.message{background:var(--hq-support-secondary-surface,#f3f6f4);padding:12px 14px;border-radius:12px;margin:0 0 12px}
+.message[data-author="customer"]{border-inline-start:3px solid var(--support-accent)}
+.message small{font-size:11px;color:var(--hq-support-muted,#536d62);font-weight:650}
+.message p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}
+form{padding:var(--hq-support-panel-padding,16px 20px);border-top:1px solid var(--hq-support-border,#e5ebe7)}
+label{display:block;font-size:12px;font-weight:600;margin-bottom:8px}
+textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:10px;padding:12px;resize:vertical;min-height:80px;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff)}
+.send-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.send-row span{font-size:10px;color:var(--hq-support-muted,#62736c)}
+button[type=submit]{font:inherit;background:var(--support-accent);color:var(--hq-support-accent-text,#fff);border:0;border-radius:8px;min-height:var(--hq-support-control-height,0);padding:10px 13px;font-size:12px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
+.delivery-notice{padding:12px 20px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-secondary-surface,#e8f5ef);font-size:12px}
+.notice{padding:12px 20px;color:#923a25;background:#fff4ee;font-size:12px}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}button:hover{filter:brightness(.94)}}
+.csat-form fieldset{border:0;margin:0;padding:0;min-width:0}
+.csat-form legend{font-size:15px;font-weight:650;line-height:1.5;margin-bottom:8px}
+.csat-help{font-size:11px;color:var(--hq-support-muted,#526760);margin:7px 0 12px}
+.csat-scores{display:flex;gap:8px;margin:14px 0}
+.csat-score{position:relative;display:flex;align-items:center;gap:4px;flex:1;padding:9px 4px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:8px;cursor:pointer;justify-content:center}
+.csat-score:has(input:checked){border-color:var(--support-accent);background:var(--hq-support-secondary-surface,#e5f3ed)}
+.csat-score input{margin:0;accent-color:var(--support-accent)}
+.csat-form>button{margin-top:12px}
+.csat-form .notice{margin-top:12px;border-radius:8px}
+.csat-answer{padding:var(--hq-support-panel-padding,18px 20px);border-top:1px solid var(--hq-support-border,#e5ebe7);background:var(--hq-support-secondary-surface,#f3f8f5)}
+.csat-answer h3{margin:0 0 10px;font-size:15px}
+.csat-answer p{font-size:12px;line-height:1.7;margin:7px 0}
+.csat-comment{white-space:pre-wrap;overflow-wrap:anywhere}
+.csat-review{font:inherit;font-size:12px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-input-surface,#fff);border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:8px;padding:9px 12px;cursor:pointer}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
+.messenger{max-height:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:var(--support-panel-height,calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain}
 @media(max-width:480px){header{padding:var(--hq-support-panel-padding,16px)}h2{margin:var(--hq-support-heading-margin,8px 0 4px);font-size:22px}.messages{min-height:var(--support-history-height,115px);max-height:33dvh;padding:var(--hq-support-panel-padding,14px 16px)}.welcome{padding:12px 0}form,.csat-answer{padding:var(--hq-support-panel-padding,12px 16px)}textarea{min-height:64px;font-size:16px}}
+.messenger[data-theme="dark"]{
+  color-scheme:dark;
+  color:var(--hq-support-text,#e5edeb);
+  --support-accent:var(--hq-support-accent,#216d61);
+  --support-dark-border:var(--hq-support-border,#3b4a46);
+  --support-dark-muted:var(--hq-support-muted,#acbdb8);
+  --support-dark-highlight:var(--hq-support-highlight,#83d9c7);
+  background:var(--hq-support-surface,#1d2523);
+  border-color:var(--support-dark-border);
+  box-shadow:var(--hq-support-shadow,0 18px 62px #0b121165);
+}
+.messenger[data-theme="dark"] header,.messenger[data-theme="dark"] .message,.messenger[data-theme="dark"] .csat-answer{background:var(--hq-support-secondary-surface,#26312e)}
+.messenger[data-theme="dark"] header p,.messenger[data-theme="dark"] .close,.messenger[data-theme="dark"] .welcome,.messenger[data-theme="dark"] .message small,.messenger[data-theme="dark"] .message time,.messenger[data-theme="dark"] .send-row span,.messenger[data-theme="dark"] .csat-help,.messenger[data-theme="dark"] .typing-status span{color:var(--support-dark-muted)}
+.messenger[data-theme="dark"] .brand,.messenger[data-theme="dark"] .delivery-notice,.messenger[data-theme="dark"] .csat-review,.messenger[data-theme="dark"] .history-actions button{color:var(--support-dark-highlight)}
+.messenger[data-theme="dark"] .history-actions button:hover,.messenger[data-theme="dark"] .history-actions button:focus-visible{background:var(--hq-support-secondary-surface,#26312e)}
+.messenger[data-theme="dark"] .welcome strong{color:var(--hq-support-text,#e5edeb)}
+.messenger[data-theme="dark"] form,.messenger[data-theme="dark"] .csat-answer{border-color:var(--support-dark-border)}
+.messenger[data-theme="dark"] textarea,.messenger[data-theme="dark"] .csat-score,.messenger[data-theme="dark"] .csat-review,.messenger[data-theme="dark"] .quick-reply{border-color:var(--hq-support-control-border,var(--support-dark-border))}
+.messenger[data-theme="dark"] textarea,.messenger[data-theme="dark"] .csat-review,.messenger[data-theme="dark"] .quick-reply{background:var(--hq-support-input-surface,#202b28);color:var(--hq-support-text,#e5edeb)}
+.messenger[data-theme="dark"] textarea::placeholder{color:var(--support-dark-muted)}
+.messenger[data-theme="dark"] .delivery-notice,.messenger[data-theme="dark"] .csat-score:has(input:checked){background:var(--hq-support-secondary-surface,#233b34)}
+.messenger[data-theme="dark"] .draft-error{color:var(--hq-support-error,#ffd2be)}
+.messenger[data-theme="dark"] .notice{color:#ffd2be;background:#3b2a23}
+.messenger[data-theme="dark"] .messages:focus-visible,.messenger[data-theme="dark"] button:focus-visible,.messenger[data-theme="dark"] textarea:focus-visible,.messenger[data-theme="dark"] input:focus-visible{outline-color:var(--hq-support-focus,var(--support-dark-highlight))}
 @media (prefers-color-scheme: dark) {
-  :host {
+  .messenger:not([data-theme="light"]) {
     color-scheme: dark;
     color: var(--hq-support-text,#e5edeb);
     --support-accent: var(--hq-support-accent,#216d61);
     --support-dark-border: var(--hq-support-border,#3b4a46);
     --support-dark-muted: var(--hq-support-muted,#acbdb8);
     --support-dark-highlight: var(--hq-support-highlight,#83d9c7);
-  }
-  .messenger {
     background: var(--hq-support-surface,#1d2523);
     border-color: var(--support-dark-border);
     box-shadow: var(--hq-support-shadow,0 18px 62px #0b121165);
   }
-  header, .message, .csat-answer {
+  .messenger:not([data-theme="light"]) header, .messenger:not([data-theme="light"]) .message, .messenger:not([data-theme="light"]) .csat-answer {
     background: var(--hq-support-secondary-surface,#26312e);
   }
-  header p, .close, .welcome, .message small, .message time, .send-row span, .csat-help, .typing-status span {
+  .messenger:not([data-theme="light"]) header p, .messenger:not([data-theme="light"]) .close, .messenger:not([data-theme="light"]) .welcome, .messenger:not([data-theme="light"]) .message small, .messenger:not([data-theme="light"]) .message time, .messenger:not([data-theme="light"]) .send-row span, .messenger:not([data-theme="light"]) .csat-help, .messenger:not([data-theme="light"]) .typing-status span {
     color: var(--support-dark-muted);
   }
-  .brand, .delivery-notice, .csat-review, .history-actions button {
+  .messenger:not([data-theme="light"]) .brand, .messenger:not([data-theme="light"]) .delivery-notice, .messenger:not([data-theme="light"]) .csat-review, .messenger:not([data-theme="light"]) .history-actions button {
     color: var(--support-dark-highlight);
   }
-  .history-actions button:hover, .history-actions button:focus-visible {
+  .messenger:not([data-theme="light"]) .history-actions button:hover, .messenger:not([data-theme="light"]) .history-actions button:focus-visible {
     background: var(--hq-support-secondary-surface,#26312e);
   }
-  .welcome strong {
+  .messenger:not([data-theme="light"]) .welcome strong {
     color: var(--hq-support-text,#e5edeb);
   }
-  form, .csat-answer {
+  .messenger:not([data-theme="light"]) form, .messenger:not([data-theme="light"]) .csat-answer {
     border-color: var(--support-dark-border);
   }
-  textarea, .csat-score, .csat-review {
+  .messenger:not([data-theme="light"]) textarea, .messenger:not([data-theme="light"]) .csat-score, .messenger:not([data-theme="light"]) .csat-review, .messenger:not([data-theme="light"]) .quick-reply {
     border-color: var(--hq-support-control-border,var(--support-dark-border));
   }
-  textarea, .csat-review {
+  .messenger:not([data-theme="light"]) textarea, .messenger:not([data-theme="light"]) .csat-review, .messenger:not([data-theme="light"]) .quick-reply {
     background: var(--hq-support-input-surface,#202b28);
-  }
-  textarea {
     color: var(--hq-support-text,#e5edeb);
   }
-  textarea::placeholder {
+  .messenger:not([data-theme="light"]) textarea::placeholder {
     color: var(--support-dark-muted);
   }
-  .delivery-notice, .csat-score:has(input:checked) {
+  .messenger:not([data-theme="light"]) .delivery-notice, .messenger:not([data-theme="light"]) .csat-score:has(input:checked) {
     background: var(--hq-support-secondary-surface,#233b34);
   }
-  .draft-error {
+  .messenger:not([data-theme="light"]) .draft-error {
     color: var(--hq-support-error,#ffd2be);
   }
-  .notice {
+  .messenger:not([data-theme="light"]) .notice {
     color: #ffd2be;
     background: #3b2a23;
   }
-  .messages:focus-visible, button:focus-visible, textarea:focus-visible, input:focus-visible {
+  .messenger:not([data-theme="light"]) .messages:focus-visible, .messenger:not([data-theme="light"]) button:focus-visible, .messenger:not([data-theme="light"]) textarea:focus-visible, .messenger:not([data-theme="light"]) input:focus-visible {
     outline-color: var(--hq-support-focus,var(--support-dark-highlight));
   }
 }

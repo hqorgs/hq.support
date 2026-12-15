@@ -1,9 +1,51 @@
 <script component type="application/json">
-{"tag":"hq-support-launcher","shadowDOM":"open","properties":{"label":{"type":"string","default":"Contact support"},"unread":{"type":"number","default":0},"expanded":{"type":"boolean","default":false,"attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"textDirection":{"type":"string","attribute":false,"reflect":false,"default":"ltr"},"unreadLabel":{"type":"string","attribute":false,"reflect":false,"default":"Unread messages"}},"events":{"opened":{"description":"Customer requests the messenger"}}}
+{"tag":"hq-support-launcher","shadowDOM":"open","properties":{"label":{"type":"string","default":"Contact support"},"unread":{"type":"number","default":0},"expanded":{"type":"boolean","default":false,"attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"textDirection":{"type":"string","attribute":false,"reflect":false,"default":"ltr"},"unreadLabel":{"type":"string","attribute":false,"reflect":false,"default":"Unread messages"},"variant":{"type":"string","default":"pill"},"size":{"type":"string","default":"md"},"theme":{"type":"string","default":"auto"},"accent":{"type":"string","default":""},"hideLabel":{"type":"boolean","default":false},"hideBadge":{"type":"boolean","default":false},"maxBadge":{"type":"number","default":99},"pulse":{"type":"boolean","default":false},"disabled":{"type":"boolean","default":false}},"events":{"opened":{"description":"Customer requests the messenger"},"toggled":{"description":"Customer toggles launcher state"}}}
 </script>
 <script client>
 import { messengerDirection, messengerLocale, messengerText } from '../../functions/support/messenger-locale'
 
+type LauncherVariant = 'pill' | 'fab' | 'compact'
+type LauncherSize = 'sm' | 'md' | 'lg'
+type LauncherTheme = 'auto' | 'light' | 'dark'
+
+interface LauncherConfigOptions {
+  label?: string
+  variant?: LauncherVariant
+  size?: LauncherSize
+  theme?: LauncherTheme
+  accent?: string
+  hideLabel?: boolean
+  hideBadge?: boolean
+  maxBadge?: number
+  pulse?: boolean
+  disabled?: boolean
+  locale?: string
+}
+
+function normalizedVariant(): LauncherVariant {
+  return this.variant === 'fab' || this.variant === 'compact' ? this.variant : 'pill'
+}
+function normalizedSize(): LauncherSize {
+  return this.size === 'sm' || this.size === 'lg' ? this.size : 'md'
+}
+function normalizedTheme(): LauncherTheme {
+  return this.theme === 'light' || this.theme === 'dark' ? this.theme : 'auto'
+}
+function badgeText(): string {
+  const count = Math.max(0, Math.floor(Number(this.unread) || 0))
+  const cap = Math.max(1, Math.floor(Number(this.maxBadge) || 99))
+  return count > cap ? cap + '+' : String(count)
+}
+function showLabel(): boolean {
+  return !this.hideLabel && this.normalizedVariant() !== 'fab'
+}
+function showBadge(): boolean {
+  return !this.hideBadge && Number(this.unread) > 0
+}
+function buttonStyle(): string {
+  const accent = String(this.accent || '').trim()
+  return accent && /^[#a-zA-Z0-9(),.%\s-]+$/.test(accent) ? '--hq-support-accent:' + accent : ''
+}
 function setLocale(language: string, label?: string): void {
   const locale = messengerLocale(language)
   this.locale = locale
@@ -11,19 +53,95 @@ function setLocale(language: string, label?: string): void {
   this.label = label || messengerText(locale, 'launcher')
   this.unreadLabel = messengerText(locale, 'unread')
 }
+function setUnread(count: number): void {
+  this.unread = Math.max(0, Math.floor(Number(count) || 0))
+}
+function setExpanded(expanded: boolean): void {
+  this.expanded = Boolean(expanded)
+}
+function setTheme(theme: LauncherTheme): void {
+  this.theme = theme === 'light' || theme === 'dark' ? theme : 'auto'
+}
+function configure(options: LauncherConfigOptions = {}): void {
+  if (options.locale !== undefined) this.setLocale(options.locale, options.label)
+  else if (options.label !== undefined) this.label = options.label
+  if (options.variant !== undefined) this.variant = options.variant
+  if (options.size !== undefined) this.size = options.size
+  if (options.theme !== undefined) this.setTheme(options.theme)
+  if (options.accent !== undefined) this.accent = options.accent
+  if (options.hideLabel !== undefined) this.hideLabel = Boolean(options.hideLabel)
+  if (options.hideBadge !== undefined) this.hideBadge = Boolean(options.hideBadge)
+  if (options.maxBadge !== undefined) this.maxBadge = Math.max(1, Math.floor(Number(options.maxBadge) || 99))
+  if (options.pulse !== undefined) this.pulse = Boolean(options.pulse)
+  if (options.disabled !== undefined) this.disabled = Boolean(options.disabled)
+}
+function toggle(): void {
+  if (this.disabled) return
+  this.emit('toggled', { expanded: !this.expanded, source: 'launcher' })
+  this.emit('opened', { source: 'launcher', expanded: this.expanded })
+}
 function open() {
+  if (this.disabled) return
+  this.emit('toggled', { expanded: !this.expanded, source: 'launcher' })
   this.emit('opened', { source: 'launcher' })
 }
 </script>
 <template>
-  <button id="support-launcher" type="button" @click="open" lang="{{ this.locale }}" dir="{{ this.textDirection }}" aria-haspopup="dialog" aria-expanded="{{ this.expanded ? 'true' : 'false' }}" aria-label="{{ this.label }}">
-    <span class="mark" aria-hidden="true">h</span>
-    <span>{{ this.label }}</span>
-    @if(this.unread > 0)
-      <strong aria-label="{{ this.unreadLabel }}">{{ this.unread }}</strong>
+  <button
+    id="support-launcher"
+    part="button"
+    type="button"
+    class="launcher variant-{{ this.normalizedVariant() }} size-{{ this.normalizedSize() }}{{ this.pulse ? ' has-pulse' : '' }}"
+    data-theme="{{ this.normalizedTheme() }}"
+    style="{{ this.buttonStyle() }}"
+    :disabled="this.disabled"
+    @click="open"
+    lang="{{ this.locale }}"
+    dir="{{ this.textDirection }}"
+    aria-haspopup="dialog"
+    aria-expanded="{{ this.expanded ? 'true' : 'false' }}"
+    aria-label="{{ this.label }}"
+  >
+    <span class="mark" part="icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <path d="M16.5 18.75C16.5 16.68 18.18 15 20.25 15C22.32 15 24 16.68 24 18.75V28.4C25.95 25.85 29 24.3 32.65 24.3C39.65 24.3 45 29.25 45 36.85V45.25C45 47.32 43.32 49 41.25 49C39.18 49 37.5 47.32 37.5 45.25V37.2C37.5 33.35 35.05 30.85 31.35 30.85C27.35 30.85 24 33.65 24 37.95V45.25C24 47.32 22.32 49 20.25 49C18.18 49 16.5 47.32 16.5 45.25V18.75Z" fill="currentColor"/>
+        <circle cx="46.5" cy="18" r="5" fill="#8ffbe4"/>
+      </svg>
+    </span>
+    @if(this.showLabel())
+      <span class="label" part="label">{{ this.label }}</span>
+    @endif
+    @if(this.showBadge())
+      <strong class="badge" part="badge" aria-label="{{ this.unreadLabel }}">{{ this.badgeText() }}</strong>
     @endif
   </button>
 </template>
 <style>
-:host{display:inline-block;font-family:Geist,ui-sans-serif,system-ui,sans-serif;color:#fff}button{font:inherit;border:0;border-radius:14px;background:#126d60;color:inherit;min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;box-shadow:0 6px 24px #123d2920}button:hover{background:#0b584d}button:focus-visible{outline:3px solid #68bcab;outline-offset:4px}.mark{font-size:28px;font-weight:750;line-height:1}strong{display:grid;place-items:center;background:#fff;color:#126d60;min-width:22px;height:22px;border-radius:50%;font-size:12px}
+:host{display:inline-block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-accent-text,#fff)}
+.launcher{position:relative;font:inherit;font-size:14px;font-weight:560;border:1px solid rgba(255,255,255,.16);border-radius:var(--hq-support-launcher-radius,999px);background:var(--hq-support-accent,#126d60);color:var(--hq-support-accent-text,#fff);min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px;cursor:pointer;box-shadow:var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}
+.launcher.variant-compact{border-radius:12px;min-height:42px;padding:8px 14px;font-size:13px;gap:8px}
+.launcher.variant-fab{width:56px;height:56px;min-height:56px;padding:0;border-radius:50%}
+.launcher.size-sm{min-height:40px;padding:7px 13px;font-size:12.5px;gap:7px}
+.launcher.variant-fab.size-sm{width:46px;height:46px;min-height:46px;padding:0}
+.launcher.size-lg{min-height:58px;padding:12px 22px;font-size:15px;gap:12px}
+.launcher.variant-fab.size-lg{width:64px;height:64px;min-height:64px;padding:0}
+.launcher:hover:not(:disabled){filter:brightness(.93)}
+.launcher:disabled{opacity:.55;cursor:not-allowed}
+.launcher:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:4px}
+.launcher[data-theme="dark"]{background:var(--hq-support-accent,#1f8a79);box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}
+.mark{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0}
+.size-sm .mark{width:20px;height:20px}
+.size-lg .mark{width:28px;height:28px}
+.mark svg{width:100%;height:100%;display:block}
+.label{white-space:nowrap}
+.badge{display:grid;place-items:center;background:#fff;color:var(--hq-support-accent,#126d60);min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1}
+.variant-fab .badge{position:absolute;top:-4px;inset-inline-end:-4px;border:2px solid var(--hq-support-surface,#fff)}
+@media(prefers-color-scheme:dark){.launcher:not([data-theme="light"]){background:var(--hq-support-accent,#1f8a79);box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes launcher-pulse{0%{box-shadow:0 0 0 0 rgba(30,156,136,.45),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}70%{box-shadow:0 0 0 11px rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}100%{box-shadow:0 0 0 0 rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}}
+  .launcher{transition:transform .16s ease,filter .16s ease,background .16s ease}
+  .launcher:hover:not(:disabled){transform:translateY(-2px)}
+  .launcher:active:not(:disabled){transform:scale(.96)}
+  .launcher.has-pulse{animation:launcher-pulse 2.6s ease-out infinite}
+}
 </style>

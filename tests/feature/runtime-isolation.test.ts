@@ -48,17 +48,17 @@ for (const setting of [undefined, ''] as const) {
   })
 }
 
-test('unconfigured native development dispatch runs inline despite the database configuration projection', async () => {
+test('explicit sync development dispatch runs inline', async () => {
   const result = await runIsolated('tests/fixtures/runtime-isolation.ts', {
     inheritEnv: false, envFile: false, preload: [],
-    env: { APP_ENV: 'development', SUPPORT_RUNTIME_MODE: 'local-dispatch' },
+    env: { APP_ENV: 'development', QUEUE_DRIVER: 'sync', SUPPORT_RUNTIME_MODE: 'local-dispatch' },
   })
   assertIsolatedOk(result)
-  expect(readRuntimeResult(result.stdout)).toEqual({ configured: 'database', ranInline: true })
+  expect(readRuntimeResult(result.stdout)).toEqual({ configured: 'sync', ranInline: true })
 })
 
 for (const [variable, value] of [
-  ['CACHE_DRIVER', 'unsupported-cache'], ['QUEUE_DRIVER', 'sqs'],
+  ['CACHE_DRIVER', 'unsupported-cache'], ['QUEUE_DRIVER', 'unsupported-queue'],
   ...['CACHE_DRIVER', 'QUEUE_DRIVER'].flatMap(variable => ['false', '0', 'null'].map(value => [variable, value] as const)),
 ] as const) {
   test(`native boot refuses unsupported ${variable}=${value}`, async () => {

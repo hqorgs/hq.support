@@ -66,11 +66,8 @@ and workers. They use the managed Redis endpoint and the deployment's
 precedence. PostgreSQL uses the database and owner selected for each deployment.
 
 Without deployment overrides, the configuration projects memory cache and a
-database queue, with `hq-support-development:*` local prefixes. Native development
-`Job.dispatch()` reads `QUEUE_DRIVER` directly and defaults to inline execution
-when it is absent, even after configuration readiness. `.env.example` explicitly
-selects inline queues; set `QUEUE_DRIVER=database` and run a worker for durable
-local dispatch. Deployed blueprints explicitly select the database driver. Native
+database queue, with `hq-support-development:*` local prefixes. Set `QUEUE_DRIVER=sync` for inline development jobs.
+Use `QUEUE_DRIVER=database` and run a worker for durable local dispatch. Deployed blueprints explicitly select the database driver. Native
 boot validation rejects an unknown cache driver and unsupported queue drivers; it must finish before the cache is used. No fallback
 to memory or inline production jobs is an accepted deployment configuration.
 

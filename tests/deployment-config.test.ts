@@ -5,7 +5,7 @@ import { supportRealtimeRedisUrl } from '../app/Support/realtime-config'
 type DeploymentSharedPath = string | { path: string, target: string }
 
 interface DeploymentProjection {
-  project: { slug: string }, stateDir: string, cloud: { provider: string, attachTo?: string },
+  project: { slug: string }, stateDir: string, cloud: { provider: string, attachTo?: string }, ssh?: { sudo: boolean, hostKey: string, hostCount: number },
   main: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
   api: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
   www: { redirect: string }, dns: { domain: string },
@@ -37,8 +37,9 @@ test('deployment targets isolate domains, ports, database ownership and release 
     const config = JSON.parse(result.stdout.trim()) as DeploymentProjection
     configurations.push(config)
     const main = config.main, api = config.api
-    expect(config.cloud.provider).toBe('hetzner')
-    expect(config.cloud.attachTo).toBe(target === 'staging' ? undefined : 'stacks')
+    expect(config.cloud.provider).toBe(target === 'staging' ? 'hetzner' : 'ssh')
+    expect(config.cloud.attachTo).toBe(target === 'staging' ? undefined : 'hq')
+    expect(config.ssh).toEqual(target === 'staging' ? undefined : { sudo: true, hostKey: 'accept-new', hostCount: 1 })
     expect(main.domain).toBe(target === 'production' ? config.dns.domain : `${target === 'staging' ? 'staging' : 'dev'}.${config.dns.domain}`)
     expect(api.domain).toBe(`api.${main.domain}`)
     expect(main.env.HOST).toBe('127.0.0.1')

@@ -9,6 +9,7 @@ const gateway = buildRpxConfig(config.sites, { slug: config.project.slug, proxy:
 // Exclude credentials from the child process output.
 console.info(JSON.stringify({
   project: config.project, stateDir: config.stateDir, cloud: config.cloud,
+  ssh: config.ssh && { sudo: config.ssh.sudo, hostKey: config.ssh.hostKey, hostCount: config.ssh.hosts.length },
   main: config.sites.main, api: config.sites.api, www: config.sites.www,
   dns: config.infrastructure.dns,
   mail: { domain: email.domain, mailboxes: email.mailboxes.map(({ email, passwordPolicy }) => ({ email, passwordPolicy })), enabled: email.server.enabled, attachTo: email.server.attachTo, exactMailboxes: email.server.exactMailboxes },

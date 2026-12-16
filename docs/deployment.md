@@ -234,18 +234,50 @@ shared-host voice load rehearsal requires isolated compute before launch.
 
 ### Production recovery
 
-The Stacks `stacks-project-recovery@hq_support.timer` snapshots PostgreSQL and
-the web and API `shared/storage/app` directories every five minutes. AWS and
-Hetzner use separate project repositories. Each recovery receipt records when
-capture started and when the remote database archive was verified. The
-`stacks-project-recovery-check@hq_support.timer` checks both receipts every
-minute and alerts if either recovery point is older than 15 minutes.
+On the shared HQ application host, `hq-support-recovery.timer` captures
+`hq_support` and both `hq-support-{main,api}/shared/storage/app` trees every
+five minutes. The service uses the host's ts-backups library and instance role
+to write a single compressed archive to the existing private S3 backup bucket.
+The prefix `db-backups/hq-support/recovery-v1/` holds 288 rotating slots, one
+day of recovery points. Each upload must pass a full remote SHA-256 readback
+before the service replaces the local receipt. The separate shared daily
+database backup keeps its own schedule and retention.
 
-On the production host, run `stacks-project-recovery check hq_support` to inspect
-freshness and `stacks-project-recovery drill hq_support` to restore into disposable
-PostgreSQL instances and verify both persistent file trees. The drill uses its
-own lock and status file, so the five-minute backup can continue during restore.
-The shared daily host backup uses separate snapshots and retention.
+`hq-support-recovery-check.timer` checks the receipt every minute. A missing
+or invalid receipt, clock reversal or capture older than 15 minutes fails the
+unit. Monitor both timers and route service failures to the on-call destination.
+Systemd records local failures even when no external notification is configured.
+
+On a replacement HQ host, install the units and scripts from `cloud/recovery/`.
+Use the same private bucket and instance profile as the shared backup. Confirm
+the host has Bun, PostgreSQL 19 with pgvector, GNU tar, gzip and systemd.
+Run as root from the repository root with `HQ_RECOVERY_BUCKET` set.
+
+```sh
+set -eu
+target=/etc/hq-support-recovery
+install -d -m700 "$target"
+install -m600 cloud/recovery/recovery.ts "$target/"
+install -m700 cloud/recovery/drill.sh "$target/"
+install -m600 /opt/ts-backups/dist/index.js "$target/ts-backups.js"
+printf 'HQ_RECOVERY_BUCKET=%s\n' "${HQ_RECOVERY_BUCKET:?}" > "$target/bucket.env"
+chmod 600 "$target/bucket.env"
+systemd-analyze verify cloud/recovery/*.service cloud/recovery/*.timer
+install -m644 cloud/recovery/*.service cloud/recovery/*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl start hq-support-recovery.service
+systemctl start hq-support-recovery-check.service
+"$target/drill.sh"
+systemctl enable --now hq-support-recovery.timer hq-support-recovery-check.timer
+```
+
+Use `sudo /etc/hq-support-recovery/drill.sh` for an isolated restore. It downloads
+the verified slot, checks the digest again and unpacks it under a disposable
+systemd identity with a private network and Unix socket. Compare the two file
+counts and public table count with the source. Confirm the constraints pass
+and record the elapsed time. The drill leaves the running database untouched.
+The previous host's dual-provider rehearsal remains historical evidence. This
+installation verifies one off-host destination.
 
 Buddy rollback requires recorded service definitions for both releases when a
 site has background workers. Keep two successful deployments with the updated

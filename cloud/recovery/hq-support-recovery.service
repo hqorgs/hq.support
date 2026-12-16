@@ -1,0 +1,23 @@
+[Unit]
+Description=Verify an off-host HQ.support recovery point
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+UMask=0077
+EnvironmentFile=/etc/hq-support-recovery/bucket.env
+StateDirectory=hq-support-recovery
+StateDirectoryMode=0700
+RuntimeDirectory=hq-support-recovery
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/hq-support-recovery
+ExecStart=/usr/local/bin/bun --no-env-file /etc/hq-support-recovery/recovery.ts capture
+TimeoutStartSec=240
+MemoryMax=512M
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID

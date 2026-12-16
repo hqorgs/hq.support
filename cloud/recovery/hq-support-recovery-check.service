@@ -1,0 +1,12 @@
+[Unit]
+Description=Fail if the verified HQ.support snapshot is older than 15 minutes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bun --no-env-file /etc/hq-support-recovery/recovery.ts check
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=

@@ -24,3 +24,22 @@ export function intercomNextPage(value: unknown): number | null {
   }
   fail(422, 'incomplete_source_history', 'Conversation page continuation must identify the next numbered page.')
 }
+
+export const attachmentHosts = {
+  us: /^(?:downloads\.intercomcdn\.com|(?:[a-z0-9-]+\.)+intercom-attachments-[1-9]\.com)$/,
+  eu: /^(?:downloads\.intercomcdn\.eu|(?:[a-z0-9-]+\.)+intercom-attachments\.eu)$/,
+  au: /^(?:downloads\.au\.intercomcdn\.com|(?:[a-z0-9-]+\.)+au\.intercom-attachments\.com)$/,
+}
+
+// Signed URLs rotate between exports. Keep the origin, object path and all
+// non-signing parameters in the identity. This never authorizes a download.
+export function attachmentIdentity(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  const url = URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) return
+  if (!Object.values(attachmentHosts).some(pattern => pattern.test(url.hostname))) return
+  const query = url.searchParams
+  if (!query.get('signature') || !/^\d+$/.test(query.get('expires') ?? '')) return
+  for (const key of ['signature', 'expires', 'req']) query.delete(key)
+  return url.href
+}

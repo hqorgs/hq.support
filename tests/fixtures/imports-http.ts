@@ -200,7 +200,7 @@ try {
   await resumeInNewProcess(attachments.data.run.id, 'worker')
   check((await http(`${prefix}/imports/${attachments.data.run.id}`, 'GET', undefined, token)).data.records[0].error_code === 'source_attachments_pending', 'untransferred source attachments are explicit review work, never fake stored files')
   const documentedAttachment = (name: string, contents: string) => {
-    const url = `https://downloads.intercomcdn.com/i/o/${name}`
+    const url = `https://downloads.intercomcdn.com/i/o/${name}?expires=100&signature=first&req=one`
     return {
       metadata: { type: 'upload', name, url, content_type: 'text/plain', filesize: Buffer.byteLength(contents) },
       supplied: { url, data: Buffer.from(contents).toString('base64'), sha256: createHash('sha256').update(contents).digest('hex') },
@@ -265,6 +265,19 @@ try {
   await resumeInNewProcess(replayedFiles.data.run.id, 'worker')
   const replayedFileStatus = (await http(`${prefix}/imports/${replayedFiles.data.run.id}`, 'GET', undefined, token)).data
   check(replayedFileStatus.run.skipped === 1 && (await query('SELECT id FROM support_attachments WHERE conversation_id = ?', [fileStatus.records[0].target_id])).length === 2, 'cross-archive replay does not duplicate conversation attachments')
+  const refreshed = JSON.parse(JSON.stringify(fileBundle).replaceAll('expires=100&signature=first&req=one', 'expires=200&signature=second&req=two'))
+  assert.notDeepEqual(refreshed, fileBundle)
+  const freshPreview = await upload(refreshed, { dryRun: true })
+  check(freshPreview.data.skippedRecords === 1, 'renewed Intercom download signatures preserve historical message identity')
+  const moved = JSON.parse(JSON.stringify(refreshed).replaceAll('/i/o/note.txt', '/i/o/other.txt'))
+  check((await upload(moved, { dryRun: true })).data.records[0].errorCode === 'source_message_changed', 'different object paths still require review')
+  const refreshedWithNewBytes = structuredClone(refreshed)
+  const changed = refreshedWithNewBytes.attachmentFiles[0]
+  const replacement = Buffer.from(changed.data, 'base64')
+  replacement[0] = replacement[0]! ^ 1
+  changed.data = replacement.toString('base64')
+  changed.sha256 = createHash('sha256').update(replacement).digest('hex')
+  check((await upload(refreshedWithNewBytes, { dryRun: true })).data.records[0].errorCode === 'source_message_changed', 'a new signature cannot mask changed attachment bytes')
   const repeatedAttachmentPreview = await upload({ ...fileBundle, conversations: Array.from({ length: 102 }, () => fileBundle.conversations[0]!) }, { dryRun: true })
   check(repeatedAttachmentPreview.status === 200 && repeatedAttachmentPreview.data.skippedRecords === 102 && repeatedAttachmentPreview.data.reviewRecords === 0, 'preview reuses verified file checks for repeated conversation records')
   const privateAttachment = await one('SELECT storage_disk, storage_key FROM support_attachments WHERE id = ?', [files[1]!.id])

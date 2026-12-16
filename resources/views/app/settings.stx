@@ -60,7 +60,7 @@ async function signOut() {
 </section>
 <section :if="settings.canAdmin()" class="mt-10 pt-7 border-[#dce5dd] border-t" aria-labelledby="migration-heading">
   <h2 id="migration-heading" class="text-2xl">Intercom migration</h2>
-  <p id="migration-help" class="settings-help">Preview a JSON bundle up to 10 MB before importing it into this project.</p>
+  <p id="migration-help" class="settings-help">Preview a JSON bundle up to 10 MB before importing it into this project. Use full conversation histories and attachment files. Intercom text exports can omit private notes and attachments.</p>
   <form class="settings-form" @submit.prevent="migrations.previewBundle()">
     <label for="migration-file">Intercom bundle</label>
     <input id="migration-file" type="file" accept=".json,application/json" aria-describedby="migration-help" :disabled="!!migrations.busy()" @change="migrations.chooseFile($event)">

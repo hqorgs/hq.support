@@ -91,6 +91,14 @@ The administrative upload is multipart `file` at `POST /api/support/projects/{pr
 
 ## Conversation attachments
 
+Use the full conversation API for migration. Intercom’s **Export conversation as text**
+can omit internal notes and their attachments, even when the public messages are present.
+
+When a signed Intercom file URL expires, capture the transcript and file again.
+On replay, HQ.support checks the same host, path, non-signing parameters, metadata
+and SHA-256 against the original import. A refreshed signature alone does not
+duplicate the message. A changed file or source path still requires review.
+
 Keep the original `attachments` entries on the source message and conversation parts. Add an optional top-level `attachmentFiles` array with one entry per exact source URL. Each entry contains `url`, `data` as canonical base64, and `sha256` as the lowercase hex digest of the decoded bytes. Supply bytes from an approved Intercom export, download or opt-in capture. The importer and its worker treat source URLs as private references and make no requests to them. [Intercom attachment response fields](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/models/part_attachment)
 
 The importer verifies the SHA-256 digest and checks Intercom's `filesize` when present. It keeps files from internal notes private and exposes files from public messages to the customer who owns the conversation. Native attachment storage allowances apply. Split large migrations into bundles with up to 100 supplied files and up to 100 attachment transfers totaling 10 MB, including repeated references. The 10 MB JSON upload limit still includes base64 overhead. A message can retain up to ten attachments.

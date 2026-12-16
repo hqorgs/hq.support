@@ -2,16 +2,10 @@ import { createHash } from 'node:crypto'
 import { link, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fetchPublicUrl, OutboundUrlError } from '@stacksjs/security'
-import { intercomBundleLimits as limits, intercomNextPage } from './intercom-bundle'
+import { attachmentHosts, intercomBundleLimits as limits, intercomNextPage } from './intercom-bundle'
 
 const hosts = { us: 'https://api.intercom.io', eu: 'https://api.eu.intercom.io', au: 'https://api.au.intercom.io' }
 type Region = keyof typeof hosts
-const attachmentHosts = {
-  us: /^(?:downloads\.intercomcdn\.com|(?:[a-z0-9-]+\.)+intercom-attachments-[1-9]\.com)$/,
-  eu: /^(?:downloads\.intercomcdn\.eu|(?:[a-z0-9-]+\.)+intercom-attachments\.eu)$/,
-  au: /^(?:downloads\.au\.intercomcdn\.com|(?:[a-z0-9-]+\.)+au\.intercom-attachments\.com)$/,
-} satisfies Record<Region, RegExp>
-
 const pageSize = 100
 const maximumPages = limits.maximumPaginatedParts / pageSize
 const maximumInventoryRecords = 50_000

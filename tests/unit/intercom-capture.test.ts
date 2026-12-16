@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'bun:test'
+import { attachmentIdentity } from '../../app/Support/intercom-bundle'
 import { captureIntercomBundle, inventoryIntercomConversations, writeIntercomCapture } from '../../app/Support/intercom-capture'
 
 const firstInventoryPage = Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1), source: { body: 'private message' } }))
@@ -245,4 +246,15 @@ test('reserves transfer slots for every reference to retained bytes', async () =
   expect(calls).toEqual([reused])
   expect(JSON.parse(archive).attachmentFiles).toHaveLength(1)
   expect(summary.attachmentFailures).toEqual([{ conversationId: '12345', partId: null, index: 1, reason: 'capture_limit' }])
+})
+
+test('only temporary signing fields on regional Intercom downloads can rotate', () => {
+  for (const host of ['downloads.intercomcdn.com', 'tenant.intercom-attachments-1.com', 'tenant.intercom-attachments.eu', 'downloads.au.intercomcdn.com']) {
+    const path = `https://${host}/i/o/example.txt`
+    const signed = path + '?expires=100&signature=one&req=a&version=1'
+    expect(attachmentIdentity(signed)).toBe(path + '?version=1')
+    expect(attachmentIdentity(path + '?version=2&expires=200&signature=two')).not.toBe(attachmentIdentity(signed))
+    expect(attachmentIdentity(path)).toBeUndefined()
+    expect(attachmentIdentity(signed.replace(host, host + '.example.test'))).toBeUndefined()
+  }
 })

@@ -11,7 +11,7 @@ import type { KnowledgeAuthor } from './knowledge'
 import { importIntercomArticle, importIntercomCollection } from './import-articles'
 import type { ImportAttachment, ImportAttachmentVerification } from './import-attachments'
 import { checkImportedAttachments, importAttachmentVerification, parseImportAttachmentFiles, sourceAttachments, storeImportedAttachments } from './import-attachments'
-import { intercomBundleLimits, intercomNextPage } from './intercom-bundle'
+import { attachmentIdentity, intercomBundleLimits, intercomNextPage } from './intercom-bundle'
 
 export const importLimits = { ...intercomBundleLimits, batch: 25, leaseMs: 60000 } as const
 export type IntercomBundle = { version: 1, provider: 'intercom', format: 'html' | 'plaintext', contacts: Row[], conversations: Row[], articles: Row[], collections: Row[], articleLocale?: string, attachmentFiles: ReturnType<typeof parseImportAttachmentFiles> }
@@ -199,6 +199,20 @@ function authorType(author: Row) {
   if (author.type === 'bot') return 'automation'
   fail(422, 'unsupported_source_author', 'Unknown source author type is retained for review rather than attributed to an invented agent.')
 }
+function matchesRenewedAttachments(previous: Row, source: Row, files: ImportAttachment[]) {
+  if (!files.length || !Array.isArray(source.attachments)) return false
+  const prior = object(JSON.parse(String(previous.source_payload))).attachments
+  if (!Array.isArray(prior) || prior.length !== files.length) return false
+  // Recompute the original fingerprint with today's verified bytes. Preserve
+  // old mappings and reject any change outside the temporary URL parameters.
+  const attachments = source.attachments.map((value, index) => {
+    const current = object(value), original = object(prior[index])
+    const identity = attachmentIdentity(current.url)
+    return identity && identity === attachmentIdentity(original.url) ? { ...current, url: original.url } : current
+  })
+  return previous.source_hash === fingerprint({ source: { ...source, attachments }, attachmentHashes: files.map(file => file.sha256) })
+}
+
 async function importMessage(project: Row, conversation: Row, sourceId: string, source: Row, bundle: IntercomBundle, created: unknown, visibility: 'public' | 'internal', staged: ImportAttachment[], verification: ImportAttachmentVerification) {
   if (source.redacted === true) fail(422, 'source_body_missing', 'Source message was redacted and requires review.')
   const at = timestamp(created, 'message.created_at')
@@ -206,7 +220,7 @@ async function importMessage(project: Row, conversation: Row, sourceId: string, 
   const hashInput = files.length ? { source, attachmentHashes: files.map(file => file.sha256) } : source
   const previous = await mapping(project, 'message', sourceId)
   if (previous) {
-    if (previous.source_hash !== fingerprint(hashInput)) fail(409, 'source_message_changed', 'Previously imported message content changed in the source. Native history was preserved for review.')
+    if (previous.source_hash !== fingerprint(hashInput) && !matchesRenewedAttachments(previous, source, files)) fail(409, 'source_message_changed', 'Previously imported message content changed in the source. Native history was preserved for review.')
     const message = await one('SELECT created_at FROM support_messages WHERE id = ? AND conversation_id = ? AND project_id = ?', [previous.target_id, conversation.id, project.id])
     if (!message) fail(409, 'import_target_missing', 'A previously mapped message was removed. Review erasure/retention before importing again.')
     if (parseSqlDateTime(message.created_at)?.getTime() !== Date.parse(at)) fail(409, 'source_message_timestamp_changed', 'The source message timestamp differs from the imported message. Native history was preserved for review.')

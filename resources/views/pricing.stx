@@ -45,8 +45,8 @@ const billing = state<'monthly' | 'annual'>('monthly')
       <div class="plan-header">
         <h2>Starter</h2>
       </div>
-      <div class="price">{{ billing() === 'annual' ? '$41' : '$49' }}<small> / month</small></div>
-      <p class="plan-cycle">{{ billing() === 'annual' ? '$490 billed annually (10 months)' : 'Billed monthly, cancel anytime' }}</p>
+      <div class="price"><span>{{ billing() === 'annual' ? '$41' : '$49' }}</span><small> / month</small></div>
+      <p class="plan-cycle"><span>{{ billing() === 'annual' ? '$490 billed annually (10 months)' : 'Billed monthly, cancel anytime' }}</span></p>
       <p>For a small team getting closer to its customers.</p>
       <ul>
         <li><i class="i-hugeicons-tick-02" aria-hidden="true"></i> 5 human agents</li>
@@ -63,8 +63,8 @@ const billing = state<'monthly' | 'annual'>('monthly')
         <h2>Growth</h2>
         <span class="plan-badge">Most popular</span>
       </div>
-      <div class="price">{{ billing() === 'annual' ? '$166' : '$199' }}<small> / month</small></div>
-      <p class="plan-cycle">{{ billing() === 'annual' ? '$1,990 billed annually (10 months)' : 'Billed monthly, cancel anytime' }}</p>
+      <div class="price"><span>{{ billing() === 'annual' ? '$166' : '$199' }}</span><small> / month</small></div>
+      <p class="plan-cycle"><span>{{ billing() === 'annual' ? '$1,990 billed annually (10 months)' : 'Billed monthly, cancel anytime' }}</span></p>
       <p>More room for your team and your conversations.</p>
       <ul>
         <li><i class="i-hugeicons-tick-02" aria-hidden="true"></i> 15 human agents</li>
@@ -80,8 +80,8 @@ const billing = state<'monthly' | 'annual'>('monthly')
       <div class="plan-header">
         <h2>Enterprise</h2>
       </div>
-      <div class="price">{{ billing() === 'annual' ? '$833' : '$999' }}<small> / month</small></div>
-      <p class="plan-cycle">{{ billing() === 'annual' ? '$9,990 billed annually (10 months)' : 'Billed monthly or annual invoice' }}</p>
+      <div class="price"><span>{{ billing() === 'annual' ? '$833' : '$999' }}</span><small> / month</small></div>
+      <p class="plan-cycle"><span>{{ billing() === 'annual' ? '$9,990 billed annually (10 months)' : 'Billed monthly or annual invoice' }}</span></p>
       <p>Capacity for larger support organizations.</p>
       <ul>
         <li><i class="i-hugeicons-tick-02" aria-hidden="true"></i> 50 human agents</li>

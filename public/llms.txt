@@ -1,0 +1,28 @@
+# HQ.support
+
+> Open-source customer support built on Stacks. Embed five framework-independent Shadow DOM web components in any site, answer from one shared team inbox, and keep every customer conversation in your PostgreSQL or SQLite database.
+
+## Key Facts
+
+- **License**: MIT core (self-host on your own PostgreSQL and Redis with zero seat or conversation caps). Optional commercial enterprise extensions (SSO, SAML, SCIM) start at $299/month per self-hosted installation.
+- **Web Components (`@stacksjs/support-elements`)**: 5 standard Custom Elements in open Shadow DOM roots (`<hq-support-messenger>`, `<hq-support-launcher>`, `<hq-support-help-search>`, `<hq-support-ticket-form>`, `<hq-support-ticket-status>`), under 45 KB gzipped, strict CSP compatible, EN / DE / AR (RTL) ready.
+- **Security model**: Browser widgets never hold API write keys. Your server mints short-lived, origin-checked customer session tokens hashed at rest and passed in memory to `support.boot()`.
+- **Channels & Capabilities**: Real-time web messenger, thread-aware SES inbound email, structured tickets with business-hour SLA timers, Twilio voice integration, grounded pgvector/FTS knowledge base with citations, CSAT surveys, reviewable Intercom migration, and native macOS, iOS, and Android apps built with Craft + stx.
+
+## Hosted Pricing (USD)
+
+- **Stacks Free Tier** (verified Stacks apps): $0/month - 2 human agents, 100 new conversations/month (20% grace), 10 AI-handled conversations/month, 300 MB storage, 1 workspace, 1 project.
+- **Starter**: $49/month ($41/month billed annually at $490/year) - 5 human agents, 1,000 new conversations/month, 100 AI-handled conversations/month, 5 GB storage, 3 projects.
+- **Growth** (Most popular): $199/month ($166/month billed annually at $1,990/year) - 15 human agents, 5,000 new conversations/month, 500 AI-handled conversations/month, 25 GB storage, 10 projects.
+- **Enterprise**: $999/month ($833/month billed annually at $9,990/year) - 50 human agents, 25,000 new conversations/month, 2,500 AI-handled conversations/month, 100 GB storage, unlimited projects.
+- **Overages & Add-ons**: Off by default and require owner-set spending caps. Additional seats $10/month, conversation blocks $10 per 1,000, AI-handled conversations $0.39 each.
+
+## Primary Pages & Guides
+
+- [Homepage](https://hq.support/): Product overview, interactive Web Components Studio, architecture, and FAQ.
+- [Pricing](https://hq.support/pricing): Hosted tiers, annual billing, Stacks free tier, and self-hosted MIT core details.
+- [Help Center](https://hq.support/help): Setup and configuration documentation index.
+- [Getting Started & Self-Hosting](https://hq.support/help/getting-started): Deploying self-hosted or hosted workspaces.
+- [Web Components API](https://hq.support/help/messenger): Declarative attributes, controller methods, CSS tokens, `::part()` selectors, and strict CSP manifest.
+- [Stacks Verification](https://hq.support/help/stacks): Connecting a Stacks app with Buddy for the free tier.
+- [GitHub Repository](https://github.com/hqorgs/hq.support): Full MIT-licensed source code.

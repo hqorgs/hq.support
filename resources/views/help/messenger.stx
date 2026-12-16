@@ -2,9 +2,19 @@
 const pageTitle = 'Configure the web components'
 const pageDescription = 'Framework-independent Shadow DOM custom elements with declarative attributes, typed controller methods, CSS custom properties, and server-signed sessions.'
 const canonicalPath = '/help/messenger'
+const breadcrumbJson = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://hq.support/' },
+    { '@type': 'ListItem', position: 2, name: 'Help center', item: 'https://hq.support/help' },
+    { '@type': 'ListItem', position: 3, name: pageTitle, item: 'https://hq.support/help/messenger' },
+  ],
+})
 </script>
 @extends('default')
 @section('content')
+<script type="application/ld+json">{!! breadcrumbJson !!}</script>
 <div class="mx-auto px-6 help-layout">
   <header class="page-heading">
     <a href="/help" class="text-xs muted">Help center / Guide</a>

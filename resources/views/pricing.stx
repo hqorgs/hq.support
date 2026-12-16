@@ -1,13 +1,29 @@
 <script server>
 const pageTitle = 'Pricing'
-const pageDescription = 'Transparent HQ.support pricing for hosted workspaces, verified Stacks apps, and self-hosted installations.'
+const pageDescription = 'Transparent HQ.support pricing for hosted workspaces, verified Stacks apps, and self-hosted MIT installations. Predictable limits with hard spending caps.'
 const canonicalPath = '/pricing'
+const pricingSchemaJson = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'HQ.support',
+  applicationCategory: 'BusinessApplication',
+  url: 'https://hq.support/pricing',
+  description: pageDescription,
+  offers: [
+    { '@type': 'Offer', name: 'Self-hosted MIT Core', price: '0', priceCurrency: 'USD', description: 'Unlimited seats, projects, and monthly conversations on your own PostgreSQL and Redis.' },
+    { '@type': 'Offer', name: 'Stacks Free Tier', price: '0', priceCurrency: 'USD', description: '2 human agents, 100 new conversations/month with 20% grace, 10 AI conversations, and 300 MB storage for verified Stacks apps.' },
+    { '@type': 'Offer', name: 'Starter (Monthly)', price: '49', priceCurrency: 'USD', description: '5 human agents, 1,000 new conversations/month, 100 AI conversations, 5 GB storage, 3 projects.' },
+    { '@type': 'Offer', name: 'Growth (Monthly)', price: '199', priceCurrency: 'USD', description: '15 human agents, 5,000 new conversations/month, 500 AI conversations, 25 GB storage, 10 projects.' },
+    { '@type': 'Offer', name: 'Enterprise (Monthly)', price: '999', priceCurrency: 'USD', description: '50 human agents, 25,000 new conversations/month, 2,500 AI conversations, 100 GB storage, unlimited projects.' },
+  ],
+})
 </script>
 <script client>
 const billing = state<'monthly' | 'annual'>('monthly')
 </script>
 @extends('default')
 @section('content')
+<script type="application/ld+json">{!! pricingSchemaJson !!}</script>
 <div class="mx-auto px-6 max-w-7xl">
   <header class="page-heading">
     <span class="section-eyebrow">Pricing</span>
@@ -95,9 +111,36 @@ const billing = state<'monthly' | 'annual'>('monthly')
     </article>
   </section>
 
-  <section class="pb-16 section-line pt-12">
-    <h2 class="text-2xl mb-3">Channels and attachments</h2>
+  <section class="pb-16 pt-12 section-line">
+    <h2 class="mb-3 text-2xl">Channels and attachments</h2>
     <p class="pricing-note">Managed messaging uses a prepaid wallet with a $20 minimum top up. Provider costs are billed at actual cost plus 15%. Voice AI is billed separately at actual cost plus 15%. Automatic top up is off by default. Starter and Growth allow 25 MB per file, Enterprise 50 MB, and the free Stacks tier 10 MB. Channel availability follows the published implementation status.</p>
+  </section>
+
+  <section class="faq-section section-line" aria-labelledby="pricing-faq-heading">
+    <div class="grid gap-10 grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-4">
+        <h2 id="pricing-faq-heading" class="section-title">Pricing questions, answered plainly.</h2>
+        <p class="section-lead">How limits, annual billing, self-hosting, and spending caps work in practice.</p>
+      </div>
+      <div class="lg:col-span-8 faq-list">
+        <details class="faq-item" open>
+          <summary>What happens if our team hits a monthly conversation limit?</summary>
+          <p>Existing conversations always stay open and usable. Overage billing is turned off by default so you never get a surprise invoice. You can either opt in to optional $10 per 1,000 conversation blocks with a hard owner-set spending cap, or upgrade your plan.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How does annual billing work?</summary>
+          <p>Annual plans charge 10 months upfront for 12 months of hosted service, saving 2 months on Starter ($490/year), Growth ($1,990/year), and Enterprise ($9,990/year).</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can we self-host the MIT core and move to hosted later?</summary>
+          <p>Yes. Self-hosted and hosted workspaces run the exact same Bun, TypeScript, and PostgreSQL schema, so your team can start on your own servers or migrate whenever your operational needs change.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do we qualify for the free Stacks tier?</summary>
+          <p>Run <code>buddy hq:connect supporthq</code> from your Stacks project and complete the deployment verification check. Verified apps get 2 human agents, 100 monthly conversations with 20% grace, 10 AI conversations, and 300 MB storage free.</p>
+        </details>
+      </div>
+    </div>
   </section>
 </div>
 @endsection

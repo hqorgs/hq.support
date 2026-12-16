@@ -9,10 +9,10 @@ import { env } from '@stacksjs/env'
  * you have any questions, feel free to reach out via Discord or GitHub Discussions.
  */
 export default {
-  name: env.APP_NAME ?? 'Hq Support',
+  name: env.APP_NAME ?? 'HQ.support',
   // Shown on the starter page, the coming-soon page, and any page that sets
   // no description of its own.
-  description: '',
+  description: 'Open-source customer support built on Stacks. Shared inbox, Shadow DOM web components, tickets, and grounded knowledge.',
   env: env.APP_ENV ?? 'local',
   url: env.APP_URL ?? 'stacks.localhost',
   redirectUrls: [],
@@ -39,11 +39,11 @@ export default {
     sitemap: {
       // Concrete URLs for dynamic routes, e.g. '/products/blue-mug'.
       include: [],
-      exclude: [],
+      exclude: ['/app/*', '/cli/*', '/help/article', '/login', '/register'],
     },
     robots: {
       // Added to the default '/api/'.
-      disallow: [],
+      disallow: ['/app/', '/cli/'],
     },
   },
 } satisfies AppConfig

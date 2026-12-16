@@ -2,7 +2,7 @@
 
 The minimal npm distribution is `@stacksjs/support-elements`: five native stx custom elements, per-element ESM/declarations/CSS, the self-registering bundle, SSR helpers and Custom Elements Manifest. The hosted `createSupport` lazy loader remains a separate public asset. The publication checks require its native bundle to match the npm bundle exactly. No new loader facade is invented inside this npm package.
 
-The public `alpha` tag points to `0.1.0-alpha.8`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
+The public `alpha` tag points to `0.1.0-alpha.8`. The published `0.1.0-alpha.8` release includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Trusted Publishing is configured. Select `publish` only after approval of the specific version and archive digest. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
 The [alpha.9 candidate](https://github.com/hqorgs/hq.support/issues/122) contains
 the new team header and motion updates. Use its own CI archive and digest for

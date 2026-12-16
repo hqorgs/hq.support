@@ -141,9 +141,17 @@ jobs:
               *) grep -qiE '^cache-control: .*no-cache' "$RUNNER_TEMP/hq-widget-headers" ;;
             esac
           done
-          for path in / /api/support/site-messenger /app /widgets/0.0.0-ffffffffffffffff/support.js; do
+          for path in / /api/support/site-messenger /app; do
             test "$(curl -sS --retry 5 --max-time 15 -D "$RUNNER_TEMP/hq-widget-headers" -o /dev/null -w '%{http_code}' "https://cdn.hq.support$path")" = 404
             if grep -qiE '^cache-control: .*immutable' "$RUNNER_TEMP/hq-widget-headers"; then exit 1; fi
+          done
+          for host in hq.support cdn.hq.support; do
+            for asset in support.js manifest.json; do
+              echo "Checking missing widget on $host ($asset)"
+              test "$(curl -sS --retry 5 --max-time 15 -D "$RUNNER_TEMP/hq-widget-headers" -o /dev/null -w '%{http_code}' "https://$host/widgets/0.0.0-ffffffffffffffff/$asset")" = 404
+              grep -qiE '^cache-control:[[:space:]]*no-store[[:space:]]*$' "$RUNNER_TEMP/hq-widget-headers"
+              grep -qiE '^cf-cache-status:[[:space:]]*(BYPASS|DYNAMIC)[[:space:]]*$' "$RUNNER_TEMP/hq-widget-headers"
+            done
           done
       - name: Open the first-party Messenger on production HTTPS
         timeout-minutes: 4

@@ -300,3 +300,15 @@ Buddy rollback requires recorded service definitions for both releases when a
 site has background workers. Keep two successful deployments with the updated
 cloud driver before rehearsing rollback. Verify the web, API, each queue worker
 and the scheduler are running the intended release at each step of the rehearsal.
+
+## Messenger cache rules
+
+On `hq.support`, `www.hq.support` and `cdn.hq.support`, keep the two Messenger
+rules after the general Cloudflare asset and document rules. Bypass edge caching
+and respect browser headers from the origin for `/support.js`, `/widgets/bundle.js`,
+`/widgets/manifest.json` and `/widgets/custom-elements.json`. For other GET and
+HEAD requests under `/widgets/` ending in JS or JSON, respect the origin browser
+TTL and use `bypass_by_default` for the edge TTL. This preserves immutable
+responses for published revisions and `no-store` for missing files. After a rule
+change, purge any previously cached error URLs and repeat the production
+workflow's missing-revision checks on both hosts. [Incident #126](https://github.com/hqorgs/hq.support/issues/126)

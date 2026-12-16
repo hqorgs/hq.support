@@ -118,7 +118,12 @@ test('production checks the real homepage Messenger after Buddy deploys', async 
   expect(smoke).toBeGreaterThan(hosted)
   expect(steps[hosted]?.run).toContain('/widgets/$version/manifest.json')
   expect(steps[hosted]?.run).toContain('/widgets/custom-elements.json')
-  expect(steps[hosted]?.run).toContain('for path in / /api/support/site-messenger /app /widgets/0.0.0-ffffffffffffffff/support.js; do')
+  expect(steps[hosted]?.run).toContain('for path in / /api/support/site-messenger /app; do')
+  expect(steps[hosted]?.run).toContain('for host in hq.support cdn.hq.support; do')
+  expect(steps[hosted]?.run).toContain('for asset in support.js manifest.json; do')
+  expect(steps[hosted]?.run).toContain('https://$host/widgets/0.0.0-ffffffffffffffff/$asset')
+  expect(steps[hosted]?.run).toContain('^cache-control:[[:space:]]*no-store[[:space:]]*$')
+  expect(steps[hosted]?.run).toContain('^cf-cache-status:[[:space:]]*(BYPASS|DYNAMIC)[[:space:]]*$')
   expect(steps[smoke]?.env).toEqual({
     CHROME_PATH: '/usr/bin/google-chrome',
     SUPPORT_SITE_MESSENGER_PROJECT_ID: '${{ vars.SUPPORT_SITE_MESSENGER_PROJECT_ID }}',

@@ -13,8 +13,9 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
   })
   const configuration = await request('/api/support/site-messenger')
   assert.equal(configuration.status, 200, 'The public Messenger configuration must load.')
-  const { project } = await configuration.json() as { project?: unknown }
+  const { project, acceptingNewConversations } = await configuration.json() as { project?: unknown, acceptingNewConversations?: boolean }
   assert.ok(typeof project === 'string' && projectId.test(project), 'The homepage must have a configured Messenger project.')
+  assert.equal(acceptingNewConversations, true, 'The homepage must accept new guest conversations.')
   const expected = expectedProject?.trim()
   if (expected)
     assert.ok(project.toLowerCase() === expected.toLowerCase(), 'The deployed Messenger project must match the release configuration.')

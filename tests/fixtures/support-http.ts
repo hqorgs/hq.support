@@ -49,6 +49,9 @@ try {
   const selected = await request(`/support/workspaces/${workspaceId}/projects`, 'POST', { name: 'Main app' }, token)
   check(selected.status === 201, `project created: ${JSON.stringify(selected.data)}`)
   const project = selected.data.project, prefix = `/v1/projects/${project.public_id}`, agent = `/support/projects/${project.public_id}`, widget = `/widget/projects/${project.public_id}`
+  process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID = project.public_id
+  const available = async () => (await request('/support/site-messenger')).data.acceptingNewConversations
+  check(await available() === false, 'identified-only projects cannot offer guest chat')
   const keysResult = await request(`${agent}/keys`, 'POST', {}, token)
   check(keysResult.status === 201, 'keys issued')
   const keys = keysResult.data
@@ -61,6 +64,13 @@ try {
   check(!await one('SELECT id FROM support_customer_sessions WHERE digest = ?', [session.data.token]), 'customer token not persisted in plaintext')
   check(Boolean(await one('SELECT id FROM support_customer_sessions WHERE digest = ?', [digest(session.data.token)])), 'customer token hash persisted')
   check((await request(`${agent}`, 'PATCH', { allowedOrigins: ['https://customer.example'], anonymousEnabled: true }, token)).status === 200, 'origin setting saved')
+  check(await available() === true, 'guest chat is ready')
+  await query("UPDATE support_workspaces SET plan = 'trial', trial_ends_at = 1 WHERE id = ?", [workspaceId])
+  const unavailable = await request('/support/site-messenger')
+  check(unavailable.data.acceptingNewConversations === false && unavailable.data.project === project.public_id, 'expired trials preserve access for returning sessions')
+  check(!JSON.stringify(unavailable.data).includes('trial'), 'guest configuration omits billing details')
+  await query('UPDATE support_workspaces SET plan = ?, trial_ends_at = ? WHERE id = ?', [workspace.data.workspace.plan, workspace.data.workspace.trial_ends_at, workspaceId])
+  check(await usage(workspaceId, 'conversations') === 0, 'checking availability does not consume the allowance')
   const widgetSession = await request(widget + '/session', 'POST', { token: session.data.token }, undefined, 'https://customer.example')
   check(widgetSession.status === 200 && widgetSession.headers.get('access-control-allow-origin') === 'https://customer.example', 'widget session with project origin CORS')
   check((await request(widget + '/session', 'POST', {}, undefined, 'https://evil.example')).status === 403, 'unlisted widget origin denied')
@@ -174,8 +184,10 @@ try {
   const removed = await request(`${agent}/attachments/${uploaded.data.attachment.id}`, 'DELETE', undefined, token)
   check(removed.status === 200 && Number((await one('SELECT storage_bytes FROM support_workspaces WHERE id = ?', [workspaceId]))?.storage_bytes) === 1, 'verified attachment deletion releases stored byte allowance once')
   await query("UPDATE support_usage SET used = 119 WHERE workspace_id = ? AND meter = 'conversations'", [workspaceId])
+  check(await available() === true, 'last conversation is available')
   const boundary = await Promise.all(['a', 'b', 'c'].map(id => request(prefix + '/conversations', 'POST', { ...payload, idempotencyKey: `boundary-${id}` }, keys.ingestKey)))
   check(boundary.filter(result => result.status === 201).length === 1 && boundary.filter(result => result.status === 402).length === 2, `120th accepted, 121st refused under concurrent HTTP writes ${boundary.map(r => r.status)}`)
+  check(await available() === false, 'full allowance blocks new guest chat')
   check(await usage(workspaceId, 'conversations') === 120, 'exact persisted free usage')
   check((await request(`${widget}/conversations/${conversation.id}/messages`, 'POST', { body: 'Existing thread still works', idempotencyKey: 'reply-after-cap' }, session.data.token, 'https://customer.example')).status === 201, 'existing conversations work after cap')
   check((await request(prefix + '/conversations', 'POST', payload, keys.ingestKey)).data.conversation.id === conversation.id, 'retry stays successful after quota cap')

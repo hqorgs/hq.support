@@ -144,6 +144,14 @@ try {
   assert.equal(sessions, 0, 'Unconfigured chat creates no customer session')
 
   process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID = project.public_id
+  const allowGuests = (anonymousEnabled: boolean) => request(prefix, 'PATCH', 200, { allowedOrigins: [origin], anonymousEnabled }, owner)
+  await allowGuests(false)
+  await assert.rejects(verifyHostedSiteMessenger(origin, project.public_id), /must accept new guest conversations/)
+  assert.ok(await navigate(cdp, origin))
+  await clickChat()
+  await wait("document.querySelector('.site-chat-status a')?.getAttribute('href') === '/help'", 'unavailable guest chat offers help')
+  assert.equal(sessions, 0, 'Unavailable chat creates no customer session')
+  await allowGuests(true)
   await clickChat()
   await wait(`!!${shadow}?.querySelector('#support-body')`, 'native Messenger opens')
   await wait(`${shadow}?.activeElement?.getAttribute('aria-label') === 'Close support'`, 'keyboard focus enters Messenger')
@@ -382,11 +390,13 @@ try {
   await Bun.sleep(2250)
   assert.equal(typingPolls(), closedPolls, 'The closed Messenger no longer polls for typing')
 
+  await allowGuests(false)
   assert.ok(await navigate(cdp, origin))
   assert.equal(sessions, 1, 'Reload leaves chat idle until the visitor opens it')
   await clickChat()
   await wait(`${shadow}?.querySelector('.messages')?.textContent.includes('Reply from the team inbox')`, 'same-tab reload resumes the saved conversation')
   assert.equal(sessions, 2)
+  await allowGuests(true)
   const token = await cdp.evaluate<string>(`${widget}.sessionToken`)
   const boundary = new URL('/api/widget/projects/' + project.public_id + '/conversations', api.url)
   const referer = origin + '/'

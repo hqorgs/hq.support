@@ -140,6 +140,12 @@ export async function customer(projectRow: Row, token: string): Promise<Row> {
 export async function usage(workspaceId: number, meter: string, period = periodOf()): Promise<number> {
   return Number((await one('SELECT used FROM support_usage WHERE workspace_id = ? AND period = ? AND meter = ?', [workspaceId, period, meter]))?.used ?? 0)
 }
+// A read-only hint for the homepage. The transactional write still enforces the limit.
+export async function acceptingNewConversations(workspaceId: number): Promise<boolean> {
+  const owner = await entitled(workspaceId)
+  const limit = limitsFor(owner.plan as Plan).conversationCeiling
+  return limit === null || await usage(workspaceId, 'conversations') < limit
+}
 async function consume(workspaceId: number, meter: 'conversations' | 'ai', limit: number | null) {
   const period = periodOf(), used = await usage(workspaceId, meter, period)
   if (limit !== null && used >= limit) fail(402, `${meter}_limit`, `${meter === 'ai' ? 'AI conversation' : 'New conversation'} allowance reached.`)

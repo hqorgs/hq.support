@@ -29,8 +29,17 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
   const signal = AbortSignal.any([pageSignal, AbortSignal.timeout(15000)])
   const response = await fetch('/api/support/site-messenger', { cache: 'no-store', credentials: 'omit', signal })
   if (!response.ok) throw new Error('Support chat could not connect.')
-  const data = await response.json() as { project: string | null, team?: SupportTeamMember[] }
+  const data = await response.json() as { project: string | null, team?: SupportTeamMember[], acceptingNewConversations?: boolean }
   if (!data.project) throw new Error('Support chat is unavailable.')
+
+  // Resume only an existing guest when new conversations are unavailable.
+  // Passing the token explicitly prevents the loader from creating a fresh guest on expiry.
+  let sessionToken: string | undefined
+  if (data.acceptingNewConversations === false) {
+    try { sessionToken = sessionStorage.getItem(`hq-support:anonymous:${location.origin}/:${data.project}`) || undefined }
+    catch { /* Storage is optional. */ }
+    if (!sessionToken) throw new Error('Support chat is unavailable.')
+  }
 
   const team = Array.isArray(data.team) && data.team.length > 0 ? data.team : DEFAULT_HQ_TEAM
   const entrypoint = new URL('/support.js', location.origin).href
@@ -43,6 +52,7 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
     await support.boot({
       project: data.project,
       externalLauncher: launcher,
+      sessionToken,
       resumeAnonymousSession: true,
       team,
       copy: {

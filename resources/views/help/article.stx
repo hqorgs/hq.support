@@ -1,13 +1,58 @@
 <script server>
 const pageTitle = 'Help article'
 const pageDescription = 'A published HQ.support help article.'
+const canonicalPath = '/help/article'
+const pageRobots = 'noindex, follow'
 </script>
 <script client>
+import type { SiteMessenger } from '../../functions/support/site-messenger'
+import { connectSiteMessenger, preloadSiteMessenger } from '../../functions/support/site-messenger'
+
 const params = useSearchParams()
 const article = state<{ title: string, body: string, collection: string, locale: string } | null>(null)
 const pending = state(true)
 const error = state('')
+const chatOpen = state(false)
+const connecting = state(false)
+const chatUnavailable = state(false)
+const unread = state(0)
+const connection = new AbortController()
+let messenger: SiteMessenger | undefined
 let abort: AbortController | null = null
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
+
+async function openChat(event: Event): Promise<void> {
+  if (connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  if (!trigger) return
+  if (messenger) {
+    if (chatOpen()) messenger.close()
+    else messenger.open(trigger)
+    return
+  }
+  chatUnavailable.set(false)
+  connecting.set(true)
+  try {
+    messenger = await connectSiteMessenger(connection.signal, trigger, {
+      onOpened: () => chatOpen.set(true),
+      onClosed: () => chatOpen.set(false),
+      onUnread: count => unread.set(count),
+    })
+    if (!messenger.isOpen()) messenger.open(trigger)
+  }
+  catch {
+    if (!connection.signal.aborted) chatUnavailable.set(true)
+  }
+  finally {
+    connecting.set(false)
+  }
+}
+
 onMount(async () => {
   abort = new AbortController()
   try {
@@ -26,9 +71,35 @@ onMount(async () => {
   }
   finally { if (!abort?.signal.aborted) pending.set(false) }
 })
-onDestroy(() => abort?.abort())
+onDestroy(() => {
+  abort?.abort()
+  connection.abort()
+  messenger?.shutdown()
+})
 </script>
 @extends('default')
 @section('content')
-<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Article</a><h1 class="mt-6" :lang="article()?.locale" dir="auto">{{ article()?.title || 'Help article' }}</h1><p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p></header><p :if="pending()" role="status" class="availability">Loading the published article...</p><p :if="error()" role="alert" class="auth-error">{{ error() }}</p><article :if="article()" class="public-article-body" :lang="article()?.locale" dir="auto">{{ article()?.body }}</article></div>
+<div class="mx-auto px-6 help-layout">
+  <header class="page-heading">
+    <a href="/help" class="text-xs muted">Help center / Article</a>
+    <h1 class="mt-6" :lang="article()?.locale" dir="auto">{{ article()?.title || 'Help article' }}</h1>
+    <p :if="article()">{{ article()?.collection }} / {{ article()?.locale }}</p>
+  </header>
+  <p :if="pending()" role="status" class="availability">Loading the published article...</p>
+  <p :if="error()" role="alert" class="auth-error">{{ error() }}</p>
+  <article :if="article()" class="public-article-body" :lang="article()?.locale" dir="auto">{{ article()?.body }}</article>
+  <nav class="guide-nav" aria-label="Help navigation">
+    <a href="/help" class="guide-nav-card">
+      <span class="guide-nav-kicker"><i class="i-hugeicons-arrow-left-02" aria-hidden="true"></i> Help center</span>
+      <span class="guide-nav-title">All documentation</span>
+      <span class="guide-nav-desc">Setup guides, web component APIs, and Stacks integration.</span>
+    </a>
+    <a href="/help/getting-started" class="guide-nav-card guide-nav-card-next">
+      <span class="guide-nav-kicker">Quick start <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></span>
+      <span class="guide-nav-title">Start with a workspace</span>
+      <span class="guide-nav-desc">Create your workspace and embed Messenger in minutes.</span>
+    </a>
+  </nav>
+</div>
+@include('site-chat-launcher')
 @endsection

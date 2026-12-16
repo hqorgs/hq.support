@@ -1127,14 +1127,53 @@ export function createInbox() {
     if (!disposed && document.visibilityState === 'visible' && user() && project()) liveInbox.start(project())
     else liveInbox.stop()
   }
+  function replyKeydown(event: KeyboardEvent) {
+    if (event.isComposing || event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
+    if (threadLoading() || routingBusy() || sending() || !hasReply() || collision() || (visibility() === 'public' && replyTimelineBlocked())) return
+    event.preventDefault()
+    void send()
+  }
   function setupPresence() {
     const refreshOnReturn = useEventListener('visibilitychange', () => {
       updateLiveInbox()
       void refreshVisibleInbox()
     }, { target: document })
+    const shortcuts = useEventListener('keydown', (raw) => {
+      const event = raw as KeyboardEvent
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return
+      if (event.key === '/') {
+        const searchInput = document.querySelector<HTMLInputElement>('.search-field input')
+        if (searchInput) { event.preventDefault(); searchInput.focus(); searchInput.select() }
+      }
+      else if (event.key === 'r' && current() && !threadMerge()?.primary) {
+        const composer = document.getElementById('reply') as HTMLTextAreaElement | null
+        if (composer && !composer.disabled) { event.preventDefault(); composer.focus() }
+      }
+      else if (event.key === 'i' && !narrowDetails()) {
+        event.preventDefault()
+        void toggleDetails()
+      }
+      else if ((event.key === 'j' || event.key === 'k') && !threadLoading() && !sending() && !routingBusy()) {
+        const list = filtered()
+        if (!list.length) return
+        const idx = list.findIndex(item => String(item.id) === String(current()?.id))
+        const nextIdx = event.key === 'j'
+          ? (idx < 0 ? 0 : Math.min(list.length - 1, idx + 1))
+          : (idx <= 0 ? 0 : idx - 1)
+        const targetItem = list[nextIdx]
+        if (targetItem && String(targetItem.id) !== String(current()?.id)) {
+          event.preventDefault()
+          void select(targetItem).then(async (opened) => {
+            if (opened) { await nextTick(); await markRead() }
+          })
+        }
+      }
+    }, { target: document })
     const refreshTimer = setInterval(() => void refreshVisibleInbox(), 60_000)
-    detailsCleanup.push(presence.listen(), () => { refreshOnReturn.remove(); clearInterval(refreshTimer) })
+    detailsCleanup.push(presence.listen(), () => { refreshOnReturn.remove(); shortcuts.remove(); clearInterval(refreshTimer) })
   }
   function destroy() { presence.stop(); disposed = true; cancelList(); selection++; clearPrivateState(); user.set(null); workspaces.set([]); projects.set([]); project.set(''); activeProject = '';  for (const cleanup of detailsCleanup.splice(0)) cleanup(); detailsScroll?.set(false); detailsOpener = null }
-  return { threadMerge, allMergeLinks, moreMergeLinks, loadOlderMergeLinks, mergeTarget, mergePreview, mergeBusy, mergeError, setMergeTarget, previewMerge, applyMerge, openConversationLink, snoozeOpen, snoozeTime, snoozeInvalid, toggleSnooze, dismissSnooze, snoozeKey, saveSnooze, reopenSnoozed, formatSnooze, savedReplies, savedRepliesOpen, savedReplyTooLong, toggleSavedReplies, savedReplyPickerKey, savedReplySearchKey, insertSavedReply, retentionEvidence, retentionLoading, retentionError, loadRetentionEvidence, messagesNext, messagesLoading, messagesError, newerMessagesAvailable, pendingAgentReply, replyTimelineBlocked, loadOlderMessages, attachments, attachmentsNext, attachmentsLoading, attachmentsError, attachmentDownloadPath, loadOlderAttachments, canAttachReplyImage, hasReply, replyImage, replyImageError, selectReplyImage, removeReplyImage, searchChanged, searchError, searchMode, narrowDetails, setupDetails, openDetails, closeDetails, toggleDetails, threadLoading, inboxes, identities, agents, teams, teamMembers, inboxFilter, nextCursor, routingInbox, routingAssignee, routingBusy, routingError, routingNotice, assignments, canManage, canAutoRoute, candidateAgents, person, inboxName, candidateDisabled, agentLabel, actorLabel, routingReasonLabel, loadHistory, changeFilter, loadMore, route, user, workspaces, projectName, needsProject, createProject, projects, project, conversations, current, messages, contact, search, filter, draft, visibility, loading, sending, error, notice, workspaceName, creating, needsWorkspace, detailsOpen, filtered, selectedTitle, customerName, customerInitial, load, refresh, changeProject, select, openLinked, markRead, send, changeStatus, createWorkspace, formatDate, destroy, setupPresence, viewerNames, composingNames, customerTyping: presence.customerTyping, replyChanged, collision, draftActivity, visibilityActivity, reviewReply }
+  return { replyKeydown, threadMerge, allMergeLinks, moreMergeLinks, loadOlderMergeLinks, mergeTarget, mergePreview, mergeBusy, mergeError, setMergeTarget, previewMerge, applyMerge, openConversationLink, snoozeOpen, snoozeTime, snoozeInvalid, toggleSnooze, dismissSnooze, snoozeKey, saveSnooze, reopenSnoozed, formatSnooze, savedReplies, savedRepliesOpen, savedReplyTooLong, toggleSavedReplies, savedReplyPickerKey, savedReplySearchKey, insertSavedReply, retentionEvidence, retentionLoading, retentionError, loadRetentionEvidence, messagesNext, messagesLoading, messagesError, newerMessagesAvailable, pendingAgentReply, replyTimelineBlocked, loadOlderMessages, attachments, attachmentsNext, attachmentsLoading, attachmentsError, attachmentDownloadPath, loadOlderAttachments, canAttachReplyImage, hasReply, replyImage, replyImageError, selectReplyImage, removeReplyImage, searchChanged, searchError, searchMode, narrowDetails, setupDetails, openDetails, closeDetails, toggleDetails, threadLoading, inboxes, identities, agents, teams, teamMembers, inboxFilter, nextCursor, routingInbox, routingAssignee, routingBusy, routingError, routingNotice, assignments, canManage, canAutoRoute, candidateAgents, person, inboxName, candidateDisabled, agentLabel, actorLabel, routingReasonLabel, loadHistory, changeFilter, loadMore, route, user, workspaces, projectName, needsProject, createProject, projects, project, conversations, current, messages, contact, search, filter, draft, visibility, loading, sending, error, notice, workspaceName, creating, needsWorkspace, detailsOpen, filtered, selectedTitle, customerName, customerInitial, load, refresh, changeProject, select, openLinked, markRead, send, changeStatus, createWorkspace, formatDate, destroy, setupPresence, viewerNames, composingNames, customerTyping: presence.customerTyping, replyChanged, collision, draftActivity, visibilityActivity, reviewReply }
 }

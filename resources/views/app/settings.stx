@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Workspace settings'
 const pageDescription = 'Configure your HQ.support messenger and server integration.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createSupportSettings } from '../../functions/support/settings'

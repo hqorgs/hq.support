@@ -61,8 +61,10 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     if (operation === 'hq.approve') return response(await approve(params.code, text(data.confirmCode ?? data.confirm, 'confirmCode', 32), { ...await user(request), ...(data.workspaceId === undefined || data.workspaceId === '' ? {} : { workspaceId: identifier(data.workspaceId) }) }))
     if (operation === 'me') {
       const account = await user(request)
-      const workspaces = await query("SELECT w.id, w.public_id, w.name, w.plan, w.trial_ends_at, m.role FROM support_workspaces w JOIN support_memberships m ON m.workspace_id = w.id WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.id", [account.id])
-      const projects = await query("SELECT p.id, p.workspace_id, p.public_id, p.name, p.allowed_origins, p.anonymous_enabled, p.buddy_connected_at, p.verified_origin, p.deployment_verified_at, p.created_at, p.updated_at FROM support_projects p JOIN support_memberships m ON m.workspace_id = p.workspace_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY p.id", [account.id])
+      const [workspaces, projects] = await Promise.all([
+        query("SELECT w.id, w.public_id, w.name, w.plan, w.trial_ends_at, m.role FROM support_workspaces w JOIN support_memberships m ON m.workspace_id = w.id WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.id", [account.id]),
+        query("SELECT p.id, p.workspace_id, p.public_id, p.name, p.allowed_origins, p.anonymous_enabled, p.buddy_connected_at, p.verified_origin, p.deployment_verified_at, p.created_at, p.updated_at FROM support_projects p JOIN support_memberships m ON m.workspace_id = p.workspace_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY p.id", [account.id]),
+      ])
       return response({ user: account, workspaces, projects })
     }
     if (operation === 'workspaces.create') return response({ workspace: await support.createWorkspace(await user(request), text(data.name, 'name')) }, 201)
@@ -100,8 +102,7 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
         if (data.token !== undefined && data.token !== '') {
           const token = text(data.token, 'token', 256)
           const contact = await support.customer(project, token)
-          const session = await one('SELECT expires_at FROM support_customer_sessions WHERE digest = ? AND project_id = ? AND workspace_id = ?', [support.digest(token), project.id, project.workspace_id])
-          return response({ token, expiresAt: Number(session?.expires_at), contact: { id: String(contact.id), externalId: String(contact.external_id), name: String(contact.name), email: String(contact.email) } })
+          return response({ token, expiresAt: Number(contact._session_expires_at), contact: { id: String(contact.id), externalId: String(contact.external_id), name: String(contact.name), email: String(contact.email) } })
         }
         if (!project.anonymous_enabled) fail(403, 'identity_required', 'This project requires a server-issued customer session.')
         return response({ ...await support.createSession(project, { externalId: `anonymous:${crypto.randomUUID()}`, name: 'Visitor' }), newAnonymous: true }, 201)
@@ -174,6 +175,8 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
         const current = await support.project(String(project.public_id))
         const anonymousEnabled = data.anonymousEnabled === undefined ? Boolean(current.anonymous_enabled) : data.anonymousEnabled
         await query('UPDATE support_projects SET allowed_origins = ?, anonymous_enabled = ?, updated_at = ? WHERE id = ? AND workspace_id = ?', [JSON.stringify(origins), anonymousEnabled, new Date().toISOString(), current.id, current.workspace_id])
+        const { invalidateSiteMessengerCache } = await import('../Actions/Support/SiteMessengerConfigAction')
+        invalidateSiteMessengerCache()
         return { project: await support.project(String(current.public_id)) }
       })
     }
@@ -215,9 +218,13 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
     else if (operation === 'saved-replies.archive') body = await (await import('./saved-replies')).changeSavedReply(project, account!.id, { type: 'archive', id: params.id })
     else if (operation === 'billing') {
       await support.member(account!.id, Number(project.workspace_id), ['owner', 'admin'])
-      const { isCheckoutAvailable } = await import('./billing')
-      const owner = await support.workspace(Number(project.workspace_id))
-      body = { workspace: { id: owner.id, plan: owner.plan, trialEndsAt: Number(owner.trial_ends_at), overagesEnabled: Boolean(owner.overages_enabled), spendingCapCents: Number(owner.spending_cap_cents), walletCents: Number(owner.wallet_cents) }, limits: limitsFor(owner.plan as Plan), plans, policy: billingPolicy, checkoutAvailable: isCheckoutAvailable(), usage: { conversations: await support.usage(Number(owner.id), 'conversations'), ai: await support.usage(Number(owner.id), 'ai'), storageBytes: Number(owner.storage_bytes) } }
+      const [{ isCheckoutAvailable }, owner, conversationsUsed, aiUsed] = await Promise.all([
+        import('./billing'),
+        support.workspace(Number(project.workspace_id)),
+        support.usage(Number(project.workspace_id), 'conversations'),
+        support.usage(Number(project.workspace_id), 'ai'),
+      ])
+      body = { workspace: { id: owner.id, plan: owner.plan, trialEndsAt: Number(owner.trial_ends_at), overagesEnabled: Boolean(owner.overages_enabled), spendingCapCents: Number(owner.spending_cap_cents), walletCents: Number(owner.wallet_cents) }, limits: limitsFor(owner.plan as Plan), plans, policy: billingPolicy, checkoutAvailable: isCheckoutAvailable(), usage: { conversations: conversationsUsed, ai: aiUsed, storageBytes: Number(owner.storage_bytes) } }
     }
     else if (operation === 'reports') body = await projectReports(project, acceptedAt)
     else if (operation === 'workflows.list') body = await listWorkflows(project)

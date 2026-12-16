@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Ticket configuration'
 const pageDescription = 'Define ticket forms, business calendars and SLA policies.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createTicketConfiguration } from '../../functions/support/ticket-configuration'

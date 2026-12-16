@@ -1,0 +1,69 @@
+<script server>
+const pageTitle = 'Page not found'
+const pageDescription = 'The page you were looking for could not be found on HQ.support.'
+const pageRobots = 'noindex, follow'
+</script>
+<script client>
+import type { SiteMessenger } from '../functions/support/site-messenger'
+import { connectSiteMessenger, preloadSiteMessenger } from '../functions/support/site-messenger'
+
+const chatOpen = state(false)
+const connecting = state(false)
+const chatUnavailable = state(false)
+const unread = state(0)
+const connection = new AbortController()
+let messenger: SiteMessenger | undefined
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
+
+async function openChat(event: Event): Promise<void> {
+  if (connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  if (!trigger) return
+  if (messenger) {
+    if (chatOpen()) messenger.close()
+    else messenger.open(trigger)
+    return
+  }
+  chatUnavailable.set(false)
+  connecting.set(true)
+  try {
+    messenger = await connectSiteMessenger(connection.signal, trigger, {
+      onOpened: () => chatOpen.set(true),
+      onClosed: () => chatOpen.set(false),
+      onUnread: count => unread.set(count),
+    })
+    if (!messenger.isOpen()) messenger.open(trigger)
+  }
+  catch {
+    if (!connection.signal.aborted) chatUnavailable.set(true)
+  }
+  finally {
+    connecting.set(false)
+  }
+}
+
+onDestroy(() => {
+  connection.abort()
+  messenger?.shutdown()
+})
+</script>
+@extends('default')
+@section('content')
+<section class="mx-auto px-6 max-w-3xl not-found-section">
+  <span class="section-eyebrow">Error 404</span>
+  <h1>We could not find that page.</h1>
+  <p class="section-lead">The link may be outdated or moved. Head back home, browse the help center, or message Chris and Glenn directly using the chat bubble below.</p>
+  <div class="flex flex-wrap gap-3 items-center mt-8">
+    <a href="/" class="button button-teal">Back to home <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></a>
+    <a href="/help" class="button button-outline">Help center</a>
+    <a href="/pricing" class="button button-outline">Pricing</a>
+    <a href="/app" class="button button-ghost">Open inbox</a>
+  </div>
+</section>
+@include('site-chat-launcher')
+@endsection

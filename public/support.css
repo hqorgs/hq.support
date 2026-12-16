@@ -1262,6 +1262,8 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
 }
 .availability i { color: var(--accent-ink); font-size: 18px; flex-shrink: 0; }
 .public-article-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.9; color: var(--muted); padding-bottom: 60px; }
+.not-found-section { padding: 96px 24px 120px; min-height: calc(100dvh - 340px); display: flex; flex-direction: column; justify-content: center; }
+.not-found-section h1 { font-size: clamp(34px, 4.2vw, 52px); line-height: 1.08; margin-bottom: 16px; text-wrap: balance; }
 i[class*=i-hugeicons] { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: middle; }
 
 /* Illustration Animations (Respecting Reduced Motion) */

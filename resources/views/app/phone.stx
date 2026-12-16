@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Phone'
 const pageDescription = 'Manage budgeted support calls and your browser phone.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createPhone } from '../../functions/support/phone'

@@ -14,6 +14,13 @@ interface SiteTeamMember {
 }
 
 let cachedEntrypoint: string | null | undefined
+let cachedPayload: { project: string, body: Record<string, unknown>, expiresAt: number } | undefined
+
+const SITE_MESSENGER_CACHE_TTL_MS = 15_000
+
+export function invalidateSiteMessengerCache(): void {
+  cachedPayload = undefined
+}
 
 function widgetEntrypoint(): string | null {
   if (cachedEntrypoint !== undefined) return cachedEntrypoint
@@ -37,9 +44,16 @@ export default new Action({
   apiResponse: false,
 
   async handle() {
-    const rawProject = process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID || String((env as Record<string, unknown>).SUPPORT_SITE_MESSENGER_PROJECT_ID || '')
+    const rawProject = process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID || String((env as unknown as Record<string, unknown>).SUPPORT_SITE_MESSENGER_PROJECT_ID || '')
     const project = rawProject.trim()
     const configured = Boolean(project && UUID_RE.test(project))
+    const allowCache = process.env.APP_ENV !== 'test' && process.env.NODE_ENV === 'production'
+    const cacheHeader = allowCache ? 'public, max-age=15, stale-while-revalidate=60' : 'no-store'
+
+    if (allowCache && configured && cachedPayload && cachedPayload.project === project && cachedPayload.expiresAt > Date.now()) {
+      return Response.json(cachedPayload.body, { headers: { 'Cache-Control': cacheHeader } })
+    }
+
     let team: SiteTeamMember[] = []
     let anonymousEnabled = false
     if (configured) {
@@ -73,9 +87,10 @@ export default new Action({
       }
     }
     const entrypoint = widgetEntrypoint()
-    return Response.json(
-      { project: configured ? project : null, anonymousEnabled, team, ...(entrypoint ? { entrypoint } : {}) },
-      { headers: { 'Cache-Control': 'no-store' } },
-    )
+    const body = { project: configured ? project : null, anonymousEnabled, team, ...(entrypoint ? { entrypoint } : {}) }
+    if (allowCache && configured) {
+      cachedPayload = { project, body, expiresAt: Date.now() + SITE_MESSENGER_CACHE_TTL_MS }
+    }
+    return Response.json(body, { headers: { 'Cache-Control': cacheHeader } })
   },
 })

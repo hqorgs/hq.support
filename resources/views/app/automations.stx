@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Automations'
 const pageDescription = 'Build and publish durable HQ.support workflows.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createAutomations } from '../../functions/support/automations'

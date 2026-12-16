@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Knowledge'
 const pageDescription = 'Manage your HQ.support help articles and revision history.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createKnowledge } from '../../functions/support/knowledge'

@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Reports'
 const pageDescription = 'Conversation, message, and ticket totals and response times for your HQ.support project.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createReports } from '../../functions/support/reports'

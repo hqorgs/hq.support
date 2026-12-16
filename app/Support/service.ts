@@ -41,9 +41,16 @@ export async function project(reference: string): Promise<Row> {
   return row
 }
 export async function agentProject(userId: number, reference: string, roles?: string[]): Promise<Row> {
-  const row = await project(reference)
-  await member(userId, number(row, 'workspace_id'), roles)
-  return row
+  const row = await one(
+    "SELECT p.*, m.id AS _member_id, m.role AS _member_role FROM support_projects p LEFT JOIN support_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = ? AND m.status = 'active' WHERE p.public_id = ?",
+    [userId, reference],
+  )
+  if (!row) fail(404, 'not_found', 'Project not found.')
+  if (!row._member_id || (roles && !roles.includes(String(row._member_role)))) fail(403, 'forbidden', 'Workspace access denied.')
+  const projectRow: Row = { ...row }
+  delete projectRow._member_id
+  delete projectRow._member_role
+  return projectRow
 }
 export async function keyProject(reference: string, key: string, scope: 'read' | 'write'): Promise<Row> {
   if (!key) fail(401, 'unauthorized', 'A valid project key is required.')
@@ -131,9 +138,10 @@ export async function createSession(projectRow: Row, identity: Row) {
   })
 }
 export async function customer(projectRow: Row, token: string): Promise<Row> {
-  const session = await one('SELECT * FROM support_customer_sessions WHERE digest = ? AND project_id = ? AND workspace_id = ? AND expires_at > ?', [digest(token), projectRow.id, projectRow.workspace_id, Date.now()])
-  if (!session) fail(401, 'invalid_session', 'Customer session is invalid or expired.')
-  const person = await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [session.contact_id, projectRow.id, projectRow.workspace_id])
+  const person = await one(
+    'SELECT c.*, s.expires_at AS _session_expires_at FROM support_customer_sessions s JOIN support_contacts c ON c.id = s.contact_id AND c.project_id = s.project_id AND c.workspace_id = s.workspace_id WHERE s.digest = ? AND s.project_id = ? AND s.workspace_id = ? AND s.expires_at > ?',
+    [digest(token), projectRow.id, projectRow.workspace_id, Date.now()],
+  )
   if (!person) fail(401, 'invalid_session', 'Customer session is invalid or expired.')
   return person
 }
@@ -236,17 +244,20 @@ export async function conversations(projectRow: Row, person?: Row, cursor?: stri
 }
 export async function detail(projectRow: Row, id: unknown, person?: Row, beforeMessage?: string | null, options: { limit?: unknown, beforeAttachment?: string | null, attachmentLimit?: unknown } = {}) {
   const row = await conversation(projectRow, id, person)
-  const lastAgentReplyId = person || beforeMessage ? undefined : await latestAgentReplyId(projectRow, row.id)
   const before = historyCursor(beforeMessage), attachmentBefore = historyCursor(options.beforeAttachment)
   // Preserve the existing default for clients that request recent history without a limit.
   const limit = historyLimit(options.limit, 500, 500), attachmentLimit = historyLimit(options.attachmentLimit, 100, 100)
-  const page = await query(`SELECT m.*, u.name AS author_name, u.avatar AS author_avatar FROM support_messages m LEFT JOIN users u ON m.author_type = 'agent' AND m.author_id = u.id WHERE m.workspace_id = ? AND m.project_id = ? AND m.conversation_id = ? AND m.id < ?${person ? " AND m.visibility = 'public' AND m.contact_id = ?" : ''} ORDER BY m.id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, before, ...(person ? [person.id] : []), limit + 1])
+  const [lastAgentReplyId, page, personRow, files, merge, conversationView] = await Promise.all([
+    person || beforeMessage ? Promise.resolve(undefined) : latestAgentReplyId(projectRow, row.id),
+    query(`SELECT m.*, u.name AS author_name, u.avatar AS author_avatar FROM support_messages m LEFT JOIN users u ON m.author_type = 'agent' AND m.author_id = u.id WHERE m.workspace_id = ? AND m.project_id = ? AND m.conversation_id = ? AND m.id < ?${person ? " AND m.visibility = 'public' AND m.contact_id = ?" : ''} ORDER BY m.id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, before, ...(person ? [person.id] : []), limit + 1]),
+    one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [row.contact_id, projectRow.id, projectRow.workspace_id]),
+    query(`SELECT id, file_name, mime_type, bytes, status, visibility FROM support_attachments WHERE workspace_id = ? AND project_id = ? AND conversation_id = ? AND id < ? AND status = 'stored'${person ? " AND (visibility = 'public' OR contact_id = ?)" : ''} ORDER BY id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, attachmentBefore, ...(person ? [person.id] : []), attachmentLimit + 1]),
+    person || beforeMessage || options.beforeAttachment ? Promise.resolve(undefined) : import('./conversation-merge').then(mod => mod.conversationMergeDetails(projectRow, row)),
+    person ? customerConversationSummary(row) : Promise.resolve(summary(row, true)),
+  ])
   const messages = boundedPage(page, limit, customerProjectionLimits.messageBytes, messageView)
-  const personRow = await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [row.contact_id, projectRow.id, projectRow.workspace_id])
-  const files = await query(`SELECT id, file_name, mime_type, bytes, status, visibility FROM support_attachments WHERE workspace_id = ? AND project_id = ? AND conversation_id = ? AND id < ? AND status = 'stored'${person ? " AND (visibility = 'public' OR contact_id = ?)" : ''} ORDER BY id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, attachmentBefore, ...(person ? [person.id] : []), attachmentLimit + 1])
   const attachments = boundedPage(files, attachmentLimit, customerProjectionLimits.attachmentBytes, file => ({ id: String(file.id), fileName: file.file_name, mimeType: file.mime_type, bytes: Number(file.bytes), status: file.status, visibility: file.visibility }))
-  const merge = person || beforeMessage || options.beforeAttachment ? undefined : await (await import('./conversation-merge')).conversationMergeDetails(projectRow, row)
-  return boundedEnvelope({ ...(lastAgentReplyId === undefined ? {} : { lastAgentReplyId }), ...(merge ? { merge } : {}), attachments: attachments.items.reverse(), attachmentsNextCursor: attachments.nextCursor, conversation: person ? await customerConversationSummary(row) : summary(row, true), contact: { id: String(personRow?.id), name: String(personRow?.name), email: String(personRow?.email), externalId: String(personRow?.external_id) }, messages: messages.items.reverse(), messagesNextCursor: messages.nextCursor })
+  return boundedEnvelope({ ...(lastAgentReplyId === undefined ? {} : { lastAgentReplyId }), ...(merge ? { merge } : {}), attachments: attachments.items.reverse(), attachmentsNextCursor: attachments.nextCursor, conversation: conversationView, contact: { id: String(personRow?.id), name: String(personRow?.name), email: String(personRow?.email), externalId: String(personRow?.external_id) }, messages: messages.items.reverse(), messagesNextCursor: messages.nextCursor })
 }
 export async function createConversation(projectRow: Row, identity: Row, input: Row, person?: Row, automation?: { workflowRunId: number, automationDepth: number }, options?: { mediaOnly?: boolean, continuedFrom?: Row }) {
   const scopeId = person ? String(person.id) : text(identity.externalId, 'externalId', 255)

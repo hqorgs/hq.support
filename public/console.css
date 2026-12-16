@@ -3,3 +3,30 @@
 .workflow-detail textarea{width:100%;margin:15px 0;background:#fff;color:#20332f;border:1px solid #d1dcd2;border-radius:8px;padding:13px;line-height:1.8;resize:vertical}.workflow-detail summary{cursor:pointer;font-size:12px;color:#52664f}.workflow-detail>label{display:block;margin-top:15px}.workflow-step{cursor:pointer}.workflow-step:hover{border-color:#126d60}
 
 .editor-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.console-body{background:#fafbf9;color:#20332f}
+.console-topbar-links{display:inline-flex;align-items:center;gap:18px;font-size:12px;font-weight:550;color:#52665f}
+.console-topbar-links a:hover{color:#126d60}
+.metric-cell strong,.wallet-amount,.console-table td{font-variant-numeric:tabular-nums}
+@media (prefers-color-scheme: dark) {
+  .console-body{color-scheme:dark;background:#0f1513;color:#e8f0ed;--line:#24322e;--line-strong:#32443e;--paper:#0f1513;--surface:#161f1c;--surface-soft:#1c2723;--ink:#e8f0ed;--muted:#9eb5ad;--accent:#116f61;--accent-ink:#79dbc8;--accent-soft:#172a25;--accent-border:#2d5147;--dark-btn:#e8f0ed;--dark-btn-hover:#ffffff;--dark-btn-ink:#0f1513}
+  .console-shell{background:#0f1513;color:#e8f0ed}
+  .console-topbar{background:#141d1a;border-bottom-color:#24322e}
+  .console-topbar-links,.console-topbar>a:last-child,.console-heading p,.project-picker,.resource-list>button>span,.resource-list .empty-list,.editor-panel-heading>span,.editor-form label,.field-help,.revision-list article,.console-table th,.metric-cell :is(h2,h3),.metric-cell p,.report-group dt,.capability-note,.workflow-step small,.resource-overview,.ticket-description,.console-help-footer,.spending-controls dt,.workflow-detail summary{color:#9eb5ad}
+  .console-topbar-links a:hover,.console-link,.text-button{color:#79dbc8}
+  .console-nav{background:#121a17;border-bottom-color:#24322e}
+  .console-nav a{color:#9eb5ad}
+  .console-nav a:hover,.console-nav a[aria-current="page"]{background:#1a3029;color:#79dbc8}
+  .resource-list,.editor-panel,.console-table,.metric-cell,.report-group,.wallet-panel,.workflow-step{background:#161f1c;border-color:#24322e;color:#e8f0ed}
+  .editor-panel-heading,.resource-list>button,.revision-list article,.console-table th,.console-table td,.report-group dl>div,.table-scroll,.spending-controls>div{border-color:#24322e}
+  .console-table th,.workflow-preview{background:#131c19}
+  .resource-list>button{color:#e8f0ed}
+  .resource-list>button:hover,.resource-list>button.chosen{background:#1a2b25}
+  .project-picker select,.console-toolbar input,.console-toolbar select,.editor-form input,.editor-form select,.editor-form textarea,.wallet-panel input,.workflow-detail textarea{background:#101715;border-color:#2e413a;color:#e8f0ed}
+  .editor-form input[readonly]{background:#18221e;color:#9eb5ad}
+  .console-notice{background:#172d26;color:#9de8d7}
+  .console-error{background:#38241d;color:#ffc4ae}
+  .console-empty,.console-loading,.capability-note,.workflow-detail pre{background:#16201d;color:#9eb5ad}
+  .console-empty h2{color:#e8f0ed}
+  .status-label{background:#1a3129;color:#8ee6d3!important}
+  .unsaved-label{color:#f3cd7a!important}
+}

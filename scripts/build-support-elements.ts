@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises'
+import { copyFile, readdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { widgetRevision } from './lib/support-elements-artifact'
 
@@ -12,3 +12,10 @@ const manifest = await Bun.file(resolve(output, 'manifest.json')).json()
 const revision = widgetRevision(manifest)
 for (const file of ['bundle.js', 'custom-elements.json'])
   await copyFile(resolve(output, revision, file), resolve(output, file))
+
+// Prune stale hashed widget revisions so dist/ and deploy tarballs stay lean.
+const entries = await readdir(output, { withFileTypes: true })
+for (const entry of entries) {
+  if (entry.isDirectory() && entry.name !== revision)
+    await rm(resolve(output, entry.name), { recursive: true, force: true })
+}

@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Customer satisfaction'
 const pageDescription = 'Configure opt-in Messenger feedback and view project satisfaction totals.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createCustomerSatisfaction } from '../../functions/support/customer-satisfaction'

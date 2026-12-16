@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Teams and routing'
 const pageDescription = 'Manage support teams, project inboxes and explicit routing availability.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createTeamSettings } from '../../functions/support/team-settings'

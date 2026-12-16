@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Tickets'
 const pageDescription = 'Manage typed customer requests, relations and response targets.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createTickets } from '../../functions/support/tickets'

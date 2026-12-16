@@ -1,6 +1,7 @@
 <script server>
 const pageTitle = 'Usage and credit'
 const pageDescription = 'View HQ.support usage allowances and prepaid communications credit.'
+const pageRobots = 'noindex, nofollow'
 </script>
 <script client>
 import { createUsage } from '../../functions/support/usage'

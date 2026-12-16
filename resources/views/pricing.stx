@@ -19,7 +19,53 @@ const pricingSchemaJson = JSON.stringify({
 })
 </script>
 <script client>
+import { connectSiteMessenger, preloadSiteMessenger } from '../functions/support/site-messenger'
+
 const billing = state<'monthly' | 'annual'>('monthly')
+const connecting = state(false)
+const chatUnavailable = state(false)
+const chatOpen = state(false)
+const unread = state(0)
+const connection = new AbortController()
+let messenger: Awaited<ReturnType<typeof connectSiteMessenger>> | undefined
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
+
+async function openChat(event: Event): Promise<void> {
+  if (connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  if (!trigger) return
+  if (messenger) {
+    if (chatOpen()) messenger.close()
+    else messenger.open(trigger)
+    return
+  }
+  chatUnavailable.set(false)
+  connecting.set(true)
+  try {
+    messenger = await connectSiteMessenger(connection.signal, trigger, {
+      onOpened: () => chatOpen.set(true),
+      onClosed: () => chatOpen.set(false),
+      onUnread: count => unread.set(count),
+    })
+    if (!messenger.isOpen()) messenger.open(trigger)
+  }
+  catch {
+    if (!connection.signal.aborted) chatUnavailable.set(true)
+  }
+  finally {
+    connecting.set(false)
+  }
+}
+
+onDestroy(() => {
+  connection.abort()
+  messenger?.shutdown()
+})
 </script>
 @extends('default')
 @section('content')
@@ -111,6 +157,91 @@ const billing = state<'monthly' | 'annual'>('monthly')
     </article>
   </section>
 
+  <section class="pb-16 pt-12 section-line" aria-labelledby="compare-plans-heading">
+    <h2 id="compare-plans-heading" class="mb-3 text-2xl">Compare every option side by side</h2>
+    <p class="mb-6 pricing-note">Self-hosted MIT core and hosted workspaces run the exact same Bun, TypeScript, and PostgreSQL codebase.</p>
+    <div class="compare-table-wrap">
+      <table class="compare-table detail-table">
+        <thead>
+          <tr>
+            <th scope="col">Capability</th>
+            <th scope="col">Self-hosted MIT</th>
+            <th scope="col">Stacks Free</th>
+            <th scope="col">Starter</th>
+            <th scope="col">Growth</th>
+            <th scope="col">Enterprise</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Human agents</th>
+            <td>Unlimited</td>
+            <td>2</td>
+            <td>5</td>
+            <td>15</td>
+            <td>50</td>
+          </tr>
+          <tr>
+            <th scope="row">Conversations / month</th>
+            <td>Unlimited</td>
+            <td>100 (+20% grace)</td>
+            <td>1,000</td>
+            <td>5,000</td>
+            <td>25,000</td>
+          </tr>
+          <tr>
+            <th scope="row">AI handled / month</th>
+            <td>Bring your own key</td>
+            <td>10</td>
+            <td>100</td>
+            <td>500</td>
+            <td>2,500</td>
+          </tr>
+          <tr>
+            <th scope="row">Attachment storage</th>
+            <td>Your disk / S3</td>
+            <td>300 MB (10 MB/file)</td>
+            <td>5 GB (25 MB/file)</td>
+            <td>25 GB (25 MB/file)</td>
+            <td>100 GB (50 MB/file)</td>
+          </tr>
+          <tr>
+            <th scope="row">Projects</th>
+            <td>Unlimited</td>
+            <td>1</td>
+            <td>3</td>
+            <td>10</td>
+            <td>Unlimited</td>
+          </tr>
+          <tr>
+            <th scope="row">5 Shadow DOM elements &amp; strict CSP</th>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">SLA clocks, tickets &amp; workflows</th>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">SSO, SAML 2.0 &amp; SCIM</th>
+            <td>Add-on ($299/mo)</td>
+            <td>Not included</td>
+            <td>Not included</td>
+            <td>Not included</td>
+            <td>Included</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="pb-16 pt-12 section-line">
     <h2 class="mb-3 text-2xl">Channels and attachments</h2>
     <p class="pricing-note">Managed messaging uses a prepaid wallet with a $20 minimum top up. Provider costs are billed at actual cost plus 15%. Voice AI is billed separately at actual cost plus 15%. Automatic top up is off by default. Starter and Growth allow 25 MB per file, Enterprise 50 MB, and the free Stacks tier 10 MB. Channel availability follows the published implementation status.</p>
@@ -143,4 +274,5 @@ const billing = state<'monthly' | 'annual'>('monthly')
     </div>
   </section>
 </div>
+@include('site-chat-launcher')
 @endsection

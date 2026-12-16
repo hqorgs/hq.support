@@ -3,6 +3,55 @@ const pageTitle = 'Help center'
 const pageDescription = 'Set up your HQ.support workspace, configure the five web components, and understand billing and customer sessions.'
 const canonicalPath = '/help'
 </script>
+<script client>
+import type { SiteMessenger } from '../../functions/support/site-messenger'
+import { connectSiteMessenger, preloadSiteMessenger } from '../../functions/support/site-messenger'
+
+const chatOpen = state(false)
+const connecting = state(false)
+const chatUnavailable = state(false)
+const unread = state(0)
+const connection = new AbortController()
+let messenger: SiteMessenger | undefined
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
+
+async function openChat(event: Event): Promise<void> {
+  if (connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  if (!trigger) return
+  if (messenger) {
+    if (chatOpen()) messenger.close()
+    else messenger.open(trigger)
+    return
+  }
+  chatUnavailable.set(false)
+  connecting.set(true)
+  try {
+    messenger = await connectSiteMessenger(connection.signal, trigger, {
+      onOpened: () => chatOpen.set(true),
+      onClosed: () => chatOpen.set(false),
+      onUnread: count => unread.set(count),
+    })
+    if (!messenger.isOpen()) messenger.open(trigger)
+  }
+  catch {
+    if (!connection.signal.aborted) chatUnavailable.set(true)
+  }
+  finally {
+    connecting.set(false)
+  }
+}
+
+onDestroy(() => {
+  connection.abort()
+  messenger?.shutdown()
+})
+</script>
 @extends('default')
 @section('content')
 <div class="mx-auto pb-20 px-6 help-layout">
@@ -40,4 +89,5 @@ const canonicalPath = '/help'
     <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i>
   </a>
 </div>
+@include('site-chat-launcher')
 @endsection

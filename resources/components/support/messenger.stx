@@ -823,7 +823,7 @@ async function send(event: Event) {
           <article class="message" part="message" data-author="{{ ['contact', 'customer'].includes(message.author_type) ? 'customer' : 'support' }}" data-message-id="{{ message.id }}"><div class="message-meta">@if(!['contact', 'customer'].includes(message.author_type) && message.author_avatar)<img class="message-avatar" src="{{ message.author_avatar }}" alt="{{ message.author_name || this.text('support') }}" width="20" height="20" referrerpolicy="no-referrer">@endif<small>{{ ['contact', 'customer'].includes(message.author_type) ? this.text('you') : (message.author_name || this.text('support')) }}</small>@if(this.showTimestamps && message.created_at)<time datetime="{{ message.created_at }}">{{ this.date(message.created_at) }}</time>@endif</div><p dir="auto">{{ message.body }}</p></article>
         @endforeach
       </div>
-      <div class="typing-status" part="typing" role="status" aria-atomic="true">@if(this.typing)<span>{{ this.text('typing') }}</span>@endif</div>
+      <div class="typing-status" part="typing" role="status" aria-atomic="true">@if(this.typing)<span class="typing-pill"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ this.text('typing') }}</span>@endif</div>
       @if(this.notice)
         <p class="notice" role="alert">{{ this.notice }}</p>
       @endif
@@ -840,11 +840,11 @@ async function send(event: Event) {
         <textarea id="support-body" part="textarea" name="body" @input="editDraft" @keydown="handleComposerKeydown" required maxlength="{{ this.effectiveMaxLength() }}" dir="auto" placeholder="{{ this.placeholder || this.text('placeholder') }}" rows="3" :readonly="this.pending" aria-invalid="{{ this.draftRequired ? 'true' : 'false' }}" aria-describedby="support-body-error">{{ this._draft || '' }}</textarea>
         <p id="support-body-error" class="draft-error" role="alert">{{ this.draftRequired ? this.text('messageRequired') : '' }}</p>
         <div class="send-row" part="footer">
-          <span>
+          <span class="footer-meta">
             <span>{{ this.pending || this.hideBranding ? '' : this.text('powered') }}</span>
             <span role="status">{{ this.pending ? (this.sessionToken ? this.text('sending') : this.text('connecting')) : '' }}</span>
           </span>
-          <button id="support-send" part="send-button" type="submit" aria-disabled="{{ this.pending ? 'true' : 'false' }}">{{ this.sendLabel || this.text('send') }}</button>
+          <button id="support-send" part="send-button" type="submit" aria-disabled="{{ this.pending ? 'true' : 'false' }}"><span>{{ this.sendLabel || this.text('send') }}</span><svg class="send-arrow" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 8H13M9 4L13 8L9 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </form>
     </section>
@@ -879,34 +879,41 @@ textarea::placeholder{color:var(--hq-support-muted,#526760);opacity:1}
 .draft-error{color:var(--hq-support-error,#923a25);font-size:12px;overflow-wrap:anywhere}
 .draft-error:not(:empty){margin-top:6px}
 .send-row button[aria-disabled=true]{opacity:.55;cursor:wait}
-.typing-status span{display:block;padding:0 20px 10px;color:var(--hq-support-muted,#526760);font-size:12px}
-:host{display:block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-text,#20332f);--support-accent:var(--hq-support-accent,#126d60)}
+.typing-status{min-height:4px}
+.typing-pill{display:inline-flex;align-items:center;gap:7px;padding:0 20px 10px;color:var(--hq-support-muted,#526760);font-size:12px}
+.typing-dots{display:inline-flex;align-items:center;gap:3px}
+.typing-dots i{width:5px;height:5px;border-radius:999px;background:var(--support-accent);opacity:.45;display:block}
+:host{display:block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-text,#20332f);--support-accent:var(--hq-support-accent,#0f685b)}
 .messenger{width:var(--support-messenger-width,min(392px,calc(100vw - 32px)));max-width:100%;background:var(--hq-support-surface,#fff);color:var(--hq-support-text,#20332f);border:1px solid var(--hq-support-border,#dce5e1);border-radius:var(--hq-support-radius,22px);box-shadow:var(--hq-support-shadow,0 5px 40px rgba(10,32,26,.16),0 1px 4px rgba(10,32,26,.08));overflow:hidden}
 *{box-sizing:border-box}
-header{background:var(--hq-support-secondary-surface,#f0f7f4);padding:var(--hq-support-panel-padding,24px);display:flex;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:1}
-h2{margin:var(--hq-support-heading-margin,14px 0 6px);font-size:24px;letter-spacing:-.7px;line-height:1.2}
+header{background:var(--hq-support-secondary-surface,#f0f7f4);padding:var(--hq-support-panel-padding,22px 24px);display:flex;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--hq-support-border,#e2ebe6)}
+h2{margin:var(--hq-support-heading-margin,12px 0 5px);font-size:23px;letter-spacing:-.7px;line-height:1.18}
 p{line-height:1.5;font-size:14px;margin:0}
-header p{color:var(--hq-support-muted,#526760)}
-.close{align-self:flex-start;width:var(--hq-support-control-height,32px);height:var(--hq-support-control-height,32px);flex:none;background:transparent;color:var(--hq-support-muted,#526760);border:0;font-size:25px;border-radius:8px;cursor:pointer}
-.messages{min-height:var(--support-history-height,220px);max-height:340px;overflow:auto;padding:var(--hq-support-panel-padding,20px)}
-.welcome{padding:26px 6px;color:var(--hq-support-muted,#526760)}
-.welcome strong{color:var(--hq-support-text,#263c34);font-size:14px}
-.welcome p{margin-top:9px}
-.message{background:var(--hq-support-secondary-surface,#f3f6f4);padding:12px 14px;border-radius:12px;margin:0 0 12px}
-.message[data-author="customer"]{border-inline-start:3px solid var(--support-accent)}
-.message small{font-size:11px;color:var(--hq-support-muted,#536d62);font-weight:650}
-.message p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}
-form{padding:var(--hq-support-panel-padding,16px 20px);border-top:1px solid var(--hq-support-border,#e5ebe7)}
-label{display:block;font-size:12px;font-weight:600;margin-bottom:8px}
-textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:10px;padding:12px;resize:vertical;min-height:80px;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff)}
-.send-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-.send-row span{font-size:10px;color:var(--hq-support-muted,#62736c)}
-button[type=submit]{font:inherit;background:var(--support-accent);color:var(--hq-support-accent-text,#fff);border:0;border-radius:8px;min-height:var(--hq-support-control-height,0);padding:10px 13px;font-size:12px;font-weight:650;cursor:pointer}
+header p{color:var(--hq-support-muted,#4a5d56);font-size:13.5px}
+.close{align-self:flex-start;width:var(--hq-support-control-height,32px);height:var(--hq-support-control-height,32px);flex:none;background:transparent;color:var(--hq-support-muted,#4a5d56);border:0;font-size:24px;border-radius:8px;cursor:pointer;display:grid;place-items:center}
+.close:hover{background:rgba(15,104,91,.09);color:var(--hq-support-text,#172925)}
+.messages{min-height:var(--support-history-height,220px);max-height:340px;overflow:auto;padding:var(--hq-support-panel-padding,18px 20px);display:flex;flex-direction:column;gap:10px}
+.welcome{padding:18px 4px;color:var(--hq-support-muted,#4a5d56)}
+.welcome strong{color:var(--hq-support-text,#1b2f29);font-size:14.5px}
+.welcome p{margin-top:7px;font-size:13.5px;line-height:1.6}
+.message{background:var(--hq-support-secondary-surface,#f1f6f3);padding:11px 14px;border-radius:16px 16px 16px 4px;max-width:88%;align-self:flex-start}
+.message[data-author="customer"]{background:var(--support-accent);color:var(--hq-support-accent-text,#fff);border-radius:16px 16px 4px 16px;align-self:flex-end}
+.message small{font-size:11px;color:var(--hq-support-muted,#4e665d);font-weight:650}
+.message[data-author="customer"] small,.message[data-author="customer"] time{color:rgba(255,255,255,.82)}
+.message p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px;font-size:13.5px}
+form{padding:var(--hq-support-panel-padding,14px 20px 16px);border-top:1px solid var(--hq-support-border,#e5ebe7)}
+label{display:block;font-size:12px;font-weight:600;margin-bottom:7px}
+textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--hq-support-control-border,#cddbd3);border-radius:12px;padding:11px 13px;resize:vertical;min-height:76px;color:var(--hq-support-text,#20332f);background:var(--hq-support-input-surface,#fff)}
+textarea:focus{border-color:var(--support-accent)}
+.send-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.send-row .footer-meta{font-size:10.5px;color:var(--hq-support-muted,#586c64)}
+button[type=submit]{font:inherit;background:var(--support-accent);color:var(--hq-support-accent-text,#fff);border:0;border-radius:10px;min-height:var(--hq-support-control-height,36px);padding:8px 14px;font-size:12.5px;font-weight:620;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.send-arrow{width:14px;height:14px;display:block;flex-shrink:0}
 button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,textarea:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
 .delivery-notice{padding:12px 20px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-secondary-surface,#e8f5ef);font-size:12px}
 .notice{padding:12px 20px;color:#923a25;background:#fff4ee;font-size:12px}
-@media(prefers-reduced-motion:no-preference){@keyframes hq-msg-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}.message{animation:hq-msg-in 220ms cubic-bezier(.23,1,.32,1) both}button{transition:background-color .16s cubic-bezier(.33,0,0,1),border-color .16s ease,transform .14s cubic-bezier(.45,0,.2,1),opacity .16s ease}button:hover{opacity:.92}button:active{transform:scale(.96)}}
+@media(prefers-reduced-motion:no-preference){@keyframes hq-msg-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes hq-typing-bounce{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}.message{animation:hq-msg-in 220ms cubic-bezier(.23,1,.32,1) both}.typing-dots i:nth-child(1){animation:hq-typing-bounce 1.2s ease-in-out infinite}.typing-dots i:nth-child(2){animation:hq-typing-bounce 1.2s ease-in-out .16s infinite}.typing-dots i:nth-child(3){animation:hq-typing-bounce 1.2s ease-in-out .32s infinite}button{transition:background-color .16s cubic-bezier(.33,0,0,1),border-color .16s ease,transform .14s cubic-bezier(.45,0,.2,1),opacity .16s ease}button:hover{opacity:.92}button:active{transform:scale(.96)}}
 .csat-form fieldset{border:0;margin:0;padding:0;min-width:0}
 .csat-form legend{font-size:15px;font-weight:650;line-height:1.5;margin-bottom:8px}
 .csat-help{font-size:11px;color:var(--hq-support-muted,#526760);margin:7px 0 12px}
@@ -936,9 +943,11 @@ input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-of
   border-color:var(--support-dark-border);
   box-shadow:var(--hq-support-shadow,0 18px 62px #0b121165);
 }
-.messenger[data-theme="dark"] header,.messenger[data-theme="dark"] .message,.messenger[data-theme="dark"] .csat-answer{background:var(--hq-support-secondary-surface,#26312e)}
+.messenger[data-theme="dark"] header,.messenger[data-theme="dark"] .message:not([data-author="customer"]),.messenger[data-theme="dark"] .csat-answer{background:var(--hq-support-secondary-surface,#26312e)}
+.messenger[data-theme="dark"] header{border-bottom-color:var(--support-dark-border)}
+.messenger[data-theme="dark"] .close:hover{background:rgba(131,217,199,.12);color:var(--hq-support-text,#e5edeb)}
 .messenger[data-theme="dark"] .team-avatar,.messenger[data-theme="dark"] .team-online-dot{border-color:var(--hq-support-secondary-surface,#26312e)}
-.messenger[data-theme="dark"] header p,.messenger[data-theme="dark"] .close,.messenger[data-theme="dark"] .welcome,.messenger[data-theme="dark"] .message small,.messenger[data-theme="dark"] .message time,.messenger[data-theme="dark"] .send-row span,.messenger[data-theme="dark"] .csat-help,.messenger[data-theme="dark"] .typing-status span{color:var(--support-dark-muted)}
+.messenger[data-theme="dark"] header p,.messenger[data-theme="dark"] .close,.messenger[data-theme="dark"] .welcome,.messenger[data-theme="dark"] .message:not([data-author="customer"]) small,.messenger[data-theme="dark"] .message:not([data-author="customer"]) time,.messenger[data-theme="dark"] .send-row span,.messenger[data-theme="dark"] .csat-help,.messenger[data-theme="dark"] .typing-pill{color:var(--support-dark-muted)}
 .messenger[data-theme="dark"] .brand,.messenger[data-theme="dark"] .delivery-notice,.messenger[data-theme="dark"] .csat-review,.messenger[data-theme="dark"] .history-actions button{color:var(--support-dark-highlight)}
 .messenger[data-theme="dark"] .history-actions button:hover,.messenger[data-theme="dark"] .history-actions button:focus-visible{background:var(--hq-support-secondary-surface,#26312e)}
 .messenger[data-theme="dark"] .welcome strong{color:var(--hq-support-text,#e5edeb)}
@@ -962,13 +971,20 @@ input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-of
     border-color: var(--support-dark-border);
     box-shadow: var(--hq-support-shadow,0 18px 62px #0b121165);
   }
-  .messenger:not([data-theme="light"]) header, .messenger:not([data-theme="light"]) .message, .messenger:not([data-theme="light"]) .csat-answer {
+  .messenger:not([data-theme="light"]) header, .messenger:not([data-theme="light"]) .message:not([data-author="customer"]), .messenger:not([data-theme="light"]) .csat-answer {
     background: var(--hq-support-secondary-surface,#26312e);
+  }
+  .messenger:not([data-theme="light"]) header {
+    border-bottom-color: var(--support-dark-border);
+  }
+  .messenger:not([data-theme="light"]) .close:hover {
+    background: rgba(131,217,199,.12);
+    color: var(--hq-support-text,#e5edeb);
   }
   .messenger:not([data-theme="light"]) .team-avatar, .messenger:not([data-theme="light"]) .team-online-dot {
     border-color: var(--hq-support-secondary-surface,#26312e);
   }
-  .messenger:not([data-theme="light"]) header p, .messenger:not([data-theme="light"]) .close, .messenger:not([data-theme="light"]) .welcome, .messenger:not([data-theme="light"]) .message small, .messenger:not([data-theme="light"]) .message time, .messenger:not([data-theme="light"]) .send-row span, .messenger:not([data-theme="light"]) .csat-help, .messenger:not([data-theme="light"]) .typing-status span {
+  .messenger:not([data-theme="light"]) header p, .messenger:not([data-theme="light"]) .close, .messenger:not([data-theme="light"]) .welcome, .messenger:not([data-theme="light"]) .message:not([data-author="customer"]) small, .messenger:not([data-theme="light"]) .message:not([data-author="customer"]) time, .messenger:not([data-theme="light"]) .send-row span, .messenger:not([data-theme="light"]) .csat-help, .messenger:not([data-theme="light"]) .typing-pill {
     color: var(--support-dark-muted);
   }
   .messenger:not([data-theme="light"]) .brand, .messenger:not([data-theme="light"]) .delivery-notice, .messenger:not([data-theme="light"]) .csat-review, .messenger:not([data-theme="light"]) .history-actions button {

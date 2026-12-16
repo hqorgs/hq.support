@@ -14,12 +14,7 @@
         @include('brand-mark')
         <span class="wordmark-text">hq<span class="wordmark-dot">.</span><span class="muted">support</span></span>
       </a>
-      <nav class="flex gap-7 items-center" aria-label="Main navigation">
-        <a href="/#components">Web components</a>
-        <a href="/pricing">Pricing</a>
-        <a href="/help">Help center</a>
-        <a class="source-nav" href="https://github.com/hqorgs/hq.support">Source</a>
-      </nav>
+      @include('site-nav')
       <div class="flex gap-3 items-center site-header-actions">
         <a class="header-signin" href="/login">Sign in</a>
         <a class="button button-dark" href="/app">Open inbox <i aria-hidden="true" class="i-hugeicons-arrow-up-right-01"></i></a>

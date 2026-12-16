@@ -12,8 +12,86 @@ const breadcrumbJson = JSON.stringify({
   ],
 })
 </script>
+<script client>
+import type { SiteMessenger } from '../../functions/support/site-messenger'
+import { connectSiteMessenger, preloadSiteMessenger } from '../../functions/support/site-messenger'
+
+const chatOpen = state(false)
+const connecting = state(false)
+const chatUnavailable = state(false)
+const unread = state(0)
+const connection = new AbortController()
+let messenger: SiteMessenger | undefined
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
+
+async function openChat(event: Event): Promise<void> {
+  if (connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  if (!trigger) return
+  if (messenger) {
+    if (chatOpen()) messenger.close()
+    else messenger.open(trigger)
+    return
+  }
+  chatUnavailable.set(false)
+  connecting.set(true)
+  try {
+    messenger = await connectSiteMessenger(connection.signal, trigger, {
+      onOpened: () => chatOpen.set(true),
+      onClosed: () => chatOpen.set(false),
+      onUnread: count => unread.set(count),
+    })
+    if (!messenger.isOpen()) messenger.open(trigger)
+  }
+  catch {
+    if (!connection.signal.aborted) chatUnavailable.set(true)
+  }
+  finally {
+    connecting.set(false)
+  }
+}
+
+onDestroy(() => {
+  connection.abort()
+  messenger?.shutdown()
+})
+</script>
 @extends('default')
 @section('content')
 <script type="application/ld+json">{!! breadcrumbJson !!}</script>
-<div class="mx-auto px-6 help-layout"><header class="page-heading"><a href="/help" class="text-xs muted">Help center / Guide</a><h1 class="mt-6">Start with a workspace</h1><p>Your workspace keeps your team, projects, and conversations together.</p></header><article class="article-prose"><h2>Sign in to HQ.support</h2><p>Use your account to <a href="/login">sign in</a>, then open the inbox. New customers start with a 14 day trial. If you have no workspace, the inbox guides you through creating one.</p><h2>Find your conversations</h2><p>The left pane holds your conversation list. Select a conversation to read its history, reply to the customer, or add an internal note. Customer context stays beside the thread.</p><h2>Keep notes private</h2><p>Choose Internal note in the composer to leave context for your team. A reply marked Public is delivered to the customer conversation. Review the mode before sending.</p><h2>Check implementation status</h2><p>HQ.support is under active development. The repository records what is complete, partial, and planned. Do not rely on a planned channel until its acceptance checks pass.</p></article></div>
+<div class="mx-auto px-6 help-layout">
+  <header class="page-heading">
+    <a href="/help" class="text-xs muted">Help center / Guide</a>
+    <h1 class="mt-6">Start with a workspace</h1>
+    <p>Your workspace keeps your team, projects, and conversations together.</p>
+  </header>
+  <article class="article-prose">
+    <h2>Sign in to HQ.support</h2>
+    <p>Use your account to <a href="/login">sign in</a>, then open the inbox. New customers start with a 14 day trial. If you have no workspace, the inbox guides you through creating one.</p>
+    <h2>Find your conversations</h2>
+    <p>The left pane holds your conversation list. Select a conversation to read its history, reply to the customer, or add an internal note. Customer context stays beside the thread.</p>
+    <h2>Keep notes private</h2>
+    <p>Choose Internal note in the composer to leave context for your team. A reply marked Public is delivered to the customer conversation. Review the mode before sending.</p>
+    <h2>Check implementation status</h2>
+    <p>HQ.support is under active development. The repository records what is complete, partial, and planned. Do not rely on a planned channel until its acceptance checks pass.</p>
+  </article>
+  <nav class="guide-nav" aria-label="Guide navigation">
+    <a href="/help" class="guide-nav-card">
+      <span class="guide-nav-kicker"><i class="i-hugeicons-arrow-left-02" aria-hidden="true"></i> All guides</span>
+      <span class="guide-nav-title">Help center</span>
+      <span class="guide-nav-desc">Browse workspace, widget, and Stacks guides.</span>
+    </a>
+    <a href="/help/messenger" class="guide-nav-card guide-nav-card-next">
+      <span class="guide-nav-kicker">Next guide <i class="i-hugeicons-arrow-right-02" aria-hidden="true"></i></span>
+      <span class="guide-nav-title">Configure the web components</span>
+      <span class="guide-nav-desc">Embed all five Shadow DOM elements and themes.</span>
+    </a>
+  </nav>
+</div>
+@include('site-chat-launcher')
 @endsection

@@ -84,6 +84,7 @@ export interface SupportBootOptions {
   launcherLabel?: string
   externalLauncher?: HTMLElement
   resumeAnonymousSession?: boolean
+  openImmediately?: boolean
   appearance?: SupportAppearanceOptions
   launcher?: SupportLauncherOptions
   copy?: SupportCopyOptions
@@ -382,15 +383,18 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     // Customer identity goes straight to the method. It is never serialized into markup.
     const connection = { url: api.href.replace(/\/$/, ''), project: options.project, locale, theme }
     const resume = options.resumeAnonymousSession && !options.sessionToken
+    let saved: string | undefined
+    const key = `hq-support:anonymous:${api.href}:${options.project}`
+    if (resume) {
+      try { saved = sessionStorage.getItem(key) ?? undefined } catch { /* Storage is optional. */ }
+    }
+    if (options.openImmediately && !saved) openMessenger?.(options.externalLauncher)
     try {
       if (!resume) {
         await instance.boot({ ...connection, token: options.sessionToken })
-        if (current === generation && options.behavior?.autoOpen) openMessenger?.()
+        if (current === generation && options.behavior?.autoOpen && !instance.opened) openMessenger?.()
         return
       }
-      const key = `hq-support:anonymous:${api.href}:${options.project}`
-      let saved: string | undefined
-      try { saved = sessionStorage.getItem(key) ?? undefined } catch { /* Storage is optional. */ }
       try {
         await instance.boot({ ...connection, token: saved })
       }
@@ -402,10 +406,14 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
       if (current === generation && instance.sessionToken) {
         try { sessionStorage.setItem(key, instance.sessionToken) } catch { /* Storage is optional. */ }
       }
-      if (current === generation && options.behavior?.autoOpen) openMessenger?.()
+      if (current === generation && options.behavior?.autoOpen && !instance.opened) openMessenger?.()
     }
     catch (error) {
-      if (current === generation) shutdown()
+      if (current === generation) {
+        const wasOpened = instance.opened
+        shutdown()
+        if (wasOpened) events.dispatchEvent(new CustomEvent('closed', { detail: {} }))
+      }
       throw error
     }
   }

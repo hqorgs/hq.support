@@ -2,11 +2,19 @@ import type { SupportTeamMember } from './loader'
 
 type LoaderModule = typeof import('./loader')
 type SupportController = ReturnType<LoaderModule['createSupport']>
+export type SiteMessenger = SupportController
 
 interface SiteMessengerConfig {
   project: string | null
+  anonymousEnabled?: boolean
   team?: SupportTeamMember[]
   entrypoint?: string
+}
+
+interface ConnectSiteOptions {
+  onOpened?: () => void
+  onClosed?: () => void
+  onUnread?: (count: number) => void
 }
 
 const DEFAULT_HQ_TEAM: SupportTeamMember[] = [
@@ -24,6 +32,7 @@ const DEFAULT_HQ_TEAM: SupportTeamMember[] = [
 
 let loaderModulePromise: Promise<LoaderModule> | undefined
 let prefetchedConfigPromise: Promise<SiteMessengerConfig> | undefined
+let prefetchedAt = 0
 let avatarsWarmed = false
 
 function warmAvatars(team: SupportTeamMember[]): void {
@@ -86,11 +95,13 @@ export function preloadSiteMessenger(launcher?: HTMLElement): void {
     void import(new URL(bundle, location.origin).href).catch(() => {})
   void loadSupportModule(entry).catch(() => {})
   warmAvatars(DEFAULT_HQ_TEAM)
-  if (!prefetchedConfigPromise) {
+  const fresh = prefetchedConfigPromise && (Date.now() - prefetchedAt) < 15000
+  if (!fresh) {
+    prefetchedAt = Date.now()
     prefetchedConfigPromise = fetchSiteConfig()
       .then((config) => {
         if (config.team?.length) warmAvatars(config.team)
-        if (!config.project) prefetchedConfigPromise = undefined
+        if (!config.project || !config.anonymousEnabled) prefetchedConfigPromise = undefined
         return config
       })
       .catch(() => {
@@ -101,15 +112,20 @@ export function preloadSiteMessenger(launcher?: HTMLElement): void {
 }
 
 /** Load the same hosted Messenger that customers embed on their own sites. */
-export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HTMLElement): Promise<SupportController> {
+export async function connectSiteMessenger(
+  pageSignal: AbortSignal,
+  launcher: HTMLElement,
+  callbacks: ConnectSiteOptions = {},
+): Promise<SupportController> {
   const signal = AbortSignal.any([pageSignal, AbortSignal.timeout(15000)])
   const entry = launcher.dataset?.widgetEntry
   const bundle = launcher.dataset?.widgetBundle
   if (bundle && bundle.startsWith('/widgets/'))
     void import(new URL(bundle, location.origin).href).catch(() => {})
 
-  const configTask = prefetchedConfigPromise
-    ? prefetchedConfigPromise.then(cached => (cached.project ? cached : fetchSiteConfig(signal)))
+  const fresh = prefetchedConfigPromise && (Date.now() - prefetchedAt) < 15000
+  const configTask = fresh
+    ? prefetchedConfigPromise!.then(cached => (cached.project && cached.anonymousEnabled ? cached : fetchSiteConfig(signal)))
     : fetchSiteConfig(signal)
   const moduleTask = loadSupportModule(entry)
 
@@ -124,6 +140,12 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
   warmAvatars(team)
 
   const support = loader.createSupport()
+  if (callbacks.onOpened) support.on('opened', callbacks.onOpened)
+  if (callbacks.onClosed) support.on('closed', callbacks.onClosed)
+  if (callbacks.onUnread) {
+    support.on('unread', event => callbacks.onUnread!(Number((event as CustomEvent).detail?.count || 0)))
+  }
+
   const shutdown = () => support.shutdown()
   signal.addEventListener('abort', shutdown, { once: true })
   try {
@@ -131,6 +153,7 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
       project: data.project,
       externalLauncher: launcher,
       resumeAnonymousSession: true,
+      openImmediately: Boolean(data.anonymousEnabled),
       team,
       copy: {
         brandName: 'hq.support',
@@ -149,6 +172,7 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
     return support
   }
   catch (error) {
+    prefetchedConfigPromise = undefined
     shutdown()
     throw error
   }

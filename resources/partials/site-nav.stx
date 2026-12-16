@@ -1,0 +1,12 @@
+<script server>
+interface InheritedContext {
+  canonicalPath?: string
+}
+const activePath = typeof canonicalPath !== 'undefined' && canonicalPath ? String(canonicalPath) : ''
+</script>
+<nav class="flex gap-7 items-center" aria-label="Main navigation">
+  <a href="/#components">Web components</a>
+  <a href="/pricing" @if(activePath === '/pricing')aria-current="page"@endif>Pricing</a>
+  <a href="/help" @if(activePath.startsWith('/help'))aria-current="page"@endif>Help center</a>
+  <a class="source-nav" href="https://github.com/hqorgs/hq.support">Source</a>
+</nav>

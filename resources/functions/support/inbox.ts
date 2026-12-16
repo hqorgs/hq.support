@@ -12,7 +12,7 @@ import { createSavedReplyList } from './saved-replies'
 interface Project { id: string | number, public_id: string, name: string, workspace_id: string | number }
 interface Conversation { id: string | number, subject: string, status: string, channel?: string, customer_id?: string | number, updated_at?: string, unread_count?: number, assignee_id?: string | number, team_id?: string | number, inbox_id?: string | number, routing_reason?: string, resolved_at?: number, snoozed_until?: number | null, continued_from_id?: string | null, continuation_id?: string | null }
 interface ReplyImage { file: File, key: string, id?: string }
-interface Message { id: string | number, body: string, visibility: string, author_type: string, created_at: string }
+interface Message { id: string | number, body: string, visibility: string, author_type: string, author_name?: string, author_avatar?: string, created_at: string }
 interface Contact { id?: string | number, name?: string, email?: string, company?: string }
 interface ThreadAttachment { id: string, fileName: string }
 interface MergeLink { id: string, primaryId: string, secondaryId: string }

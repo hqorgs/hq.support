@@ -275,7 +275,7 @@ function open(): void {
   this.emit('unread', { count: 0 })
   this.emit('opened', {})
   this.emitState()
-  if (!this.sessionToken && !this.pending) this.boot().catch(() => {})
+  if (!this.sessionToken && !this.pending && this.projectId) this.boot().catch(() => {})
 }
 async function openConversation(id: string): Promise<void> {
   if (!this.sessionToken || !/^[1-9]\d*$/.test(id)) throw new Error('A customer session and conversation ID are required.')

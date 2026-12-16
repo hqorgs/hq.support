@@ -29,18 +29,18 @@ catch {
 }
 </script>
 <div class="site-chat-launcher">
-  <p :if="chatUnavailable?.()" class="site-chat-status" role="status">Chat is unavailable right now. <a href="/help">Visit the help center</a>.</p>
+  <p :if="chatUnavailable && chatUnavailable()" class="site-chat-status" role="status">Chat is unavailable right now. <a href="/help">Visit the help center</a>.</p>
   <button type="button" id="site-chat" class="site-chat-button"
     data-widget-entry="{{ widgetEntrypoint }}"
     data-widget-bundle="{{ widgetBundle }}"
-    @pointerenter="warmChat?.($event)"
-    @pointerdown="warmChat?.($event)"
-    @focus="warmChat?.($event)"
-    @touchstart="warmChat?.($event)"
-    @click="openChat?.($event)"
+    @pointerenter="warmChat && warmChat($event)"
+    @pointerdown="warmChat && warmChat($event)"
+    @focus="warmChat && warmChat($event)"
+    @touchstart="warmChat && warmChat($event)"
+    @click="openChat && openChat($event)"
     aria-haspopup="dialog"
-    :aria-label="connecting?.() ? 'Connecting to support chat' : chatOpen?.() ? 'Close support chat' : (unread?.() ?? 0) > 0 ? 'Open support chat, ' + (unread?.() ?? 0) + ' unread messages' : 'Open support chat'"
-    :aria-expanded="chatOpen?.() ? 'true' : 'false'" :aria-disabled="connecting?.()">
+    :aria-label="(connecting && connecting()) ? 'Connecting to support chat' : (chatOpen && chatOpen()) ? 'Close support chat' : (unread ? unread() : 0) > 0 ? 'Open support chat, ' + (unread ? unread() : 0) + ' unread messages' : 'Open support chat'"
+    :aria-expanded="(chatOpen && chatOpen()) ? 'true' : 'false'" :aria-disabled="connecting ? connecting() : false">
     <span class="site-chat-icon site-chat-icon-open" aria-hidden="true">
       <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
         <path fill-rule="evenodd" clip-rule="evenodd" d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6ZM20.6 20.5C18.89 20.5 17.5 21.89 17.5 23.6C17.5 25.31 18.89 26.7 20.6 26.7H43.4C45.11 26.7 46.5 25.31 46.5 23.6C46.5 21.89 45.11 20.5 43.4 20.5H20.6ZM20.6 31.3C18.89 31.3 17.5 32.69 17.5 34.4C17.5 36.11 18.89 37.5 20.6 37.5H31.4C33.11 37.5 34.5 36.11 34.5 34.4C34.5 32.69 33.11 31.3 31.4 31.3H20.6ZM38.6 34.4C38.6 32.25 40.35 30.5 42.5 30.5C44.65 30.5 46.4 32.25 46.4 34.4C46.4 36.55 44.65 38.3 42.5 38.3C40.35 38.3 38.6 36.55 38.6 34.4Z" fill="currentColor"/>
@@ -49,6 +49,6 @@ catch {
     <span class="site-chat-icon site-chat-icon-close" aria-hidden="true">
       <i class="i-hugeicons-arrow-down-01" aria-hidden="true"></i>
     </span>
-    <span :if="(unread?.() ?? 0) > 0" class="site-chat-unread" aria-hidden="true">{{ unread?.() ?? 0 }}</span>
+    <span :if="(unread ? unread() : 0) > 0" class="site-chat-unread" aria-hidden="true">{{ unread ? unread() : 0 }}</span>
   </button>
 </div>

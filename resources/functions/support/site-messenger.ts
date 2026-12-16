@@ -1,13 +1,38 @@
+import type { SupportTeamMember } from './loader'
+
 type SupportController = ReturnType<typeof import('./loader').createSupport>
+
+const DEFAULT_HQ_TEAM: SupportTeamMember[] = [
+  {
+    name: 'Chris Breuer',
+    avatar: 'https://avatars.githubusercontent.com/u/6228425?v=4&s=96',
+    role: 'owner',
+  },
+  {
+    name: 'Glenn Michael Torregosa',
+    avatar: 'https://avatars.githubusercontent.com/u/29087513?v=4&s=96',
+    role: 'admin',
+  },
+]
+
+function formatTeamSubtitle(team: SupportTeamMember[]): string {
+  const firstNames = team.map(member => member.name.split(/\s+/)[0]).filter(Boolean)
+  if (firstNames.length >= 2)
+    return `Chat with ${firstNames[0]} & ${firstNames[1]} from the HQ.support team.`
+  if (firstNames.length === 1)
+    return `Chat with ${firstNames[0]} from the HQ.support team.`
+  return 'Chat with the HQ.support team.'
+}
 
 /** Load the same hosted Messenger that customers embed on their own sites. */
 export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HTMLElement): Promise<SupportController> {
   const signal = AbortSignal.any([pageSignal, AbortSignal.timeout(15000)])
   const response = await fetch('/api/support/site-messenger', { cache: 'no-store', credentials: 'omit', signal })
   if (!response.ok) throw new Error('Support chat could not connect.')
-  const { project } = await response.json() as { project: string | null }
-  if (!project) throw new Error('Support chat is unavailable.')
+  const data = await response.json() as { project: string | null, team?: SupportTeamMember[] }
+  if (!data.project) throw new Error('Support chat is unavailable.')
 
+  const team = Array.isArray(data.team) && data.team.length > 0 ? data.team : DEFAULT_HQ_TEAM
   const entrypoint = new URL('/support.js', location.origin).href
   const { createSupport } = await import(entrypoint) as typeof import('./loader')
   signal.throwIfAborted()
@@ -15,7 +40,24 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
   const shutdown = () => support.shutdown()
   signal.addEventListener('abort', shutdown, { once: true })
   try {
-    await support.boot({ project, externalLauncher: launcher, resumeAnonymousSession: true })
+    await support.boot({
+      project: data.project,
+      externalLauncher: launcher,
+      resumeAnonymousSession: true,
+      team,
+      copy: {
+        brandName: 'hq.support',
+        heading: 'Hi there',
+        subtitle: formatTeamSubtitle(team),
+        welcomeTitle: 'Ask Chris & Glenn anything',
+        welcomeMessage: 'Questions about self-hosting, Shadow DOM web components, or Stacks? Send a message and we will jump right in.',
+        placeholder: 'Ask Chris & Glenn a question...',
+      },
+      behavior: {
+        submitOnEnter: true,
+        quickReplies: ['Self-hosting setup', 'Web components API', 'Stacks free tier'],
+      },
+    })
     signal.throwIfAborted()
     return support
   }

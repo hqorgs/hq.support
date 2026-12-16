@@ -43,6 +43,12 @@ export interface SupportLauncherOptions {
   hidden?: boolean
 }
 
+export interface SupportTeamMember {
+  name: string
+  avatar?: string
+  role?: string
+}
+
 export interface SupportCopyOptions {
   brandName?: string
   heading?: string
@@ -82,6 +88,7 @@ export interface SupportBootOptions {
   launcher?: SupportLauncherOptions
   copy?: SupportCopyOptions
   behavior?: SupportBehaviorOptions
+  team?: SupportTeamMember[]
 }
 
 export interface SupportUpdateOptions {
@@ -93,6 +100,7 @@ export interface SupportUpdateOptions {
   launcher?: SupportLauncherOptions
   copy?: SupportCopyOptions
   behavior?: SupportBehaviorOptions
+  team?: SupportTeamMember[]
 }
 
 export interface SupportControllerOptions {
@@ -209,10 +217,11 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     unreadCount = 0
   }
 
-  function applyMessengerOptions(instance: MessengerElement, options: { theme?: SupportTheme, copy?: SupportCopyOptions, behavior?: SupportBehaviorOptions }) {
+  function applyMessengerOptions(instance: MessengerElement, options: { theme?: SupportTheme, copy?: SupportCopyOptions, behavior?: SupportBehaviorOptions, team?: SupportTeamMember[] }) {
     const config: Record<string, unknown> = {}
     if (options.theme !== undefined) config.theme = normalizeTheme(options.theme)
     if (options.copy) Object.assign(config, options.copy)
+    if (options.team !== undefined) config.team = options.team
     if (options.behavior) {
       const { autoOpen: _autoOpen, closeOnEscape: esc, ...rest } = options.behavior
       if (esc !== undefined) closeOnEscape = Boolean(esc)
@@ -267,13 +276,16 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     const style = document.createElement('style')
     if (options.nonce) style.nonce = options.nonce
     style.textContent = supportLayoutCss
+    const backdrop = document.createElement('div')
+    backdrop.className = 'backdrop'
+    backdrop.setAttribute('aria-hidden', 'true')
     const panel = document.createElement('div')
     panel.className = 'panel'
     const instance = document.createElement('hq-support-messenger') as MessengerElement
     const button = options.externalLauncher ? undefined : document.createElement('hq-support-launcher') as LauncherElement
-    applyMessengerOptions(instance, { theme, copy: options.copy, behavior: options.behavior })
+    applyMessengerOptions(instance, { theme, copy: options.copy, behavior: options.behavior, team: options.team })
     panel.append(instance)
-    root.append(style, panel)
+    root.append(style, backdrop, panel)
     if (button) {
       const explicitLabel = options.launcher?.label ?? options.launcherLabel
       updateLauncherLocale = language => button.setLocale(language, explicitLabel)
@@ -294,17 +306,22 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
           instance.shadowRoot?.querySelector<HTMLElement>('#support-close')?.focus({ preventScroll: true })
       })
     }
-    const open = () => openMessenger?.()
+    const toggleFromLauncher = () => {
+      if (instance.opened) instance.close()
+      else openMessenger?.()
+    }
     const unread = (event: Event) => {
       unreadCount = Number((event as CustomEvent).detail?.count || 0)
       if (button) button.unread = unreadCount
     }
     const show = () => {
+      backdrop.setAttribute('data-open', '')
       panel.setAttribute('data-open', '')
       if (button) button.expanded = true
     }
     const restoreFocus = () => {
       focusRequest++
+      backdrop.removeAttribute('data-open')
       panel.removeAttribute('data-open')
       if (button) button.expanded = false
       if (opener) (opener.isConnected ? opener : focusTarget())?.focus({ preventScroll: true })
@@ -315,13 +332,13 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
       event.stopPropagation()
       instance.close()
     }
-    button?.addEventListener('opened', open)
+    button?.addEventListener('opened', toggleFromLauncher)
     instance.addEventListener('unread', unread)
     instance.addEventListener('opened', show)
     instance.addEventListener('closed', restoreFocus)
     instance.addEventListener('keydown', onKey)
     cleanups.push(
-      () => button?.removeEventListener('opened', open),
+      () => button?.removeEventListener('opened', toggleFromLauncher),
       () => instance.removeEventListener('unread', unread),
       () => instance.removeEventListener('opened', show),
       () => instance.removeEventListener('closed', restoreFocus),
@@ -432,7 +449,7 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
       else host.removeAttribute('data-position')
     }
     if (options.appearance && host) applyAppearanceVars(host, options.appearance)
-    applyMessengerOptions(instance, { theme, copy: options.copy, behavior: options.behavior })
+    applyMessengerOptions(instance, { theme, copy: options.copy, behavior: options.behavior, team: options.team })
     applyLauncherOptions(launcherButton, { theme, launcher: options.launcher })
     if (options.sessionToken !== undefined || locale !== undefined || theme !== undefined) {
       await instance.update({ token: options.sessionToken, locale, theme })

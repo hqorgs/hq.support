@@ -1,5 +1,5 @@
 <script component type="application/json">
-{"tag":"hq-support-messenger","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"opened":{"type":"boolean","default":false},"typing":{"type":"boolean","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"draftRequired":{"type":"boolean","attribute":false,"reflect":false},"deliveryNotice":{"type":"string","attribute":false,"reflect":false},"attachments":{"type":"array","attribute":false,"reflect":false},"thread":{"type":"array","attribute":false,"reflect":false},"conversationId":{"type":"string","attribute":false,"reflect":false},"heading":{"type":"string","default":""},"subtitle":{"type":"string","default":""},"brandName":{"type":"string","default":"hq.support"},"welcomeTitle":{"type":"string","default":""},"welcomeMessage":{"type":"string","default":""},"placeholder":{"type":"string","default":""},"sendLabel":{"type":"string","default":""},"theme":{"type":"string","default":"auto"},"hideBranding":{"type":"boolean","default":false},"showTimestamps":{"type":"boolean","default":true},"submitOnEnter":{"type":"boolean","default":false},"pollInterval":{"type":"number","default":5000},"maxLength":{"type":"number","default":10000},"quickReplies":{"type":"array","attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"csat":{"type":"object","attribute":false,"reflect":false},"csatOffer":{"type":"object","attribute":false,"reflect":false},"csatPending":{"type":"boolean","attribute":false,"reflect":false},"csatNotice":{"type":"string","attribute":false,"reflect":false},"csatChanged":{"type":"boolean","attribute":false,"reflect":false},"olderCursor":{"type":"string","attribute":false,"reflect":false},"olderPending":{"type":"boolean","attribute":false,"reflect":false},"olderFailed":{"type":"boolean","attribute":false,"reflect":false},"newerAvailable":{"type":"boolean","attribute":false,"reflect":false}},"events":{"ready":{},"opened":{},"closed":{},"unread":{},"delivery":{},"draft":{},"csat-submitted":{},"state-change":{},"error":{}}}
+{"tag":"hq-support-messenger","shadowDOM":"open","properties":{"apiUrl":{"type":"string","default":""},"projectId":{"type":"string","default":""},"sessionToken":{"type":"string","attribute":false,"reflect":false},"opened":{"type":"boolean","default":false},"typing":{"type":"boolean","attribute":false,"reflect":false},"pending":{"type":"boolean","attribute":false,"reflect":false},"notice":{"type":"string","attribute":false,"reflect":false},"draftRequired":{"type":"boolean","attribute":false,"reflect":false},"deliveryNotice":{"type":"string","attribute":false,"reflect":false},"attachments":{"type":"array","attribute":false,"reflect":false},"thread":{"type":"array","attribute":false,"reflect":false},"conversationId":{"type":"string","attribute":false,"reflect":false},"heading":{"type":"string","default":""},"subtitle":{"type":"string","default":""},"brandName":{"type":"string","default":"hq.support"},"welcomeTitle":{"type":"string","default":""},"welcomeMessage":{"type":"string","default":""},"placeholder":{"type":"string","default":""},"sendLabel":{"type":"string","default":""},"theme":{"type":"string","default":"auto"},"hideBranding":{"type":"boolean","default":false},"showTimestamps":{"type":"boolean","default":true},"submitOnEnter":{"type":"boolean","default":false},"pollInterval":{"type":"number","default":5000},"maxLength":{"type":"number","default":10000},"quickReplies":{"type":"array","attribute":false,"reflect":false},"team":{"type":"array","attribute":false,"reflect":false},"locale":{"type":"string","attribute":false,"reflect":false,"default":"en"},"csat":{"type":"object","attribute":false,"reflect":false},"csatOffer":{"type":"object","attribute":false,"reflect":false},"csatPending":{"type":"boolean","attribute":false,"reflect":false},"csatNotice":{"type":"string","attribute":false,"reflect":false},"csatChanged":{"type":"boolean","attribute":false,"reflect":false},"olderCursor":{"type":"string","attribute":false,"reflect":false},"olderPending":{"type":"boolean","attribute":false,"reflect":false},"olderFailed":{"type":"boolean","attribute":false,"reflect":false},"newerAvailable":{"type":"boolean","attribute":false,"reflect":false}},"events":{"ready":{},"opened":{},"closed":{},"unread":{},"delivery":{},"draft":{},"csat-submitted":{},"state-change":{},"error":{}}}
 </script>
 <script client>
 import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
@@ -7,6 +7,11 @@ import { messengerDate, messengerDirection, messengerLocale, messengerText } fro
 import { createCustomerTyping } from '../../functions/support/customer-typing'
 
 type MessengerTheme = 'auto' | 'light' | 'dark'
+interface TeamMember {
+  name: string
+  avatar?: string
+  role?: string
+}
 interface MessengerConfigOptions {
   theme?: MessengerTheme
   brandName?: string
@@ -22,6 +27,7 @@ interface MessengerConfigOptions {
   pollInterval?: number
   maxLength?: number
   quickReplies?: string[]
+  team?: TeamMember[]
   locale?: string
 }
 interface MessengerStateSnapshot {
@@ -35,7 +41,7 @@ interface MessengerStateSnapshot {
   messageCount: number
   typing: boolean
 }
-interface Message { id: string, body: string, author_type: string, created_at?: string, delivery_status?: string }
+interface Message { id: string, body: string, author_type: string, author_name?: string, author_avatar?: string, created_at?: string, delivery_status?: string }
 interface Attachment { id: string, fileName: string, mimeType: string, bytes: number, visibility: string }
 interface CsatOffer { question: string, revision: number }
 interface CsatAnswer { id: string, score: number, comment: string, question: string, revision: number, createdAt: string }
@@ -50,6 +56,7 @@ interface ComponentState {
   csat: CsatStatus
   csatOffer: Partial<CsatOffer>
   quickReplies: string[]
+  team: TeamMember[]
   _csatConversation?: string
   _csatScore?: string
   _csatComment?: string
@@ -153,6 +160,18 @@ function configure(options: MessengerConfigOptions = {}): void {
   if (options.pollInterval !== undefined) this.pollInterval = this.effectivePollInterval() && Number(options.pollInterval) >= 1500 ? Math.floor(Number(options.pollInterval)) : 5000
   if (options.maxLength !== undefined) this.maxLength = Number(options.maxLength) >= 100 && Number(options.maxLength) <= 20000 ? Math.floor(Number(options.maxLength)) : 10000
   if (options.quickReplies !== undefined) this.quickReplies = Array.isArray(options.quickReplies) ? options.quickReplies.map(item => String(item).trim()).filter(Boolean).slice(0, 6) : []
+  if (options.team !== undefined) {
+    this.team = Array.isArray(options.team)
+      ? options.team
+          .map(member => ({
+            name: String(member?.name || '').trim(),
+            avatar: typeof member?.avatar === 'string' && /^https?:\/\//i.test(member.avatar.trim()) ? member.avatar.trim() : '',
+            role: typeof member?.role === 'string' ? member.role.trim() : '',
+          }))
+          .filter(member => member.name.length > 0)
+          .slice(0, 5)
+      : []
+  }
   this.emitState()
 }
 function setDraft(value: string): void {
@@ -741,18 +760,34 @@ async function send(event: Event) {
   @if(this.opened)
     <section class="messenger" part="panel" role="region" data-theme="{{ this.normalizedTheme() }}" lang="{{ this.locale }}" dir="{{ this.direction() }}" aria-label="{{ this.text('region') }}">
       <header part="header">
-        <div>
-          @if(!this.hideBranding)
-            <span class="brand" part="brand">
-              <svg class="brand-glyph" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-                <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="currentColor"/>
-                <rect x="17.5" y="20.5" width="29" height="6.2" rx="3.1" fill="#ffffff"/>
-                <rect x="17.5" y="31.3" width="17" height="6.2" rx="3.1" fill="#ffffff" fill-opacity="0.9"/>
-                <circle cx="42.5" cy="34.4" r="3.9" fill="#8ffbe4"/>
-              </svg>
-              <span>{{ this.brandName || 'hq.support' }}</span>
-            </span>
-          @endif
+        <div class="header-body">
+          <div class="header-top">
+            @if(!this.hideBranding)
+              <span class="brand" part="brand">
+                <svg class="brand-glyph" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                  <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="currentColor"/>
+                  <rect x="17.5" y="20.5" width="29" height="6.2" rx="3.1" fill="#ffffff"/>
+                  <rect x="17.5" y="31.3" width="17" height="6.2" rx="3.1" fill="#ffffff" fill-opacity="0.9"/>
+                  <circle cx="42.5" cy="34.4" r="3.9" fill="#8ffbe4"/>
+                </svg>
+                <span>{{ this.brandName || 'hq.support' }}</span>
+              </span>
+            @endif
+            @if(this.team && this.team.length > 0)
+              <div class="team-avatars" part="team" aria-label="Support team">
+                @foreach(this.team as member)
+                  <span class="team-avatar" title="{{ member.name }}">
+                    @if(member.avatar)
+                      <img src="{{ member.avatar }}" alt="{{ member.name }}" width="32" height="32" referrerpolicy="no-referrer">
+                    @else
+                      <span class="team-avatar-fallback" aria-hidden="true">{{ member.name.slice(0, 1).toUpperCase() }}</span>
+                    @endif
+                  </span>
+                @endforeach
+                <span class="team-online-dot" aria-hidden="true"></span>
+              </div>
+            @endif
+          </div>
           <h2 part="title">{{ this.heading || this.text('heading') }}</h2>
           <p part="subtitle">{{ this.subtitle || this.text('introduction') }}</p>
         </div>
@@ -783,7 +818,7 @@ async function send(event: Event) {
           </div>
         @endif
         @foreach(this.thread as message)
-          <article class="message" part="message" data-author="{{ ['contact', 'customer'].includes(message.author_type) ? 'customer' : 'support' }}" data-message-id="{{ message.id }}"><small>{{ ['contact', 'customer'].includes(message.author_type) ? this.text('you') : this.text('support') }}</small>@if(this.showTimestamps && message.created_at)<time datetime="{{ message.created_at }}">{{ this.date(message.created_at) }}</time>@endif<p dir="auto">{{ message.body }}</p></article>
+          <article class="message" part="message" data-author="{{ ['contact', 'customer'].includes(message.author_type) ? 'customer' : 'support' }}" data-message-id="{{ message.id }}"><div class="message-meta">@if(!['contact', 'customer'].includes(message.author_type) && message.author_avatar)<img class="message-avatar" src="{{ message.author_avatar }}" alt="{{ message.author_name || this.text('support') }}" width="20" height="20" referrerpolicy="no-referrer">@endif<small>{{ ['contact', 'customer'].includes(message.author_type) ? this.text('you') : (message.author_name || this.text('support')) }}</small>@if(this.showTimestamps && message.created_at)<time datetime="{{ message.created_at }}">{{ this.date(message.created_at) }}</time>@endif</div><p dir="auto">{{ message.body }}</p></article>
         @endforeach
       </div>
       <div class="typing-status" part="typing" role="status" aria-atomic="true">@if(this.typing)<span>{{ this.text('typing') }}</span>@endif</div>
@@ -815,7 +850,16 @@ async function send(event: Event) {
 </template>
 <style>
 header > div{align-self:center}
-.message time{display:inline-block;margin-inline-start:8px;color:var(--hq-support-muted,#526760);font-size:11px}
+.header-body{min-width:0;flex:1}
+.header-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.team-avatars{position:relative;display:inline-flex;align-items:center}
+.team-avatar{width:32px;height:32px;border-radius:999px;overflow:hidden;border:2px solid var(--hq-support-secondary-surface,#f0f7f4);background:var(--support-accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(10,32,26,.12)}
+.team-avatar + .team-avatar{margin-inline-start:-8px}
+.team-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.team-online-dot{width:9px;height:9px;border-radius:999px;background:#1db98e;border:2px solid var(--hq-support-secondary-surface,#f0f7f4);margin-inline-start:-6px;align-self:flex-end}
+.message-meta{display:flex;align-items:center;gap:6px}
+.message-avatar{width:20px;height:20px;border-radius:999px;object-fit:cover;flex-shrink:0;display:block}
+.message time{display:inline-block;margin-inline-start:2px;color:var(--hq-support-muted,#526760);font-size:11px}
 .messenger{text-align:start}
 .brand,header p,.messages.is-empty{display:var(--support-intro-display,revert)}
 .brand{display:var(--support-intro-display,inline-flex);align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--hq-support-highlight,#126d60)}
@@ -835,7 +879,7 @@ textarea::placeholder{color:var(--hq-support-muted,#526760);opacity:1}
 .send-row button[aria-disabled=true]{opacity:.55;cursor:wait}
 .typing-status span{display:block;padding:0 20px 10px;color:var(--hq-support-muted,#526760);font-size:12px}
 :host{display:block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-text,#20332f);--support-accent:var(--hq-support-accent,#126d60)}
-.messenger{width:var(--support-messenger-width,min(380px,calc(100vw - 32px)));max-width:100%;background:var(--hq-support-surface,#fff);color:var(--hq-support-text,#20332f);border:1px solid var(--hq-support-border,#dce5e1);border-radius:var(--hq-support-radius,20px);box-shadow:var(--hq-support-shadow,0 18px 70px #122e2929);overflow:hidden}
+.messenger{width:var(--support-messenger-width,min(392px,calc(100vw - 32px)));max-width:100%;background:var(--hq-support-surface,#fff);color:var(--hq-support-text,#20332f);border:1px solid var(--hq-support-border,#dce5e1);border-radius:var(--hq-support-radius,22px);box-shadow:var(--hq-support-shadow,0 5px 40px rgba(10,32,26,.16),0 1px 4px rgba(10,32,26,.08));overflow:hidden}
 *{box-sizing:border-box}
 header{background:var(--hq-support-secondary-surface,#f0f7f4);padding:var(--hq-support-panel-padding,24px);display:flex;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:1}
 h2{margin:var(--hq-support-heading-margin,14px 0 6px);font-size:24px;letter-spacing:-.7px;line-height:1.2}
@@ -860,7 +904,7 @@ button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,textarea:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
 .delivery-notice{padding:12px 20px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-secondary-surface,#e8f5ef);font-size:12px}
 .notice{padding:12px 20px;color:#923a25;background:#fff4ee;font-size:12px}
-@media(prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}button:hover{filter:brightness(.94)}}
+@media(prefers-reduced-motion:no-preference){@keyframes hq-msg-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}.message{animation:hq-msg-in 220ms cubic-bezier(.23,1,.32,1) both}button{transition:background .16s cubic-bezier(.33,0,0,1),border-color .16s ease,transform .14s cubic-bezier(.45,0,.2,1),filter .16s ease}button:hover{filter:brightness(.94)}button:active{transform:scale(.96)}}
 .csat-form fieldset{border:0;margin:0;padding:0;min-width:0}
 .csat-form legend{font-size:15px;font-weight:650;line-height:1.5;margin-bottom:8px}
 .csat-help{font-size:11px;color:var(--hq-support-muted,#526760);margin:7px 0 12px}
@@ -891,6 +935,7 @@ input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-of
   box-shadow:var(--hq-support-shadow,0 18px 62px #0b121165);
 }
 .messenger[data-theme="dark"] header,.messenger[data-theme="dark"] .message,.messenger[data-theme="dark"] .csat-answer{background:var(--hq-support-secondary-surface,#26312e)}
+.messenger[data-theme="dark"] .team-avatar,.messenger[data-theme="dark"] .team-online-dot{border-color:var(--hq-support-secondary-surface,#26312e)}
 .messenger[data-theme="dark"] header p,.messenger[data-theme="dark"] .close,.messenger[data-theme="dark"] .welcome,.messenger[data-theme="dark"] .message small,.messenger[data-theme="dark"] .message time,.messenger[data-theme="dark"] .send-row span,.messenger[data-theme="dark"] .csat-help,.messenger[data-theme="dark"] .typing-status span{color:var(--support-dark-muted)}
 .messenger[data-theme="dark"] .brand,.messenger[data-theme="dark"] .delivery-notice,.messenger[data-theme="dark"] .csat-review,.messenger[data-theme="dark"] .history-actions button{color:var(--support-dark-highlight)}
 .messenger[data-theme="dark"] .history-actions button:hover,.messenger[data-theme="dark"] .history-actions button:focus-visible{background:var(--hq-support-secondary-surface,#26312e)}
@@ -917,6 +962,9 @@ input:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-of
   }
   .messenger:not([data-theme="light"]) header, .messenger:not([data-theme="light"]) .message, .messenger:not([data-theme="light"]) .csat-answer {
     background: var(--hq-support-secondary-surface,#26312e);
+  }
+  .messenger:not([data-theme="light"]) .team-avatar, .messenger:not([data-theme="light"]) .team-online-dot {
+    border-color: var(--hq-support-secondary-surface,#26312e);
   }
   .messenger:not([data-theme="light"]) header p, .messenger:not([data-theme="light"]) .close, .messenger:not([data-theme="light"]) .welcome, .messenger:not([data-theme="light"]) .message small, .messenger:not([data-theme="light"]) .message time, .messenger:not([data-theme="light"]) .send-row span, .messenger:not([data-theme="light"]) .csat-help, .messenger:not([data-theme="light"]) .typing-status span {
     color: var(--support-dark-muted);

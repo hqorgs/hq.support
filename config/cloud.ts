@@ -32,7 +32,9 @@ function variablesFor(environment: 'production' | 'staging' | 'development') {
 }
 const variables = variablesFor(target)
 const installRuntimeDependencies = 'bun install --frozen-lockfile'
-const siteMessengerProject = target === 'production' ? process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID?.trim() : undefined
+const siteMessengerProject = target === 'production'
+  ? (process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID || String((env as Record<string, unknown>).SUPPORT_SITE_MESSENGER_PROJECT_ID || '')).trim() || undefined
+  : undefined
 if (siteMessengerProject && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(siteMessengerProject))
   throw new Error('SUPPORT_SITE_MESSENGER_PROJECT_ID must be a public project UUID.')
 

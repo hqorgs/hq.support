@@ -178,7 +178,19 @@ export function summary(row: Row, routing = false) {
   return { ...(routing ? { assignee_id: String(row.assignee_id), team_id: String(row.team_id), inbox_id: String(row.inbox_id), routing_reason: String(row.routing_reason), channel: String(row.channel ?? ''), snoozed_until: row.snoozed_until == null ? null : Number(row.snoozed_until) } : {}), id: String(row.id), subject: String(row.subject), status: String(row.status), resolved_at: Number(row.resolved_at || 0), continued_from_id: row.continued_from_id ? String(row.continued_from_id) : null, continuation_id: row.continuation_id ? String(row.continuation_id) : null, customer_id: String(row.contact_id), updated_at: isoTime(row.updated_at), unread_count: Number(row.agent_unread_count ?? row.unread_count) }
 }
 export function messageView(row: Row) {
-  return { id: String(row.id), conversation_id: String(row.conversation_id), body: String(row.body), visibility: String(row.visibility), author_type: String(row.author_type), created_at: isoTime(row.created_at), delivery_status: String(row.delivery_status) }
+  const authorName = typeof row.author_name === 'string' && row.author_name.trim() ? row.author_name.trim() : undefined
+  const authorAvatar = typeof row.author_avatar === 'string' && row.author_avatar.trim() ? row.author_avatar.trim() : undefined
+  return {
+    id: String(row.id),
+    conversation_id: String(row.conversation_id),
+    body: String(row.body),
+    visibility: String(row.visibility),
+    author_type: String(row.author_type),
+    ...(authorName ? { author_name: authorName } : {}),
+    ...(authorAvatar ? { author_avatar: authorAvatar } : {}),
+    created_at: isoTime(row.created_at),
+    delivery_status: String(row.delivery_status),
+  }
 }
 export async function latestAgentReplyId(project: Row, conversationId: unknown) {
   const row = await one("SELECT id FROM support_messages WHERE workspace_id = ? AND project_id = ? AND conversation_id = ? AND visibility = 'public' AND author_type = 'agent' ORDER BY id DESC LIMIT 1", [project.workspace_id, project.id, identifier(conversationId)])
@@ -222,7 +234,7 @@ export async function detail(projectRow: Row, id: unknown, person?: Row, beforeM
   const before = historyCursor(beforeMessage), attachmentBefore = historyCursor(options.beforeAttachment)
   // Preserve the existing default for clients that request recent history without a limit.
   const limit = historyLimit(options.limit, 500, 500), attachmentLimit = historyLimit(options.attachmentLimit, 100, 100)
-  const page = await query(`SELECT * FROM support_messages WHERE workspace_id = ? AND project_id = ? AND conversation_id = ? AND id < ?${person ? " AND visibility = 'public' AND contact_id = ?" : ''} ORDER BY id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, before, ...(person ? [person.id] : []), limit + 1])
+  const page = await query(`SELECT m.*, u.name AS author_name, u.avatar AS author_avatar FROM support_messages m LEFT JOIN users u ON m.author_type = 'agent' AND m.author_id = u.id WHERE m.workspace_id = ? AND m.project_id = ? AND m.conversation_id = ? AND m.id < ?${person ? " AND m.visibility = 'public' AND m.contact_id = ?" : ''} ORDER BY m.id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, before, ...(person ? [person.id] : []), limit + 1])
   const messages = boundedPage(page, limit, customerProjectionLimits.messageBytes, messageView)
   const personRow = await one('SELECT * FROM support_contacts WHERE id = ? AND project_id = ? AND workspace_id = ?', [row.contact_id, projectRow.id, projectRow.workspace_id])
   const files = await query(`SELECT id, file_name, mime_type, bytes, status, visibility FROM support_attachments WHERE workspace_id = ? AND project_id = ? AND conversation_id = ? AND id < ? AND status = 'stored'${person ? " AND (visibility = 'public' OR contact_id = ?)" : ''} ORDER BY id DESC LIMIT ?`, [projectRow.workspace_id, projectRow.id, row.id, attachmentBefore, ...(person ? [person.id] : []), attachmentLimit + 1])

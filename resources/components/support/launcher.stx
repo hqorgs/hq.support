@@ -112,8 +112,11 @@ function open() {
     aria-label="{{ this.label }}"
   >
     <span class="mark" part="icon" aria-hidden="true">
-      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+      <svg class="mark-icon mark-open" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
         <path fill-rule="evenodd" clip-rule="evenodd" d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6ZM20.6 20.5C18.89 20.5 17.5 21.89 17.5 23.6C17.5 25.31 18.89 26.7 20.6 26.7H43.4C45.11 26.7 46.5 25.31 46.5 23.6C46.5 21.89 45.11 20.5 43.4 20.5H20.6ZM20.6 31.3C18.89 31.3 17.5 32.69 17.5 34.4C17.5 36.11 18.89 37.5 20.6 37.5H31.4C33.11 37.5 34.5 36.11 34.5 34.4C34.5 32.69 33.11 31.3 31.4 31.3H20.6ZM38.6 34.4C38.6 32.25 40.35 30.5 42.5 30.5C44.65 30.5 46.4 32.25 46.4 34.4C46.4 36.55 44.65 38.3 42.5 38.3C40.35 38.3 38.6 36.55 38.6 34.4Z" fill="currentColor"/>
+      </svg>
+      <svg class="mark-close mark-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <path d="M6.5 9.5L12 15L17.5 9.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </span>
     @if(this.showLabel())
@@ -137,19 +140,26 @@ function open() {
 .launcher:disabled{opacity:.55;cursor:not-allowed}
 .launcher:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:4px}
 .launcher[data-theme="dark"]{background:var(--hq-launcher-accent,var(--hq-support-accent,#1f8a79));box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}
-.mark{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0}
+.mark{position:relative;display:grid;place-items:center;width:24px;height:24px;flex-shrink:0}
 .size-sm .mark{width:20px;height:20px}
 .size-lg .mark{width:28px;height:28px}
-.mark svg{width:100%;height:100%;display:block}
+.mark-icon{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mark-open{opacity:1;transform:rotate(0deg) scale(1)}
+.mark-close{opacity:0;transform:rotate(-60deg) scale(0)}
+.launcher[aria-expanded="true"] .mark-open{opacity:0;transform:rotate(30deg) scale(0)}
+.launcher[aria-expanded="true"] .mark-close{opacity:1;transform:rotate(0deg) scale(1)}
 .label{white-space:nowrap}
 .badge{display:grid;place-items:center;background:#fff;color:var(--hq-launcher-accent,var(--hq-support-accent,#126d60));min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1}
 .variant-fab .badge{position:absolute;top:-4px;inset-inline-end:-4px;border:2px solid var(--hq-support-surface,#fff)}
 @media(prefers-color-scheme:dark){.launcher:not([data-theme="light"]){background:var(--hq-launcher-accent,var(--hq-support-accent,#1f8a79));box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}}
 @media(prefers-reduced-motion:no-preference){
-  @keyframes launcher-pulse{0%{box-shadow:0 0 0 0 rgba(30,156,136,.45),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}70%{box-shadow:0 0 0 11px rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}100%{box-shadow:0 0 0 0 rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}}
-  .launcher{transition:transform .16s ease,filter .16s ease,background .16s ease}
-  .launcher:hover:not(:disabled){transform:translateY(-2px)}
-  .launcher:active:not(:disabled){transform:scale(.96)}
+  @keyframes launcher-pulse{0%{box-shadow:0 0 0 0 rgba(30,156,136,.45),var(--hq-support-launcher-shadow,0 1px 6px rgba(10,44,37,.12),0 4px 28px rgba(10,44,37,.22))}70%{box-shadow:0 0 0 11px rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 1px 6px rgba(10,44,37,.12),0 4px 28px rgba(10,44,37,.22))}100%{box-shadow:0 0 0 0 rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 1px 6px rgba(10,44,37,.12),0 4px 28px rgba(10,44,37,.22))}}
+  .launcher{transition:transform 167ms cubic-bezier(.33,0,0,1),box-shadow 200ms ease,filter 167ms ease,background 167ms ease}
+  .launcher:hover:not(:disabled){transition:transform 250ms cubic-bezier(.33,0,0,1),box-shadow 250ms ease,filter 167ms ease;transform:scale(1.04)}
+  .launcher.variant-fab:hover:not(:disabled){transform:scale(1.1)}
+  .launcher:active:not(:disabled){transition:transform 134ms cubic-bezier(.45,0,.2,1);transform:scale(.94)}
+  .launcher.variant-fab:active:not(:disabled){transform:scale(.85)}
+  .mark-icon{transition:transform 160ms cubic-bezier(.33,0,0,1),opacity 110ms linear}
   .launcher.has-pulse{animation:launcher-pulse 2.6s ease-out infinite}
 }
 </style>

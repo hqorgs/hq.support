@@ -154,6 +154,17 @@ try {
   await allowGuests(true)
   await clickChat()
   await wait(`!!${shadow}?.querySelector('#support-body')`, 'native Messenger opens')
+  await wait("document.querySelector('#site-chat').getAttribute('aria-expanded') === 'true'", 'first guest session ready')
+  // A visitor who previously opened the composer without sending has a valid
+  // token, but no thread to resume if new conversations become unavailable.
+  await allowGuests(false)
+  assert.ok(await navigate(cdp, origin))
+  await clickChat()
+  await wait("document.querySelector('.site-chat-status a')?.getAttribute('href') === '/help'", 'empty saved guest session offers help')
+  assert.equal(await cdp.evaluate("!!document.querySelector('[data-hq-support]')"), false, 'empty guest leaves no mounted composer')
+  assert.equal(newRequests, 0)
+  await allowGuests(true)
+  await clickChat()
   await wait(`${shadow}?.activeElement?.getAttribute('aria-label') === 'Close support'`, 'keyboard focus enters Messenger')
   assert.equal(await cdp.evaluate("document.querySelector('#site-chat').getAttribute('aria-expanded')"), 'true')
   const fitsViewport = () => cdp.evaluate<boolean>(`(() => {
@@ -391,11 +402,13 @@ try {
   assert.equal(typingPolls(), closedPolls, 'The closed Messenger no longer polls for typing')
 
   await allowGuests(false)
+  const beforeReload = sessions
   assert.ok(await navigate(cdp, origin))
-  assert.equal(sessions, 1, 'Reload leaves chat idle until the visitor opens it')
+  assert.equal(sessions, beforeReload, 'Reload leaves chat idle until the visitor opens it')
+  assert.equal(traffic.filter(line => line.endsWith('/session 201')).length, 1, 'the same guest is reused after service returns')
   await clickChat()
   await wait(`${shadow}?.querySelector('.messages')?.textContent.includes('Reply from the team inbox')`, 'same-tab reload resumes the saved conversation')
-  assert.equal(sessions, 2)
+  assert.equal(sessions, beforeReload + 1)
   await allowGuests(true)
   const token = await cdp.evaluate<string>(`${widget}.sessionToken`)
   const boundary = new URL('/api/widget/projects/' + project.public_id + '/conversations', api.url)

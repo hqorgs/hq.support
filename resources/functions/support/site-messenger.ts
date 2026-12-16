@@ -69,6 +69,9 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
       },
     })
     signal.throwIfAborted()
+    // Opening a launcher saves a session even if the visitor never sent a message.
+    if (data.acceptingNewConversations === false && !support.getState().conversationId)
+      throw new Error('Support chat is unavailable.')
     return support
   }
   catch (error) {

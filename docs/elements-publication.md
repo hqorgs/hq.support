@@ -2,7 +2,7 @@
 
 The minimal npm distribution is `@stacksjs/support-elements`: five native stx custom elements, per-element ESM/declarations/CSS, the self-registering bundle, SSR helpers and Custom Elements Manifest. The hosted `createSupport` lazy loader remains a separate public asset. The publication checks require its native bundle to match the npm bundle exactly. No new loader facade is invented inside this npm package.
 
-The public `alpha` tag currently points to `0.1.0-alpha.1`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
+The public `alpha` tag points to `0.1.0-alpha.8`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
 ## Native fixes and publisher choice
 
@@ -56,10 +56,10 @@ Version metadata and tarball URLs can become readable at different times after u
 Dispatch `.github/workflows/verify-elements-registry.yml` on current reviewed `main` with an explicit historical `source_sha`, successful source `ci_run_id`, and exact published `version`. Supply `archive_sha256` for a reviewed Bun 1.4.4 archive. For the currently published alpha, use these values while its CI artifact is retained:
 
 ```text
-source_sha: 53d8a7528c273cf59e5d2cecccddc6f30a9e4d33
-ci_run_id: 44951740948
-version: 0.1.0-alpha.1
-archive_sha256: 50370c514fdd5e3bb1ab1b3e235e4011ca3ec0b02ca62ab22862e81c73251b9a
+source_sha: 1b0c05b1d03dbac874b3fd743018733fb42d30af
+ci_run_id: 49707662485
+version: 0.1.0-alpha.8
+archive_sha256: 3681a4589d158f8617f22fbd11d50c8fdb1fe1991ad1b4e4cec7b5463d950f7e
 ```
 
 The checkout is the dispatch's `github.sha`, so historical source cannot select executable verifier code. `verify-elements-registry-source.ts` imports the existing `assertElementsCiRun` and validates the original same-repository main push, exact source SHA, workflow path, completed success, and unique unexpired candidate. The candidate's own workflow-run ID, repository IDs, branch and source SHA must match. The workflow downloads that checked artifact ID from the original run and uses its original `release.json`, archive and hosted assets directly. It neither restores a publication directory nor rebuilds a candidate. The existing publisher's current-main/current-SHA gate remains unchanged.
@@ -68,13 +68,29 @@ The workflow uses only `contents: read` and `actions: read`. Its GitHub token is
 
 `source-report.json` records source CI, artifact ID, immutable `sourceSha` and current `verifierSha` separately. A completed registry report also records both revisions and the canonical archive hash. The artifact archive and release provenance keep the historical source SHA. Reports and browser evidence are retained even when a later step fails. A green source gate alone does not establish a green registry/browser result. Native CI runs the registry boundary and workflow ownership tests through `./buddy test`, and `bun run typecheck:elements` checks the verifier scripts and their tests.
 
-## Current evidence and remaining qualification
+## Alpha.8 publication
 
-The retained `0.1.0-alpha.8` archive passed its main CI and publication dry run with SHA-256 `46dbb6985188bc8b73d21b0c6d23564a2f2667bc369ea00821318fa824f8ce56`. The live attempt received HTTP 404 at npm’s package-specific Trusted Publishing exchange before upload. The package already exists on npm. The exchange needs the matching saved GitHub publisher rule before it can authorize this candidate. [Source CI](https://github.com/hqorgs/hq.support/actions/runs/46178208678) · [Publication dry run](https://github.com/hqorgs/hq.support/actions/runs/46179994935) · [Authorization check](https://github.com/hqorgs/hq.support/actions/runs/46181761260)
+npm accepted the digest-pinned archive above on December 16, 2026 UTC. The
+[main build](https://github.com/hqorgs/hq.support/actions/runs/49707662485)
+passed 145 tests. The [publication run](https://github.com/hqorgs/hq.support/actions/runs/49710741436)
+authenticated through Trusted Publishing and advanced only the `alpha` tag.
+The public SHA-512 metadata matched the archive. Tarball availability exceeded
+the five-minute readback deadline. The subsequent [read-only verification](https://github.com/hqorgs/hq.support/actions/runs/49711758453)
+confirmed the public archive, tag, clean install, strict consumer types, browser
+imports and hosted loader. Never retry the upload of an accepted version.
+
+The [npm publisher](https://www.npmjs.com/package/@stacksjs/support-elements/access)
+uses GitHub owner `hqorgs`, repository `hq.support`, workflow `publish-elements.yml`,
+a blank environment, and npm publish permission.
+
+## Previous candidates
+
+The first alpha.8 archive expired before publication. Its digest differs from
+the uploaded release. [Earlier authorization check](https://github.com/hqorgs/hq.support/actions/runs/46181761260)
 
 The reviewed `0.1.0-alpha.6` archive passed the publication dry run, including
 clean consumer types, component imports, and the hosted loader. The live
-upload reached npm and returned `ENEEDAUTH`. The public `alpha` tag remains
+upload reached npm and returned `ENEEDAUTH`. The public `alpha` tag stayed
 on `0.1.0-alpha.1`. [Source CI](https://github.com/hqorgs/hq.support/actions/runs/46092019261) · [Publication dry run](https://github.com/hqorgs/hq.support/actions/runs/46093696425) · [Upload run](https://github.com/hqorgs/hq.support/actions/runs/46098718625)
 
 The previous publication attempt used these reviewed inputs.
@@ -85,12 +101,6 @@ source_sha: 1e35dad2fb918a39f317c3708e6742ca97cd30da
 ci_run_id: 46092019261
 archive_sha256: 3d5173bc666ed21ab6a5350d83a9f18ef40b46daddf8967ae7b3a366a6bf2761
 ```
-
-A package maintainer can register the trusted publisher in the npm package
-settings. Use owner `stacksjs`, repository `hq.support`, and workflow filename
-`publish-elements.yml`. Leave the environment blank and enable npm publish.
-After approval, use the final reviewed archive tracked in #30 for the
-`alpha` upload and public registry verification. [Package access settings](https://www.npmjs.com/package/@stacksjs/support-elements/access) · [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
 The earlier source `6fb11394806ce659abec5c7c806b99e01f2864dd` was held after focused-control and disabled-binding compiler defects were found. It was not the published candidate. Released stx 0.2.880 and Stacks 0.75.585 are installed without source aliases, package patches or workspace dependency links. Source [main CI 43623581540](https://github.com/hqorgs/hq.support/actions/runs/43623581540) at `f2faf6f414e257b80d0a648dbe723572fe17a51b` passed the strengthened compiler proof, 75 tests and native application browser journeys, retaining the exact publication candidate. [Dry run 43624504199](https://github.com/hqorgs/hq.support/actions/runs/43624504199) also passed.
 

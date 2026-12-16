@@ -99,19 +99,18 @@ channel provider credentials, Stripe keys and webhook secrets encrypted using
 the native environment tooling. Keep private decryption keys in GitHub environment
 secrets. Never copy another application's full environment or database.
 
-The verified Porkbun credentials can manage `hq.support`. Reuse them through
-encrypted configuration. Record a private snapshot of the zone before cutover.
-The production Buddy deploy publishes the exact application hostnames from
-`config/cloud.ts`. For the apex, the installed Porkbun driver removes the
-same-name parking ALIAS before writing and reading back the address records.
-[Porkbun parking record behavior](https://kb.porkbun.com/article/239-cname-alias-record-with-that-host-already-exists-error)
+Cloudflare hosts the authoritative zone for `hq.support`. Record a private
+snapshot before cutover. The production Buddy deploy publishes the exact
+application hostnames from `config/cloud.ts`. Keep the existing wildcard
+parking fallback, delegation and Mail tenant records in their own scopes.
+Exact web records take precedence over the wildcard.
 
-Keep the wildcard parking fallback, nameserver delegation, and mail records in
-their existing scopes. Exact records for the site, API, www, Help Center, and CDN
-take precedence over wildcard synthesis. StatusHQ owns its separate hostname.
-`config/dns.ts` adds explicit records and skips conflicts. Define web routing in
-`config/cloud.ts` and use the Mail tenant settings for its managed records.
-[DNS wildcard matching](https://www.rfc-editor.org/rfc/rfc4592.html#section-3)
+StatusHQ owns the gateway, page assignment and certificate renewal for
+`status.hq.support`. Keep that record proxied through Cloudflare with strict
+origin TLS, like the other web hostnames. The shared gateway accepts HTTP
+for certificate validation. Verify the independent public HTTPS path, the
+three monitored components, and a 404 for operator routes after changes.
+[StatusHQ activation](https://github.com/hqorgs/statushq/issues/48)
 
 After deploy, compare the authoritative A and, when configured, AAAA answers for
 the five application hosts with the attached Hetzner host. Check trusted HTTPS

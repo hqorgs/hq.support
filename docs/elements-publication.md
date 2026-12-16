@@ -4,6 +4,11 @@ The minimal npm distribution is `@stacksjs/support-elements`: five native stx cu
 
 The public `alpha` tag points to `0.1.0-alpha.8`. The reviewed `0.1.0-alpha.8` candidate includes agent typing, localized inline validation, personal ticket history, and shared ticket follow-ups. Package versions are independent of the site version. The publication workflow defaults to verification and dry run. Select `publish` after npm authorizes the configured Trusted Publisher. [Publication tracker](https://github.com/hqorgs/hq.support/issues/30)
 
+The [alpha.9 candidate](https://github.com/hqorgs/hq.support/issues/122) contains
+the new team header and motion updates. Use its own CI archive and digest for
+verification. The hosted homepage now exercises keyboard selection of suggested
+topics before the customer sends a message.
+
 ## Native fixes and publisher choice
 
 The original native manifest advertised a nonexistent `dist/bundle.css`, invented declarations for an internal runtime, and mapped explicit `.js` imports through a suffix-doubling wildcard. The owning fix is in Stacks actions `library/manifest.ts` and `library/build.ts`: component exports are derived from emitted files; CSS aliases are only advertised when they exist. Both suffixless and explicit `.js` module imports have exact declaration targets. The bundled root already exported the component classes correctly. No stx emitter or app compiler patch was needed.

@@ -45,7 +45,9 @@ try {
   finally { globalThis.requestAnimationFrame = requestFrame }
   check(!!messenger.shadowRoot.querySelector('section') && !other.opened, 'open changes only the selected controller')
   check(getComputedStyle(fixedHost).position === 'fixed', 'host layout style works under the strict script CSP')
-  check(getComputedStyle(messenger.shadowRoot.querySelector('section')).borderTopLeftRadius === '20px', 'native shadow styles work with the emitted CSP hashes')
+  const panelStyle = getComputedStyle(messenger.shadowRoot.querySelector('section'))
+  // The retained alpha.8 package and newer panels use different radii.
+  check(panelStyle.borderTopStyle === 'solid' && panelStyle.overflowY === 'auto' && ['20px', '22px'].includes(panelStyle.borderTopLeftRadius), 'native shadow styles work with the emitted CSP hashes')
   messenger.emit('unread', { count: 3 })
   check(launcher.unread === 3, 'unread event updates this instance launcher')
   if (localization) {

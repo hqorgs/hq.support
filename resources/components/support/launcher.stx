@@ -42,9 +42,19 @@ function showLabel(): boolean {
 function showBadge(): boolean {
   return !this.hideBadge && Number(this.unread) > 0
 }
-function buttonStyle(): string {
-  const accent = String(this.accent || '').trim()
-  return accent && /^[#a-zA-Z0-9(),.%\s-]+$/.test(accent) ? '--hq-support-accent:' + accent : ''
+function onConnect() {
+  this._observe = () => {
+    const accent = String(this.accent || '').trim()
+    if (accent && CSS.supports('color', accent))
+      this.style.setProperty('--hq-launcher-accent', accent)
+    else
+      this.style.removeProperty('--hq-launcher-accent')
+  }
+  this.addEventListener('stx:updated', this._observe)
+  this._observe()
+}
+function onDisconnect() {
+  if (this._observe) this.removeEventListener('stx:updated', this._observe)
 }
 function setLocale(language: string, label?: string): void {
   const locale = messengerLocale(language)
@@ -93,7 +103,6 @@ function open() {
     type="button"
     class="launcher variant-{{ this.normalizedVariant() }} size-{{ this.normalizedSize() }}{{ this.pulse ? ' has-pulse' : '' }}"
     data-theme="{{ this.normalizedTheme() }}"
-    style="{{ this.buttonStyle() }}"
     :disabled="this.disabled"
     @click="open"
     lang="{{ this.locale }}"
@@ -118,7 +127,7 @@ function open() {
 </template>
 <style>
 :host{display:inline-block;font-family:var(--hq-support-font-family,Geist,ui-sans-serif,system-ui,sans-serif);color:var(--hq-support-accent-text,#fff)}
-.launcher{position:relative;font:inherit;font-size:14px;font-weight:560;border:1px solid rgba(255,255,255,.16);border-radius:var(--hq-support-launcher-radius,999px);background:var(--hq-support-accent,#126d60);color:var(--hq-support-accent-text,#fff);min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px;cursor:pointer;box-shadow:var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}
+.launcher{position:relative;font:inherit;font-size:14px;font-weight:560;border:1px solid rgba(255,255,255,.16);border-radius:var(--hq-support-launcher-radius,999px);background:var(--hq-launcher-accent,var(--hq-support-accent,#126d60));color:var(--hq-support-accent-text,#fff);min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px;cursor:pointer;box-shadow:var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}
 .launcher.variant-compact{border-radius:12px;min-height:42px;padding:8px 14px;font-size:13px;gap:8px}
 .launcher.variant-fab{width:56px;height:56px;min-height:56px;padding:0;border-radius:50%}
 .launcher.size-sm{min-height:40px;padding:7px 13px;font-size:12.5px;gap:7px}
@@ -128,15 +137,15 @@ function open() {
 .launcher:hover:not(:disabled){filter:brightness(.93)}
 .launcher:disabled{opacity:.55;cursor:not-allowed}
 .launcher:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:4px}
-.launcher[data-theme="dark"]{background:var(--hq-support-accent,#1f8a79);box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}
+.launcher[data-theme="dark"]{background:var(--hq-launcher-accent,var(--hq-support-accent,#1f8a79));box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}
 .mark{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0}
 .size-sm .mark{width:20px;height:20px}
 .size-lg .mark{width:28px;height:28px}
 .mark svg{width:100%;height:100%;display:block}
 .label{white-space:nowrap}
-.badge{display:grid;place-items:center;background:#fff;color:var(--hq-support-accent,#126d60);min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1}
+.badge{display:grid;place-items:center;background:#fff;color:var(--hq-launcher-accent,var(--hq-support-accent,#126d60));min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1}
 .variant-fab .badge{position:absolute;top:-4px;inset-inline-end:-4px;border:2px solid var(--hq-support-surface,#fff)}
-@media(prefers-color-scheme:dark){.launcher:not([data-theme="light"]){background:var(--hq-support-accent,#1f8a79);box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}}
+@media(prefers-color-scheme:dark){.launcher:not([data-theme="light"]){background:var(--hq-launcher-accent,var(--hq-support-accent,#1f8a79));box-shadow:var(--hq-support-launcher-shadow,0 10px 30px rgba(0,0,0,.45))}}
 @media(prefers-reduced-motion:no-preference){
   @keyframes launcher-pulse{0%{box-shadow:0 0 0 0 rgba(30,156,136,.45),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}70%{box-shadow:0 0 0 11px rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}100%{box-shadow:0 0 0 0 rgba(30,156,136,0),var(--hq-support-launcher-shadow,0 8px 26px rgba(12,48,38,.26))}}
   .launcher{transition:transform .16s ease,filter .16s ease,background .16s ease}

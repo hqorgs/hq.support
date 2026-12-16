@@ -10,6 +10,17 @@ for (const name of ['ready','opened','closed','delivery','unread','error']) mess
 try {
  await import('/widgets/bundle.js')
  for (const tag of ['messenger','launcher','help-search','ticket-form','ticket-status']) { await customElements.whenDefined('hq-support-' + tag); check(!!document.querySelector('hq-support-' + tag).shadowRoot, tag + ' registers with isolated shadow root') }
+ const launcher = document.querySelector('hq-support-launcher')
+ if (typeof launcher.configure === 'function' && 'accent' in launcher) {
+   const background = () => getComputedStyle(launcher.shadowRoot.querySelector('button')).backgroundColor
+   const initial = background()
+   launcher.configure({ accent: '#123456' })
+   await new Promise(requestAnimationFrame)
+   check(background() === 'rgb(18, 52, 86)', 'launcher applies a custom accent under strict CSP')
+   launcher.accent = 'invalid; color: red'
+   await new Promise(requestAnimationFrame)
+   check(background() === initial, 'invalid accent restores the theme color')
+ }
  check(ambientBefore.every((value,index) => value === typeof globalThis[['state','derived','onMount','stx'][index]]), 'bundle does not install ambient stx globals')
  await messenger.boot({ url: location.origin, project: 'proof' })
  check(events.some(event => event.name === 'ready'), 'boot creates a scoped session and emits ready')

@@ -745,9 +745,10 @@ async function send(event: Event) {
           @if(!this.hideBranding)
             <span class="brand" part="brand">
               <svg class="brand-glyph" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-                <rect x="2" y="2" width="60" height="60" rx="16" fill="currentColor"/>
-                <path d="M17 18.75C17 16.68 18.68 15 20.75 15C22.82 15 24.5 16.68 24.5 18.75V28.4C26.45 25.85 29.5 24.3 33.15 24.3C40.15 24.3 45.5 29.25 45.5 36.85V45.25C45.5 47.32 43.82 49 41.75 49C39.68 49 38 47.32 38 45.25V37.2C38 33.35 35.55 30.85 31.85 30.85C27.85 30.85 24.5 33.65 24.5 37.95V45.25C24.5 47.32 22.82 49 20.75 49C18.68 49 17 47.32 17 45.25V18.75Z" fill="#ffffff"/>
-                <circle cx="46.5" cy="18" r="4.5" fill="#8ffbe4"/>
+                <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="currentColor"/>
+                <rect x="17.5" y="20.5" width="29" height="6.2" rx="3.1" fill="#ffffff"/>
+                <rect x="17.5" y="31.3" width="17" height="6.2" rx="3.1" fill="#ffffff" fill-opacity="0.9"/>
+                <circle cx="42.5" cy="34.4" r="3.9" fill="#8ffbe4"/>
               </svg>
               <span>{{ this.brandName || 'hq.support' }}</span>
             </span>

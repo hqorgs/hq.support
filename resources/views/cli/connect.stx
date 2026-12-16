@@ -27,7 +27,7 @@ async function submitApproval() {
 @section('content')
 <section class="grid gap-12 grid-cols-1 md:grid-cols-2 mx-auto px-6 max-w-7xl auth-layout">
   <div class="auth-intro">
-    <span class="brand-mark" aria-hidden="true">h</span>
+    @include('brand-mark')
     <h1>Connect your app.</h1>
     <p>Confirm the code shown in your terminal to issue project keys for Buddy.</p>
     <div class="auth-principle">

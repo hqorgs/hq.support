@@ -1,4 +1,4 @@
-<div class="illus-frame illus-architecture" aria-hidden="true">
+<div class="illus-architecture illus-frame" aria-hidden="true">
   <svg viewBox="0 0 540 440" fill="none" xmlns="http://www.w3.org/2000/svg" role="presentation">
     <defs>
       <linearGradient id="arch-bg" x1="0" y1="0" x2="540" y2="440" gradientUnits="userSpaceOnUse">
@@ -19,7 +19,7 @@
 
     <!-- Layer 1: Browser Host & Shadow DOM -->
     <rect x="36" y="28" width="468" height="84" rx="12" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.2"/>
-    <text x="54" y="50" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="9" font-weight="650">01 · CUSTOMER BROWSER (STRICT CSP)</text>
+    <text x="54" y="50" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="9" font-weight="650">CUSTOMER BROWSER · STRICT CSP</text>
     <text x="54" y="70" fill="var(--ink)" font-family="Geist, sans-serif" font-size="13" font-weight="650">Embedded Shadow DOM Elements</text>
     <text x="54" y="90" fill="var(--muted)" font-family="Geist Mono, monospace" font-size="9">Zero API keys · credentials: omit · exact origin check</text>
     <rect x="372" y="46" width="114" height="46" rx="9" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1"/>
@@ -34,14 +34,14 @@
 
     <!-- Layer 2: Server Auth & Stacks Runtime -->
     <rect x="36" y="164" width="222" height="106" rx="12" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.2"/>
-    <text x="54" y="186" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="8.5" font-weight="650">02 · YOUR SERVER</text>
+    <text x="54" y="186" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="8.5" font-weight="650">YOUR SERVER</text>
     <text x="54" y="206" fill="var(--ink)" font-family="Geist, sans-serif" font-size="12.5" font-weight="650">Signed Session Mint</text>
     <text x="54" y="226" fill="var(--muted)" font-family="Geist, sans-serif" font-size="10">Short-lived contact sessions</text>
     <text x="54" y="241" fill="var(--muted)" font-family="Geist, sans-serif" font-size="10">hashed at rest + revocable.</text>
     <circle class="illus-pulse-dot" cx="236" cy="184" r="4" fill="#1ca88a"/>
 
     <rect x="282" y="164" width="222" height="106" rx="12" fill="url(#arch-core-grad)"/>
-    <text x="300" y="186" fill="#a8f5e3" font-family="Geist Mono, monospace" font-size="8.5" font-weight="650">03 · STACKS + BUN CORE</text>
+    <text x="300" y="186" fill="#a8f5e3" font-family="Geist Mono, monospace" font-size="8.5" font-weight="650">STACKS + BUN CORE</text>
     <text x="300" y="206" fill="#ffffff" font-family="Geist, sans-serif" font-size="12.5" font-weight="650">HQ.support Engine</text>
     <text x="300" y="226" fill="#d9f4ee" font-family="Geist, sans-serif" font-size="10">Realtime streams, routing,</text>
     <text x="300" y="241" fill="#d9f4ee" font-family="Geist, sans-serif" font-size="10">quotas, and Intercom import.</text>
@@ -58,7 +58,7 @@
 
     <!-- Layer 3: Your Data Plane -->
     <rect x="36" y="318" width="468" height="94" rx="12" fill="var(--surface)" stroke="var(--accent-border)" stroke-width="1.3"/>
-    <text x="54" y="340" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="9" font-weight="650">04 · YOUR INFRASTRUCTURE &amp; DATA RESIDENCY</text>
+    <text x="54" y="340" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="9" font-weight="650">YOUR INFRASTRUCTURE &amp; DATA RESIDENCY</text>
 
     <g transform="translate(54, 354)">
       <rect width="136" height="44" rx="8" fill="var(--surface-soft)" stroke="var(--line)" stroke-width="1"/>

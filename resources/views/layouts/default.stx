@@ -8,12 +8,13 @@
   <link rel="stylesheet" href="/support.css">
 </head>
 <body class="min-h-[100dvh] antialiased site-body">
+  <div class="site-grain" aria-hidden="true"></div>
   <a href="#main" class="skip-link">Skip to content</a>
   <header class="site-header-wrap">
     <div class="flex items-center justify-between mx-auto px-6 max-w-7xl site-header">
       <a href="/" class="wordmark" aria-label="HQ.support home">
         @include('brand-mark')
-        <span class="wordmark-text">hq<span class="muted">.support</span></span>
+        <span class="wordmark-text">hq<span class="wordmark-dot">.</span><span class="muted">support</span></span>
       </a>
       <nav class="flex gap-7 items-center" aria-label="Main navigation">
         <a href="/#components">Web components</a>
@@ -33,7 +34,7 @@
       <div class="site-footer-brand">
         <a class="wordmark" href="/" aria-label="HQ.support home">
           @include('brand-mark')
-          <span class="wordmark-text">hq<span class="muted">.support</span></span>
+          <span class="wordmark-text">hq<span class="wordmark-dot">.</span><span class="muted">support</span></span>
         </a>
         <p class="site-footer-tagline">Open-source customer support built on Stacks. Embed native Shadow DOM web components and keep every conversation in your database.</p>
         <div class="site-footer-badges">

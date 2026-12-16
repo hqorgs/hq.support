@@ -35,7 +35,7 @@ await support.boot({
     maxBadge: 99,
   },
   copy: {
-    brandName: 'Acme Support',
+    brandName: 'Northstar Support',
     heading: 'How can we help?',
     subtitle: 'Usually replies in under 10 minutes.',
     placeholder: 'Describe what you are working on...',
@@ -58,7 +58,7 @@ support.open()</code></pre>
 &lt;hq-support-messenger
   project-id="YOUR_PUBLIC_PROJECT_ID"
   theme="auto"
-  brand-name="Acme Support"
+  brand-name="Northstar Support"
   heading="How can we help?"
   submit-on-enter
 &gt;&lt;/hq-support-messenger&gt;

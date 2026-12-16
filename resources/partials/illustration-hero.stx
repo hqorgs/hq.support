@@ -64,8 +64,8 @@
       <rect x="36" y="84" width="142" height="58" rx="9" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1"/>
       <rect x="36" y="94" width="3.5" height="38" rx="1.75" fill="var(--accent)"/>
       <circle cx="54" cy="103" r="8" fill="url(#hero-accent-grad)"/>
-      <text x="54" y="106" text-anchor="middle" fill="#ffffff" font-family="Geist, sans-serif" font-size="8" font-weight="650">A</text>
-      <text x="69" y="103" fill="var(--ink)" font-family="Geist, sans-serif" font-size="10" font-weight="650">Acme Cloud</text>
+      <text x="54" y="106" text-anchor="middle" fill="#ffffff" font-family="Geist, sans-serif" font-size="8" font-weight="650">N</text>
+      <text x="69" y="103" fill="var(--ink)" font-family="Geist, sans-serif" font-size="10" font-weight="650">Northstar Cloud</text>
       <text x="150" y="103" fill="var(--accent-ink)" font-family="Geist Mono, monospace" font-size="8">now</text>
       <text x="69" y="119" fill="var(--muted)" font-family="Geist, sans-serif" font-size="9">SSO token scope...</text>
       <rect x="69" y="126" width="46" height="10" rx="5" fill="var(--surface)" stroke="var(--accent-border)" stroke-width="0.8"/>
@@ -74,8 +74,8 @@
       <!-- Secondary conversation rows -->
       <g opacity="0.85">
         <circle cx="54" cy="166" r="8" fill="var(--surface-soft)" stroke="var(--line-strong)" stroke-width="1"/>
-        <text x="54" y="169" text-anchor="middle" fill="var(--muted)" font-family="Geist, sans-serif" font-size="8" font-weight="600">N</text>
-        <text x="69" y="166" fill="var(--ink)" font-family="Geist, sans-serif" font-size="9.5" font-weight="550">Nordic Pay</text>
+        <text x="54" y="169" text-anchor="middle" fill="var(--muted)" font-family="Geist, sans-serif" font-size="8" font-weight="600">K</text>
+        <text x="69" y="166" fill="var(--ink)" font-family="Geist, sans-serif" font-size="9.5" font-weight="550">Kestrel Pay</text>
         <text x="154" y="166" fill="var(--muted)" font-family="Geist Mono, monospace" font-size="8">4m</text>
         <rect x="69" y="174" width="88" height="5.5" rx="2.75" fill="var(--line-strong)"/>
         <line x1="40" y1="194" x2="174" y2="194" stroke="var(--line)" stroke-width="1"/>
@@ -109,7 +109,7 @@
       <!-- Customer Message -->
       <g class="illus-msg-1">
         <rect x="204" y="124" width="234" height="52" rx="10" fill="var(--surface-soft)" stroke="var(--line)" stroke-width="1"/>
-        <text x="216" y="140" fill="var(--accent-ink)" font-family="Geist, sans-serif" font-size="8.5" font-weight="650">Alex (Acme Cloud)</text>
+        <text x="216" y="140" fill="var(--accent-ink)" font-family="Geist, sans-serif" font-size="8.5" font-weight="650">Hannah (Northstar Cloud)</text>
         <text x="216" y="155" fill="var(--ink)" font-family="Geist, sans-serif" font-size="9.5">Should we rotate the widget session</text>
         <text x="216" y="167" fill="var(--ink)" font-family="Geist, sans-serif" font-size="9.5">token when a user switches workspaces?</text>
       </g>
@@ -151,10 +151,13 @@
       <rect x="412" y="222" width="204" height="232" rx="16" fill="var(--surface)" stroke="var(--accent-border)" stroke-width="1.4"/>
       <!-- Messenger Header -->
       <path d="M412 238C412 229.16 419.16 222 428 222H600C608.84 222 616 229.16 616 238V278H412V238Z" fill="url(#hero-accent-grad)"/>
-      <!-- Mini Brand Emblem -->
-      <rect x="426" y="236" width="22" height="22" rx="6" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1"/>
-      <text x="437" y="252" text-anchor="middle" fill="#ffffff" font-family="Geist, sans-serif" font-size="13" font-weight="700">h</text>
-      <circle class="illus-pulse-dot" cx="445" cy="239" r="2.6" fill="#8ffbe4"/>
+      <!-- Mini Chat-Bubble Brand Emblem -->
+      <g transform="translate(424, 234) scale(0.4)">
+        <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="#ffffff" fill-opacity="0.2" stroke="#ffffff" stroke-opacity="0.38" stroke-width="2.2"/>
+        <rect x="17.5" y="20.5" width="29" height="6.2" rx="3.1" fill="#ffffff"/>
+        <rect x="17.5" y="31.3" width="17" height="6.2" rx="3.1" fill="#ffffff" fill-opacity="0.9"/>
+        <circle class="illus-pulse-dot" cx="42.5" cy="34.4" r="4.2" fill="#8ffbe4"/>
+      </g>
       <text x="456" y="246" fill="#ffffff" font-family="Geist, sans-serif" font-size="10.5" font-weight="650">How can we help?</text>
       <text x="456" y="259" fill="#c7f2e7" font-family="Geist, sans-serif" font-size="8.2">Shadow DOM · Isolated</text>
       <!-- Close icon -->

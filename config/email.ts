@@ -25,7 +25,7 @@ export default {
     enabled: production,
     attachTo: 'stacks',
     exactMailboxes: true,
-    dmarc: { policy: 'none', reportTo: 'postmaster@hq.support' },
+    dmarc: { policy: 'quarantine', reportTo: 'postmaster@hq.support' },
     scan: true,
     subdomain: 'mail',
   },

@@ -9,7 +9,7 @@ interface DeploymentProjection {
   main: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
   api: { domain: string, port: number, preStart: string[], sharedPaths: DeploymentSharedPath[], env: Record<string, string> },
   www: { redirect: string }, dns: { domain: string },
-  mail: { domain: string, mailboxes: { email: string, passwordPolicy: string }[], enabled: boolean, attachTo: string, exactMailboxes: boolean },
+  mail: { domain: string, dmarc: { policy: string, reportTo: string }, mailboxes: { email: string, passwordPolicy: string }[], enabled: boolean, attachTo: string, exactMailboxes: boolean },
   database: { name: string, username: string }, sslDomains: string[],
   gateway: {
     domains: string[],
@@ -82,6 +82,7 @@ test('deployment targets isolate domains, ports, database ownership and release 
     expect(config.mail.mailboxes.map(box => box.email)).toEqual(target === 'production' ? ['hello', 'chris', 'glenn', 'support', 'billing', 'privacy', 'security', 'abuse', 'postmaster'] : [])
     if (target === 'production') {
       expect(config.mail.domain).toBe('hq.support')
+      expect(config.mail.dmarc).toEqual({ policy: 'quarantine', reportTo: 'postmaster@hq.support' })
       expect(config.mail.mailboxes[0]?.passwordPolicy).toBe('managed')
       expect(config.mail.mailboxes.slice(1).every(box => box.passwordPolicy === 'initial-change')).toBe(true)
     }
@@ -108,7 +109,12 @@ test('production checks the real homepage Messenger after Buddy deploys', async 
   const hosted = steps.findIndex(step => step.run?.includes('https://api.hq.support/api/support/site-messenger'))
   const smoke = steps.findIndex(step => step.run === verification)
   expect(deploy).toBeGreaterThanOrEqual(0)
-  expect(hosted).toBeGreaterThan(deploy)
+  expect(steps[deploy]?.env?.CLOUDFLARE_API_TOKEN).toBe('${{ secrets.CLOUDFLARE_API_TOKEN }}')
+  expect(steps.filter(step => step.env?.CLOUDFLARE_API_TOKEN)).toHaveLength(1)
+  expect(steps[deploy]?.run).toMatch(/verify-production-mail\.ts preflight[\s\S]+buddy deploy --prod --yes/)
+  const mail = steps.findIndex(step => step.run?.includes('verify-production-mail.ts readback'))
+  expect(mail).toBeGreaterThan(deploy)
+  expect(hosted).toBeGreaterThan(mail)
   expect(smoke).toBeGreaterThan(hosted)
   expect(steps[hosted]?.run).toContain('/widgets/$version/manifest.json')
   expect(steps[hosted]?.run).toContain('/widgets/custom-elements.json')

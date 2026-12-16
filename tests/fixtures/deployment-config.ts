@@ -12,7 +12,7 @@ console.info(JSON.stringify({
   ssh: config.ssh && { sudo: config.ssh.sudo, hostKey: config.ssh.hostKey, hostCount: config.ssh.hosts.length },
   main: config.sites.main, api: config.sites.api, www: config.sites.www,
   dns: config.infrastructure.dns,
-  mail: { domain: email.domain, mailboxes: email.mailboxes.map(({ email, passwordPolicy }) => ({ email, passwordPolicy })), enabled: email.server.enabled, attachTo: email.server.attachTo, exactMailboxes: email.server.exactMailboxes },
+  mail: { domain: email.domain, dmarc: email.server.dmarc, mailboxes: email.mailboxes.map(({ email, passwordPolicy }) => ({ email, passwordPolicy })), enabled: email.server.enabled, attachTo: email.server.attachTo, exactMailboxes: email.server.exactMailboxes },
   database: { name: config.infrastructure.appDatabase.name, username: config.infrastructure.appDatabase.username },
   sslDomains: config.infrastructure.ssl.domains,
   gateway: {

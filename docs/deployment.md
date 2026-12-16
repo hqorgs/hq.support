@@ -1,6 +1,6 @@
 # Deployment
 
-HQ.support targets the shared Stacks Hetzner host through Buddy and rpx, with
+HQ.support targets the shared HQ SSH host through Buddy and rpx, with
 its own PostgreSQL owner/database and Redis namespaces. The web and API processes
 listen on loopback ports 3340 and 3348. Local development uses the same port block.
 
@@ -42,10 +42,13 @@ qualified. Local verification also accepts `deployment/qualification.json`.
 `scripts/check-launch.ts` names every required qualification. The report is
 maintained outside the commit it names.
 
-The production environment supplies `HCLOUD_TOKEN` for the Hetzner project
-that owns the running `stacks` host, `DEPLOY_SSH_KEY` for SSH to that host,
-and `DOTENV_PRIVATE_KEY_PRODUCTION` for this repository's encrypted
-configuration. The production workflow downloads the reviewed widget assets
+The production environment supplies `DEPLOY_SSH_KEY` for the HQ application
+host and the separate Stacks mail host, `HCLOUD_TOKEN` to locate the Hetzner
+mail host, and `DOTENV_PRIVATE_KEY_PRODUCTION` for the encrypted configuration.
+Set `CLOUDFLARE_API_TOKEN` as a production environment secret with zone read
+and DNS read and edit access restricted to `hq.support`. The deployment step
+checks for an active zone and resolves the mail target through Buddy before
+starting the release. The production workflow downloads the reviewed widget assets
 from the successful same-commit CI run and verifies their hashes before
 building the views. After deployment, Chromium opens the homepage Messenger
 at a narrow viewport, verifies that it uses the configured project and obtains
@@ -112,12 +115,12 @@ for certificate validation. Verify the independent public HTTPS path, the
 three monitored components, and a 404 for operator routes after changes.
 [StatusHQ activation](https://github.com/hqorgs/statushq/issues/48)
 
-After deploy, compare the authoritative A and, when configured, AAAA answers for
-the five application hosts with the attached Hetzner host. Check trusted HTTPS
-on each hostname and confirm the MX still resolves to `mail.hq.support`. If the
-Porkbun write or readback fails, stop cutover verification and compare the exact
-record with the snapshot before retrying. Keep the same-name parking ALIAS in
-the snapshot so it can be restored if address publication fails.
+After deploy, compare the origin addresses of the five proxied web records
+in Cloudflare with the attached HQ host. Public DNS returns Cloudflare edge
+addresses. Check trusted HTTPS on each hostname. Keep the mail host DNS-only.
+If a record differs from the desired configuration, compare it with the
+snapshot before retrying. Check each staging hostname explicitly before a
+rehearsal because the wildcard can return parking addresses for missing names.
 
 ## Mail
 
@@ -125,6 +128,13 @@ the snapshot so it can be restored if address publication fails.
 Hetzner server. Buddy reconciles the full-address mailboxes, the domain's DKIM
 signer, the mail certificate and the mail DNS records during production deploy.
 Staging and development skip mail reconciliation.
+
+After Buddy returns, the production workflow checks public Cloudflare delegation,
+MX, the mail host address against the resolved Hetzner target, SPF, DKIM at the
+`mail` selector and DMARC quarantine with reports to `postmaster@hq.support`.
+It verifies the mail hostname and certificate chain on SMTP STARTTLS (587)
+and IMAPS (993). This read-only check sends no messages. Rehearse authenticated
+delivery separately when changing mailboxes or the signing key.
 
 The Bun lockfile pins the published Stacks archives from Pantry.
 Install with `bun install --frozen-lockfile` before running Buddy.
@@ -153,7 +163,8 @@ The site uses tab-scoped storage to resume the anonymous conversation. The
 inbox receives those messages through the standard customer API.
 
 The production deployment workflow verifies the HTTPS homepage, the loader's
-bytes and the Messenger project configuration. Complete the public send and
+bytes and the Messenger project configuration. The probe requires guest chat
+to have an eligible plan and remaining conversation capacity. Complete the public send and
 reply journey after cutover using the dedicated project and a clearly marked
 test conversation.
 

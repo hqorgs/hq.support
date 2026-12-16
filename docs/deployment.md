@@ -245,8 +245,25 @@ database backup keeps its own schedule and retention.
 
 `hq-support-recovery-check.timer` checks the receipt every minute. A missing
 or invalid receipt, clock reversal or capture older than 15 minutes fails the
-unit. Monitor both timers and route service failures to the on-call destination.
-Systemd records local failures even when no external notification is configured.
+unit. Monitor both timers independently. A stopped timer or offline host
+cannot report its own failure.
+
+After the active app release includes `cloud/recovery/notify.ts`, opt into
+external notifications by installing a root-owned mode 0600
+`/etc/hq-support-recovery/alerts.env` with the approved `ALERTS_EMAIL` and/or
+`ALERTS_DISCORD_WEBHOOK_URL` from the deployment environment. Email requires
+`MAIL_MAILER=smtp` and the SMTP connection and sender variables listed above.
+Keep unrelated application credentials out of the file. Refresh it when the
+destinations or SMTP credentials change. Without it, only systemd records
+the failure.
+
+The freshness unit calls the Stacks alert service on failure and recovery.
+Each successful delivery is recorded by channel name in a private state
+directory. The next check retries failed channels and sends the recovery
+only to channels that received an alarm. Check the exit status of
+`hq-support-recovery-notify@alarm.service` and
+`hq-support-recovery-notify@ok.service` for delivery errors. Remove the
+environment file to suspend delivery without stopping snapshots.
 
 On a replacement HQ host, install the units and scripts from `cloud/recovery/`.
 Use the same private bucket and instance profile as the shared backup. Confirm

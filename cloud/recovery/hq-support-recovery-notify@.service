@@ -1,0 +1,28 @@
+[Unit]
+Description=Report HQ.support recovery status (%i)
+ConditionPathExists=/etc/hq-support-recovery/alerts.env
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=hq-support-notify
+WorkingDirectory=/var/www/hq-support-main/current
+StateDirectory=hq-support-recovery-alerts
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/hq-support-recovery/alerts.env
+Environment=APP_ENV=production NODE_ENV=production
+ExecCondition=/bin/sh -c 'test "%i" = alarm || test -f "$STATE_DIRECTORY/alerted.json"'
+ExecStart=/usr/local/bin/bun --no-env-file cloud/recovery/notify.ts %i
+TimeoutStartSec=45
+MemoryMax=384M
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+CapabilityBoundingSet=
+# Provider exceptions may contain delivery details. Keep only unit exit status.
+StandardOutput=null
+StandardError=null

@@ -1,5 +1,7 @@
 [Unit]
 Description=Fail if the verified HQ.support snapshot is older than 15 minutes
+OnFailure=hq-support-recovery-notify@alarm.service
+OnSuccess=hq-support-recovery-notify@ok.service
 
 [Service]
 Type=oneshot

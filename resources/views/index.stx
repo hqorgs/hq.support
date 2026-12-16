@@ -104,7 +104,8 @@ const installSnippet = derived(() => {
   const tab = installTab()
   if (tab === 'stacks') return 'buddy support:install --messenger\nbuddy support:doctor'
   if (tab === 'web') return '<script type="module" src="https://hq.support/support.js"><' + '/script>\n<hq-support-messenger project-id="YOUR_PROJECT_ID"></hq-support-messenger>'
-  if (tab === 'npm') return 'bun add @stacksjs/support-elements\n\nimport "@stacksjs/support-elements/hq-support-messenger.js"'
+  // Keep the example import out of the bundler's top-level import scan.
+  if (tab === 'npm') return ['bun add @stacksjs/support-elements', 'import "@stacksjs/support-elements/hq-support-messenger.js"'].join('\n\n')
   return 'import support from "https://hq.support/support.js"\n\nawait support.boot({\n  project: "YOUR_PROJECT_ID",\n  sessionToken: serverSignedToken,\n  theme: "auto",\n  appearance: { accent: "#126d60", radius: "20px" },\n  launcher: { variant: "pill", pulse: true },\n})'
 })
 

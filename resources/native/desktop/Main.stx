@@ -531,7 +531,7 @@ onMount(() => {
           <View :if="counts().open > 0" class="min-w-[20px] h-[20px] px-[6px] rounded-full items-center justify-center" style="background-color: #ffffff">
             <Text class="text-[11px] font-bold text-center" :style="'color: ' + activeTheme().badgeText" :text="formatCount(counts().open)" />
           </View>
-          <Text :if="counts().open === 0" class="text-[10px] font-medium" style="color: #ffffff66" :text="\'⌘2\'" />
+          <Text :if="counts().open === 0" class="text-[10px] font-medium" style="color: #ffffff66" :text="'⌘2'" />
         </Pressable>
 
         <Pressable
@@ -544,7 +544,7 @@ onMount(() => {
             <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[14px] h-[14px]" style="color: #ffffff" />
           </View>
           <Text class="flex-1 text-[13px] font-medium" style="color: #ffffff" :text="'Channels'" />
-          <Text class="text-[10px] font-medium" style="color: #ffffff66" :text="\'⌘3\'" />
+          <Text class="text-[10px] font-medium" style="color: #ffffff66" :text="'⌘3'" />
         </Pressable>
 
         <Pressable

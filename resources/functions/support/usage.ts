@@ -19,7 +19,8 @@ export function createUsage() {
   const subscriptionUrl = state('')
   const subscriptionChoice = state('')
   const portalUrl = state('')
-  const selectedPrice = derived(() => { const item = subscription()?.plans[plan()]; return item ? interval() === 'year' ? item.annualCents : item.monthlyCents : undefined })
+  const selectedPlan = derived(() => subscription()?.plans[plan()])
+  const selectedPrice = derived(() => { const item = selectedPlan(); return item ? interval() === 'year' ? item.annualCents : item.monthlyCents : undefined })
   const subscriptionCurrent = derived(() => subscription()?.checkoutAvailable && subscriptionUrl() && subscriptionChoice() === `${workspace.workspace()?.id}:${plan()}:${interval()}`)
   const canSubscribe = derived(() => !subscription()?.subscription || ['canceled', 'incomplete_expired'].includes(subscription()?.subscription?.status || '') || (subscription()?.subscription?.status === 'pending' && !!subscription()?.pendingCheckout))
   const amount = state('20.00')
@@ -166,5 +167,5 @@ export function createUsage() {
   function money(cents?: number) { return typeof cents === 'number' ? (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : 'Unavailable' }
   function count(value?: number | null) { return value === null ? 'Unlimited' : typeof value === 'number' ? value.toLocaleString() : 'Unavailable' }
   function bytes(value?: number | null) { return value === null ? 'Unlimited' : typeof value === 'number' ? value >= 1000000000 ? `${(value / 1000000000).toLocaleString()} GB` : `${(value / 1000000).toLocaleString()} MB` : 'Unavailable' }
-  return { workspace, billing, wallet, walletError, projectWallet, projectWalletError, amount, dailyLimit, monthlyLimit, projectDailyLimit, projectMonthlyLimit, saveLimits, saveProjectLimits, checkoutUrl, checkoutCurrent, subscription, subscriptionError, plan, interval, selectedPrice, subscriptionUrl, subscriptionCurrent, canSubscribe, portalUrl, subscribe, portal, date, load, boot, checkout, money, count, bytes }
+  return { workspace, billing, wallet, walletError, projectWallet, projectWalletError, amount, dailyLimit, monthlyLimit, projectDailyLimit, projectMonthlyLimit, saveLimits, saveProjectLimits, checkoutUrl, checkoutCurrent, subscription, subscriptionError, plan, interval, selectedPlan, selectedPrice, subscriptionUrl, subscriptionCurrent, canSubscribe, portalUrl, subscribe, portal, date, load, boot, checkout, money, count, bytes }
 }

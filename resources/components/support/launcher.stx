@@ -42,19 +42,19 @@ function showLabel(): boolean {
 function showBadge(): boolean {
   return !this.hideBadge && Number(this.unread) > 0
 }
+function syncAccent() {
+  const accent = String(this.accent || '').trim()
+  if (accent && CSS.supports('color', accent))
+    this.style.setProperty('--hq-launcher-accent', accent)
+  else
+    this.style.removeProperty('--hq-launcher-accent')
+}
 function onConnect() {
-  this._observe = () => {
-    const accent = String(this.accent || '').trim()
-    if (accent && CSS.supports('color', accent))
-      this.style.setProperty('--hq-launcher-accent', accent)
-    else
-      this.style.removeProperty('--hq-launcher-accent')
-  }
-  this.addEventListener('stx:updated', this._observe)
-  this._observe()
+  this.addEventListener('stx:updated', this.syncAccent)
+  this.syncAccent()
 }
 function onDisconnect() {
-  if (this._observe) this.removeEventListener('stx:updated', this._observe)
+  this.removeEventListener('stx:updated', this.syncAccent)
 }
 function setLocale(language: string, label?: string): void {
   const locale = messengerLocale(language)

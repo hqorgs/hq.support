@@ -1,6 +1,13 @@
 import type { SupportTeamMember } from './loader'
 
-type SupportController = ReturnType<typeof import('./loader').createSupport>
+type LoaderModule = typeof import('./loader')
+type SupportController = ReturnType<LoaderModule['createSupport']>
+
+interface SiteMessengerConfig {
+  project: string | null
+  team?: SupportTeamMember[]
+  entrypoint?: string
+}
 
 const DEFAULT_HQ_TEAM: SupportTeamMember[] = [
   {
@@ -15,6 +22,50 @@ const DEFAULT_HQ_TEAM: SupportTeamMember[] = [
   },
 ]
 
+let loaderModulePromise: Promise<LoaderModule> | undefined
+let prefetchedConfigPromise: Promise<SiteMessengerConfig> | undefined
+let avatarsWarmed = false
+
+function warmAvatars(team: SupportTeamMember[]): void {
+  if (avatarsWarmed || typeof Image === 'undefined') return
+  avatarsWarmed = true
+  for (const member of team) {
+    if (!member.avatar) continue
+    const img = new Image()
+    img.referrerPolicy = 'no-referrer'
+    img.decoding = 'async'
+    img.src = member.avatar
+  }
+}
+
+function loadSupportModule(preferredEntry?: string | null): Promise<LoaderModule> {
+  if (loaderModulePromise) return loaderModulePromise
+  const primary = preferredEntry && preferredEntry.startsWith('/widgets/')
+    ? new URL(preferredEntry, location.origin).href
+    : new URL('/support.js', location.origin).href
+  const fallback = new URL('/support.js', location.origin).href
+  loaderModulePromise = import(primary)
+    .catch(() => (primary !== fallback ? import(fallback) : Promise.reject(new Error('Support module failed to load.'))))
+    .then(async (mod: LoaderModule) => {
+      if (typeof mod.preloadSupportElements === 'function')
+        await mod.preloadSupportElements()
+      return mod
+    })
+    .catch((error) => {
+      loaderModulePromise = undefined
+      throw error
+    })
+  return loaderModulePromise
+}
+
+function fetchSiteConfig(signal?: AbortSignal): Promise<SiteMessengerConfig> {
+  return fetch('/api/support/site-messenger', { cache: 'no-store', credentials: 'omit', signal })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Support chat could not connect.')
+      return await response.json() as SiteMessengerConfig
+    })
+}
+
 function formatTeamSubtitle(team: SupportTeamMember[]): string {
   const firstNames = team.map(member => member.name.split(/\s+/)[0]).filter(Boolean)
   if (firstNames.length >= 2)
@@ -24,35 +75,61 @@ function formatTeamSubtitle(team: SupportTeamMember[]): string {
   return 'Chat with the HQ.support team.'
 }
 
+/**
+ * Warm up immutable JS modules, custom elements, config, and team avatars on pointer/focus intent.
+ * Creates zero customer sessions and never mounts DOM until the visitor clicks the launcher.
+ */
+export function preloadSiteMessenger(launcher?: HTMLElement): void {
+  const entry = launcher?.dataset?.widgetEntry
+  const bundle = launcher?.dataset?.widgetBundle
+  if (bundle && bundle.startsWith('/widgets/'))
+    void import(new URL(bundle, location.origin).href).catch(() => {})
+  void loadSupportModule(entry).catch(() => {})
+  warmAvatars(DEFAULT_HQ_TEAM)
+  if (!prefetchedConfigPromise) {
+    prefetchedConfigPromise = fetchSiteConfig()
+      .then((config) => {
+        if (config.team?.length) warmAvatars(config.team)
+        if (!config.project) prefetchedConfigPromise = undefined
+        return config
+      })
+      .catch(() => {
+        prefetchedConfigPromise = undefined
+        return { project: null }
+      })
+  }
+}
+
 /** Load the same hosted Messenger that customers embed on their own sites. */
 export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HTMLElement): Promise<SupportController> {
   const signal = AbortSignal.any([pageSignal, AbortSignal.timeout(15000)])
-  const response = await fetch('/api/support/site-messenger', { cache: 'no-store', credentials: 'omit', signal })
-  if (!response.ok) throw new Error('Support chat could not connect.')
-  const data = await response.json() as { project: string | null, team?: SupportTeamMember[], acceptingNewConversations?: boolean }
-  if (!data.project) throw new Error('Support chat is unavailable.')
+  const entry = launcher.dataset?.widgetEntry
+  const bundle = launcher.dataset?.widgetBundle
+  if (bundle && bundle.startsWith('/widgets/'))
+    void import(new URL(bundle, location.origin).href).catch(() => {})
 
-  // Resume only an existing guest when new conversations are unavailable.
-  // Passing the token explicitly prevents the loader from creating a fresh guest on expiry.
-  let sessionToken: string | undefined
-  if (data.acceptingNewConversations === false) {
-    try { sessionToken = sessionStorage.getItem(`hq-support:anonymous:${location.origin}/:${data.project}`) || undefined }
-    catch { /* Storage is optional. */ }
-    if (!sessionToken) throw new Error('Support chat is unavailable.')
+  const configTask = prefetchedConfigPromise
+    ? prefetchedConfigPromise.then(cached => (cached.project ? cached : fetchSiteConfig(signal)))
+    : fetchSiteConfig(signal)
+  const moduleTask = loadSupportModule(entry)
+
+  const [data, loader] = await Promise.all([configTask, moduleTask])
+  signal.throwIfAborted()
+  if (!data.project) {
+    prefetchedConfigPromise = undefined
+    throw new Error('Support chat is unavailable.')
   }
 
   const team = Array.isArray(data.team) && data.team.length > 0 ? data.team : DEFAULT_HQ_TEAM
-  const entrypoint = new URL('/support.js', location.origin).href
-  const { createSupport } = await import(entrypoint) as typeof import('./loader')
-  signal.throwIfAborted()
-  const support = createSupport()
+  warmAvatars(team)
+
+  const support = loader.createSupport()
   const shutdown = () => support.shutdown()
   signal.addEventListener('abort', shutdown, { once: true })
   try {
     await support.boot({
       project: data.project,
       externalLauncher: launcher,
-      sessionToken,
       resumeAnonymousSession: true,
       team,
       copy: {
@@ -69,9 +146,6 @@ export async function connectSiteMessenger(pageSignal: AbortSignal, launcher: HT
       },
     })
     signal.throwIfAborted()
-    // Opening a launcher saves a session even if the visitor never sent a message.
-    if (data.acceptingNewConversations === false && !support.getState().conversationId)
-      throw new Error('Support chat is unavailable.')
     return support
   }
   catch (error) {

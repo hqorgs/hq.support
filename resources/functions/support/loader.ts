@@ -155,6 +155,22 @@ interface LauncherElement extends HTMLElement {
 // Replaced by the artifact builder, relative to this hosted ESM entry.
 declare const SUPPORT_ELEMENT_MODULE: string
 
+let elementsLoadPromise: Promise<void> | undefined
+
+/** Preload and register the isolated custom elements without creating any customer session. */
+export function preloadSupportElements(): Promise<void> {
+  if (!elementsLoadPromise) {
+    const moduleUrl = new URL(SUPPORT_ELEMENT_MODULE, import.meta.url)
+    elementsLoadPromise = import(moduleUrl.href)
+      .then(() => customElements.whenDefined('hq-support-messenger').then(() => undefined))
+      .catch((error) => {
+        elementsLoadPromise = undefined
+        throw error
+      })
+  }
+  return elementsLoadPromise
+}
+
 const appearanceVarMap: Record<keyof SupportAppearanceOptions, string> = {
   accent: '--hq-support-accent',
   accentText: '--hq-support-accent-text',
@@ -254,10 +270,7 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     shutdown()
     closeOnEscape = options.behavior?.closeOnEscape ?? true
     const current = generation
-    const moduleUrl = new URL(SUPPORT_ELEMENT_MODULE, import.meta.url)
-    await import(moduleUrl.href)
-    if (current !== generation) return
-    await customElements.whenDefined('hq-support-messenger')
+    await preloadSupportElements()
     if (current !== generation) return
     if (!options.externalLauncher) {
       await customElements.whenDefined('hq-support-launcher')
@@ -302,7 +315,7 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
       const opening = ++focusRequest
       instance.open()
       void instance.updateComplete.then(() => {
-        if (current === generation && opening === focusRequest && panel.hasAttribute('data-open'))
+        if (current === generation && opening === focusRequest && instance.opened)
           instance.shadowRoot?.querySelector<HTMLElement>('#support-close')?.focus({ preventScroll: true })
       })
     }
@@ -315,9 +328,21 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
       if (button) button.unread = unreadCount
     }
     const show = () => {
-      backdrop.setAttribute('data-open', '')
-      panel.setAttribute('data-open', '')
       if (button) button.expanded = true
+      const applyOpen = () => {
+        if (current !== generation || !instance.opened) return
+        backdrop.setAttribute('data-open', '')
+        panel.setAttribute('data-open', '')
+      }
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (reduced || typeof requestAnimationFrame !== 'function') {
+        applyOpen()
+      }
+      else {
+        void instance.updateComplete.then(() => {
+          requestAnimationFrame(applyOpen)
+        })
+      }
     }
     const restoreFocus = () => {
       focusRequest++

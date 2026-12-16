@@ -104,7 +104,7 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
           return response({ token, expiresAt: Number(session?.expires_at), contact: { id: String(contact.id), externalId: String(contact.external_id), name: String(contact.name), email: String(contact.email) } })
         }
         if (!project.anonymous_enabled) fail(403, 'identity_required', 'This project requires a server-issued customer session.')
-        return response(await support.createSession(project, { externalId: `anonymous:${crypto.randomUUID()}`, name: 'Visitor' }), 201)
+        return response({ ...await support.createSession(project, { externalId: `anonymous:${crypto.randomUUID()}`, name: 'Visitor' }), newAnonymous: true }, 201)
       }
       if (operation === 'widget.session.revoke') return response(await (await import('./credentials')).revokeOwnCustomerSession(project, bearer(request)))
       if (operation === 'widget.presence') {

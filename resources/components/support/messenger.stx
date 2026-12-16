@@ -85,7 +85,7 @@ interface ComponentState {
   _draft?: string
 }
 interface ResponseError { message?: string, error?: { message?: string, code?: string } | string }
-interface SessionResponse { token: string }
+interface SessionResponse { token: string, newAnonymous?: boolean }
 interface ConversationsResponse { conversations?: { id: string }[] }
 interface ConversationResponse { conversation: { id: string, subject: string }, messages: Message[], messagesNextCursor: string | null, attachments?: Attachment[] }
 interface CreatedConversation { conversation?: { id: string }, id?: string }
@@ -237,16 +237,18 @@ async function boot(options: { url?: string, project?: string, token?: string, l
     const session = await this.request<SessionResponse>('/session', { method: 'POST', body: JSON.stringify({ token: suppliedToken || undefined }) }, false)
     if (generation !== this._generation) return
     this.sessionToken = session.token
-    const result = await this.request<ConversationsResponse>('/conversations')
-    if (generation !== this._generation) return
-    const conversation = result.conversations?.[0]
-    if (conversation) {
-      this.conversationId = String(conversation.id)
-      const detail = await this.request<ConversationResponse>('/conversations/' + encodeURIComponent(this.conversationId))
+    if (!session.newAnonymous) {
+      const result = await this.request<ConversationsResponse>('/conversations')
       if (generation !== this._generation) return
-      this.applyHistory(detail)
-      await this.refreshCsat()
-      if (generation !== this._generation) return
+      const conversation = result.conversations?.[0]
+      if (conversation) {
+        this.conversationId = String(conversation.id)
+        const detail = await this.request<ConversationResponse>('/conversations/' + encodeURIComponent(this.conversationId))
+        if (generation !== this._generation) return
+        this.applyHistory(detail)
+        await this.refreshCsat()
+        if (generation !== this._generation) return
+      }
     }
     this._poll = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.refresh().catch(() => {})
@@ -904,7 +906,7 @@ button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,textarea:focus-visible{outline:3px solid var(--hq-support-focus,#68bcab);outline-offset:3px}
 .delivery-notice{padding:12px 20px;color:var(--hq-support-highlight,#126d60);background:var(--hq-support-secondary-surface,#e8f5ef);font-size:12px}
 .notice{padding:12px 20px;color:#923a25;background:#fff4ee;font-size:12px}
-@media(prefers-reduced-motion:no-preference){@keyframes hq-msg-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}.message{animation:hq-msg-in 220ms cubic-bezier(.23,1,.32,1) both}button{transition:background .16s cubic-bezier(.33,0,0,1),border-color .16s ease,transform .14s cubic-bezier(.45,0,.2,1),filter .16s ease}button:hover{filter:brightness(.94)}button:active{transform:scale(.96)}}
+@media(prefers-reduced-motion:no-preference){@keyframes hq-msg-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}.message{animation:hq-msg-in 220ms cubic-bezier(.23,1,.32,1) both}button{transition:background-color .16s cubic-bezier(.33,0,0,1),border-color .16s ease,transform .14s cubic-bezier(.45,0,.2,1),opacity .16s ease}button:hover{opacity:.92}button:active{transform:scale(.96)}}
 .csat-form fieldset{border:0;margin:0;padding:0;min-width:0}
 .csat-form legend{font-size:15px;font-weight:650;line-height:1.5;margin-bottom:8px}
 .csat-help{font-size:11px;color:var(--hq-support-muted,#526760);margin:7px 0 12px}

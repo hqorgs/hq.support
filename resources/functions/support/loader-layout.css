@@ -6,21 +6,21 @@
 :host([data-inline]) .backdrop{display:none}
 :host([data-inline]) hq-support-messenger{--support-messenger-width:var(--hq-support-inline-width);--support-intro-display:var(--hq-support-inline-intro-display);--support-history-height:var(--hq-support-inline-history-min-height)}
 :host([data-external-launcher]:not([data-inline])){bottom:calc(var(--support-bottom) + 74px)}
-.backdrop{position:fixed;inset-inline-end:0;bottom:0;width:520px;height:520px;pointer-events:none;background:radial-gradient(ellipse at bottom right,rgba(14,48,41,.16) 0%,rgba(14,48,41,0) 72%);opacity:0;visibility:hidden;z-index:-1}
+.backdrop{position:fixed;inset-inline-end:0;bottom:0;width:520px;height:520px;pointer-events:none;background:radial-gradient(ellipse at bottom right,rgba(14,48,41,.16) 0%,rgba(14,48,41,0) 72%);opacity:0;visibility:hidden;will-change:opacity;z-index:-1}
 :host([data-position="bottom-left"]) .backdrop{inset-inline-end:auto;inset-inline-start:0;background:radial-gradient(ellipse at bottom left,rgba(14,48,41,.16) 0%,rgba(14,48,41,0) 72%)}
 .backdrop[data-open]{opacity:1;visibility:visible}
-.panel{max-height:var(--support-panel-height);overflow:visible;border-radius:var(--hq-support-radius,22px);transform-origin:bottom right;opacity:0;transform:translateY(14px) scale(.92);visibility:hidden;pointer-events:none}
+.panel{max-height:var(--support-panel-height);overflow:visible;border-radius:var(--hq-support-radius,22px);transform-origin:bottom right;opacity:0;transform:translate3d(0,14px,0) scale(.92);visibility:hidden;pointer-events:none;will-change:transform,opacity;contain:layout style}
 :host([data-position="bottom-left"]) .panel,:host([dir="rtl"]) .panel{transform-origin:bottom left}
-.panel[data-open]{opacity:1;transform:translateY(0) scale(1);visibility:visible;pointer-events:auto}
+.panel[data-open]{opacity:1;transform:translate3d(0,0,0) scale(1);visibility:visible;pointer-events:auto}
 hq-support-launcher{flex-shrink:0}
 @media(prefers-reduced-motion:no-preference){
   .backdrop{transition:opacity 200ms ease-out,visibility 0s linear 200ms}
   .backdrop[data-open]{transition:opacity 200ms ease-out,visibility 0s linear 0s}
   .panel{transition:opacity 160ms ease-in,transform 190ms cubic-bezier(.45,0,.2,1),visibility 0s linear 190ms}
-  .panel[data-open]{transition:opacity 210ms cubic-bezier(.23,1,.32,1),transform 260ms cubic-bezier(.23,1,.32,1),visibility 0s linear 0s}
+  .panel[data-open]{transition:opacity 200ms cubic-bezier(.23,1,.32,1),transform 250ms cubic-bezier(.23,1,.32,1),visibility 0s linear 0s}
   @starting-style{
     .backdrop[data-open]{opacity:0}
-    .panel[data-open]{opacity:0;transform:translateY(14px) scale(.92)}
+    .panel[data-open]{opacity:0;transform:translate3d(0,14px,0) scale(.92)}
   }
 }
 @media(max-width:480px){:host{--support-edge:12px}.backdrop{width:340px;height:340px}}

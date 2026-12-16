@@ -1,4 +1,24 @@
 <script server>
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+let widgetEntrypoint = ''
+let widgetBundle = ''
+try {
+  const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'public/widgets/manifest.json'), 'utf8')) as {
+    immutableEntrypoint?: string
+    files?: { path?: string }[]
+  }
+  if (typeof manifest.immutableEntrypoint === 'string' && manifest.immutableEntrypoint.startsWith('/widgets/'))
+    widgetEntrypoint = manifest.immutableEntrypoint
+  const bundleFile = manifest.files?.find(file => typeof file.path === 'string' && file.path.endsWith('/bundle.js'))
+  if (bundleFile?.path && bundleFile.path.startsWith('/widgets/'))
+    widgetBundle = bundleFile.path
+}
+catch {
+  // Manifest absent during isolated compilation; client falls back to /support.js.
+}
+
 const pageTitle = 'HQ.support | Customer support you can run yourself'
 const pageDescription = 'Open-source customer support built on Stacks. Embed 5 Shadow DOM web components in any site, answer from one shared inbox, and own your database.'
 const canonicalPath = '/'
@@ -45,7 +65,7 @@ const schemaJson = JSON.stringify({
 })
 </script>
 <script client>
-import { connectSiteMessenger } from '../functions/support/site-messenger'
+import { connectSiteMessenger, preloadSiteMessenger } from '../functions/support/site-messenger'
 import {
   STUDIO_ACCENT_HEX,
   STUDIO_LOCALE_COPY,
@@ -123,6 +143,12 @@ async function copyPlayground(): Promise<void> {
 
 const connection = new AbortController()
 let messenger: Awaited<ReturnType<typeof connectSiteMessenger>> | undefined
+
+function warmChat(event: Event): void {
+  if (messenger || connecting()) return
+  const trigger = event.target instanceof Element ? event.target.closest('button') ?? undefined : undefined
+  preloadSiteMessenger(trigger)
+}
 
 async function openChat(event: Event): Promise<void> {
   if (connecting()) return
@@ -566,7 +592,14 @@ onDestroy(() => {
 
 <div class="site-chat-launcher">
   <p :if="chatUnavailable()" class="site-chat-status" role="status">Chat is unavailable right now. <a href="/help">Visit the help center</a>.</p>
-  <button type="button" id="site-chat" class="site-chat-button" @click="openChat($event)"
+  <button type="button" id="site-chat" class="site-chat-button"
+    data-widget-entry="{{ widgetEntrypoint }}"
+    data-widget-bundle="{{ widgetBundle }}"
+    @pointerenter="warmChat($event)"
+    @pointerdown="warmChat($event)"
+    @focus="warmChat($event)"
+    @touchstart="warmChat($event)"
+    @click="openChat($event)"
     aria-haspopup="dialog"
     :aria-label="connecting() ? 'Connecting to support chat' : chatOpen() ? 'Close support chat' : unread() > 0 ? 'Open support chat, ' + unread() + ' unread messages' : 'Open support chat'"
     :aria-expanded="chatOpen() ? 'true' : 'false'" :aria-disabled="connecting()">

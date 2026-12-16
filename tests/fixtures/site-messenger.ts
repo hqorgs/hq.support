@@ -169,8 +169,19 @@ try {
   const composer = `${shadow}.querySelector('#support-body')`
   const sendButton = `${shadow}.querySelector('.send-row button')`
   const sendFocused = `${shadow}.activeElement === ${sendButton}`
-  await press('Tab', 9)
+  // Suggested topics precede the textarea. Keyboard activation must
+  // create an editable draft without submitting a conversation.
+  const topics = await cdp.evaluate<string[]>(`Array.from(${shadow}.querySelectorAll('.quick-reply'), button => button.textContent.trim())`)
+  assert.deepEqual(topics, ['Self-hosting setup', 'Web components API', 'Stacks free tier'])
+  for (const topic of topics) {
+    await press('Tab', 9)
+    assert.equal(await cdp.evaluate(`${shadow}.activeElement?.textContent.trim()`), topic)
+  }
+  await press('Enter', 13)
   assert.equal(await cdp.evaluate(`${shadow}.activeElement?.id`), 'support-body')
+  assert.equal(await cdp.evaluate(`${composer}.value`), topics.at(-1))
+  assert.equal(newRequests, 0)
+  await cdp.evaluate(`${composer}.select()`)
   await cdp.send('Input.insertText', { text: 'A real homepage support request' })
   assert.equal(await cdp.evaluate(`${composer}.value`), 'A real homepage support request')
   await press('Tab', 9)

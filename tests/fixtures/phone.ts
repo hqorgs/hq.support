@@ -246,7 +246,10 @@ try {
   client.send(JSON.stringify({ event: 'stop', sequenceNumber: '4', streamSid, stop: { accountSid, callSid: providerCall.sid } }))
   await until(async () => (await one('SELECT stream_state FROM support_phone_calls WHERE id = ?', [stored!.id]))?.stream_state === 'finished', 'provider stop closes native realtime session')
   check(realtime!.readyState === 3, 'media completion cleans up provider realtime transport')
-  providerCall.status = 'completed'; providerCall.duration = '61'; providerCall.price = '-0.012345'; providerCall.price_unit = 'USD'
+  providerCall.status = 'completed'; providerCall.duration = '61'; providerCall.price = '0.012345'; providerCall.price_unit = 'USD'
+  const credit = await request(`${path}/calls/${callId}/reconcile`, 'POST', {}, owner)
+  check(credit.status === 200 && credit.data.pending, 'positive provider adjustments cannot become wallet charges')
+  providerCall.price = '-0.012345'
   const reconciled = await request(`${path}/calls/${callId}/reconcile`, 'POST', {}, owner)
   check(reconciled.status === 200 && !reconciled.data.pending, `exact actual-cost reconciliation ${JSON.stringify(reconciled.data)}`)
   const reservations = await query('SELECT * FROM support_wallet_reservations WHERE workspace_id = ? ORDER BY id', [workspace.id])

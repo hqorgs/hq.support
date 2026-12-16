@@ -210,7 +210,9 @@ export async function reconcilePhoneCall(project: Row, reference: string, depend
   const actual = await (await phoneProvider(channel, credentials, dependencies)).getCall(String(call.provider_sid))
   if (actual.sid !== call.provider_sid || actual.from !== call.from_number || actual.to !== call.to_number) fail(503, 'phone_write_uncertain', 'Provider call ownership could not be confirmed.')
   if (!terminalCall(actual.status) || actual.priceMicros == null || actual.priceCurrency !== 'USD' || actual.durationSeconds == null) return { call: callView(call), pending: true }
-  let providerMicros = actual.priceMicros
+  // Twilio reports debits as signed microdollars. A credit is not a charge.
+  if (actual.priceMicros > 0) return { call: callView(call), pending: true }
+  let providerMicros = Math.abs(actual.priceMicros)
   if (Number(call.transfer_at) > 0) {
     const events = await query("SELECT payload FROM support_phone_events WHERE workspace_id = ? AND call_id = ? AND status = 'dial-complete'", [call.workspace_id, call.id])
     const children = [...new Set(events.map(event => String(object(JSON.parse(String(event.payload))).childSid)))]
@@ -218,7 +220,8 @@ export async function reconcilePhoneCall(project: Row, reference: string, depend
     for (const childSid of children) {
       const child = await (await phoneProvider(channel, credentials, dependencies)).getCall(childSid)
       if (child.sid !== childSid || child.parentSid !== call.provider_sid || !terminalCall(child.status) || child.priceMicros == null || child.priceCurrency !== 'USD') return { call: callView(call), pending: true }
-      providerMicros += child.priceMicros
+      if (child.priceMicros > 0) return { call: callView(call), pending: true }
+      providerMicros += Math.abs(child.priceMicros)
       if (!Number.isSafeInteger(providerMicros)) fail(503, 'phone_cost_unavailable', 'Provider call charge is outside the supported range.')
     }
   }

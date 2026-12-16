@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { allowFixtureApi } from './support-loopback'
 import { migrateAuthTables, runDatabaseMigration } from '@stacksjs/database'
 import { config, overridesReady } from '@stacksjs/config'
 import { injectGlobalAutoImports } from '@stacksjs/server'
@@ -23,6 +24,7 @@ await route.importRoutes()
 // whether the consumer's optional support integration was enabled at boot.
 route.post('/api/_native/support/session', NativeSessionAction).middleware('auth')
 const server = await route.serve({ port: 0, hostname: '127.0.0.1' }), origin = `http://127.0.0.1:${server.port}`, base = origin + '/api'
+const restoreClient = allowFixtureApi(origin)
 let checks = 0, cookie = '', csrf = ''
 const check = (condition: unknown, message: string) => { assert.ok(condition, message); checks++ }
 async function http(path: string, method = 'GET', body?: unknown, token?: string, widget: boolean | string = false) {
@@ -213,4 +215,4 @@ try {
   check((await http('/_native/support/session', 'POST', {}, nativeToken)).status === 503, 'native bridge reports upstream authorization failure instead of a fabricated session')
   console.log(`PASS native support SDK HTTP (${checks} checks)`)
 }
-finally { server.stop(true) }
+finally { restoreClient(); server.stop(true) }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { allowFixtureApi } from './support-loopback'
 import { mkdtemp, rm, mkdir, readdir } from 'node:fs/promises'
 import { parse } from 'csv-parse/sync'
 import { resolve, sep } from 'node:path'
@@ -25,6 +26,7 @@ assert.equal((await migrateAuthTables()).success, true)
 await injectGlobalAutoImports(); await route.importRoutes()
 route.post('/api/_native/support/session', NativeSessionAction).middleware('auth')
 const api = await route.serve({ port: 0, hostname: '127.0.0.1' }), apiOrigin = `http://127.0.0.1:${api.port}`
+const restoreClient = allowFixtureApi(apiOrigin)
 const root = resolve(import.meta.dir, '../..'), output = await mkdtemp(resolve(tmpdir(), 'hq-support-team-browser-')), artifacts = resolve(root, 'storage/framework/runtime/team-browser')
 let host: ReturnType<typeof Bun.serve> | undefined, browser: Awaited<ReturnType<typeof launch>> | undefined, peer: Awaited<ReturnType<typeof launch>> | undefined
 let cookie = '', csrf = '', peerCookie = '', migrationCookie = '', failSend = false, failList = false, simulatePeerDisconnect = false
@@ -1007,6 +1009,7 @@ try {
   console.info('PASS team browser qualification')
 }
 finally {
+  restoreClient()
   if (browser) {
     await mkdir(artifacts, { recursive: true })
     const captured = await Promise.allSettled([browser.cdp.evaluate(`({ text: document.body.textContent, width: innerWidth, active: document.activeElement?.id, expanded: document.querySelector('[aria-label="Toggle customer details"]')?.getAttribute('aria-expanded'), panelDisplay: getComputedStyle(document.querySelector('#customer-details') || document.body).display })`), browser.cdp.send('Page.captureScreenshot', { format: 'png' })])

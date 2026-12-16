@@ -41,7 +41,7 @@ export const tsCloud: TsCloudConfig = {
   project: { name: namespace, slug: namespace, region: 'us-east-1' },
   stateDir: target === 'production' ? 'storage/cloud' : `storage/cloud/${target}`,
   cloud: target !== 'staging' ? { provider: 'ssh', attachTo: 'hq' } : { provider: 'hetzner' },
-  ...(target !== 'staging' ? { ssh: { hosts: [{ host: '184.197.11.148', user: 'ubuntu', sudo: true }], hostKey: 'accept-new' } } : { hetzner: { location: 'nbg1' } }),
+  ...(target !== 'staging' ? { ssh: { hosts: [{ host: '184.197.11.148', user: 'ubuntu' }], sudo: true, hostKey: 'accept-new' } } : { hetzner: { location: 'nbg1' } }),
   mode: 'server',
   environments: {
     production: {

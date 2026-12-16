@@ -22,7 +22,7 @@ const databaseConfig = libsql
     }
 
 export default {
-  verbose: !isProduction && Boolean(env.DB_VERBOSE),
+  verbose: !isProduction && /^(1|true|yes|on)$/i.test(process.env.DB_VERBOSE || ''),
   dialect,
   database: databaseConfig,
   snapshotDir: 'storage/framework/database',

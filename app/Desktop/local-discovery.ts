@@ -194,7 +194,7 @@ function parseEnvContent(text: string): Record<string, string> {
     if (!line || line.startsWith('#'))
       continue
     const match = /^(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line)
-    if (!match)
+    if (!match?.[1] || match[2] === undefined)
       continue
     const key = match[1]
     let value = match[2].trim()

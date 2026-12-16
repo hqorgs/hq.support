@@ -1,7 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
-import { env } from '@stacksjs/env'
-import process from 'node:process'
 import { query } from '../../Support/database'
+import { siteMessengerProjectId } from '../../Support/site-messenger-project'
 
 const UUID_RE = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
@@ -18,8 +17,7 @@ export default new Action({
   apiResponse: false,
 
   async handle() {
-    const rawProject = process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID || String((env as Record<string, unknown>).SUPPORT_SITE_MESSENGER_PROJECT_ID || '')
-    const project = rawProject.trim()
+    const project = siteMessengerProjectId()
     const configured = Boolean(project && UUID_RE.test(project))
     let team: SiteTeamMember[] = []
     if (configured) {

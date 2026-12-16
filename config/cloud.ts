@@ -2,6 +2,7 @@ import type { CloudConfig } from '@stacksjs/types'
 import type { CloudConfig as TsCloudConfig } from '@stacksjs/ts-cloud'
 import { env } from '@stacksjs/env'
 import { siteInstallBase } from '@stacksjs/ts-cloud/deploy'
+import { siteMessengerProjectId } from '../app/Support/site-messenger-project'
 
 // Buddy cache-busts this module with the explicitly selected deployment target.
 // A plain application import keeps the production blueprint; a target never
@@ -32,9 +33,7 @@ function variablesFor(environment: 'production' | 'staging' | 'development') {
 }
 const variables = variablesFor(target)
 const installRuntimeDependencies = 'bun install --frozen-lockfile'
-const siteMessengerProject = target === 'production'
-  ? (process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID || String((env as Record<string, unknown>).SUPPORT_SITE_MESSENGER_PROJECT_ID || '')).trim() || undefined
-  : undefined
+const siteMessengerProject = target === 'production' ? siteMessengerProjectId() : undefined
 if (siteMessengerProject && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(siteMessengerProject))
   throw new Error('SUPPORT_SITE_MESSENGER_PROJECT_ID must be a public project UUID.')
 

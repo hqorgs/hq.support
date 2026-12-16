@@ -68,6 +68,29 @@ Open the result in the owner's Intercom preview and retain the source-ID review
 inventory before committing an import. Reconcile the plan against the workspace
 inventory to establish which records the rehearsal covers.
 
+## Reconcile a trial conversation
+
+In the [Messenger trial rehearsal](https://github.com/hqorgs/hq.support/issues/5),
+the text export omitted an internal note and its file. Keep the original export
+alongside the private archive. Compare each visible message with the inbox
+permalink, author, timestamp and visibility. Record empty rows and inline image
+placeholders separately. Retrieve private notes and files from the authorized
+inbox if needed. Keep any unresolved differences in the review inventory.
+The uploader expects the JSON bundle described below.
+
+1. Match the source file hash against a separate download. Preview a copy
+   without the file and confirm the conversation reports
+   `source_attachments_pending`. Test an unknown message-bearing part on
+   another copy and check for `unsupported_source_part`.
+2. Preview the reconciled archive in a disposable project. Match every owner
+   preview record to the source inventory before running the queue worker.
+3. Compare the agent transcript in order, including timestamps and visibility.
+   Hash the authenticated agent download. Open the same thread as its customer
+   and check that the note is absent and its file returns HTTP 404.
+4. Replay the same records from a repackaged archive. Verify skipped mappings
+   and unchanged message and file counts. Store the results privately with the
+   selection and the original export.
+
 ## Bundle format
 
 Upload JSON with `version:1`, `provider:"intercom"`, `format:"plaintext"` (or `"html"`), and `contacts`/`conversations` arrays. These two arrays may be empty for article-only migration. Optional `articles` and `collections` arrays contain their complete original retrieve responses. Contacts contain the original Contact response objects. Conversations contain either a complete retrieve response or an explicit page sequence:

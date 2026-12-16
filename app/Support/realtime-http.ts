@@ -185,7 +185,7 @@ async function stream(request: RequestInstance, widget: boolean, principal: Prin
   if (ready.status !== 200) return ready
   createBroadcastHub()
   let opening = true, readinessFailure: { error: unknown } | undefined
-  const response = await createBroadcastResponse({ channels: [principal.channel], invalidations: supportReplayInvalidations(), signal: request.signal, heartbeatMs: 15_000, maxPending: 64,
+  const response = await createBroadcastResponse({ channels: [principal.channel], invalidations: supportReplayInvalidations(), signal: request.signal, heartbeatMs: 15_000, reauthorizeIntervalMs: 0, maxPending: 64,
     authorize: async () => {
       try {
         await authority(request, widget, principal)
@@ -233,7 +233,7 @@ export async function handleTypingStream(request: RequestInstance, widget: boole
     const result = await createBroadcastResponse({
       channels: [widget ? replyTypingChannel(selected.id) : customerTypingChannel(original.project, selected.id)],
       invalidations: widget ? supportReplyTypingInvalidations() : supportTypingInvalidations(), signal: AbortSignal.any([request.signal, AbortSignal.timeout(600_000)]),
-      heartbeatMs: 15_000, maxPending: 8, onClose: release,
+      heartbeatMs: 15_000, reauthorizeIntervalMs: 0, maxPending: 8, onClose: release,
       authorize: () => authorize().catch(() => false),
     })
     if (!result.ok) release()

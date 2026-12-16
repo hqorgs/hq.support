@@ -55,14 +55,14 @@ export function oidcConfig(row: Row, transport?: typeof fetch): EnterpriseOidcCo
 }
 export function samlConfig(row: Row): EnterpriseSamlConfig {
   if (row.protocol !== 'saml') fail(503, 'identity_provider_unavailable', 'A SAML provider is required.')
-  let approved: unknown = [], providers: Record<string, Record<string, string>> = {}
+  let approved: unknown = [], providers: Record<string, { entryPoint: string, idpCert: string, privateKey: string, publicCert: string, trustedEmailVerification?: boolean }> = {}
   try { approved = JSON.parse(process.env.SUPPORT_ENTERPRISE_SAML_ISSUERS || '[]'); providers = JSON.parse(process.env.SUPPORT_ENTERPRISE_SAML_PROVIDERS || '{}') }
   catch { fail(503, 'identity_provider_unavailable', 'SAML operator configuration is invalid.') }
   const config = providers[String(row.public_id)]
   if (!Array.isArray(approved) || !approved.includes(row.issuer) || !config?.entryPoint || !config.idpCert || !config.privateKey || !config.publicCert) fail(503, 'identity_provider_unavailable', 'SAML certificates and operator approval are not configured.')
   const appUrl = new URL(process.env.APP_URL || 'https://hq.support')
   if (appUrl.protocol !== 'https:') fail(503, 'identity_provider_unavailable', 'SSO requires the canonical HTTPS application URL.')
-  return { issuer: String(row.issuer), entityId: String(row.client_id), entryPoint: config.entryPoint, idpCert: config.idpCert.replace(/\\n/g, '\n'), privateKey: config.privateKey.replace(/\\n/g, '\n'), publicCert: config.publicCert.replace(/\\n/g, '\n'), callbackUrl: new URL(`/api/enterprise/providers/${row.public_id}/saml/acs`, appUrl).href }
+  return { trustedEmailVerification: config.trustedEmailVerification === true, issuer: String(row.issuer), entityId: String(row.client_id), entryPoint: config.entryPoint, idpCert: config.idpCert.replace(/\\n/g, '\n'), privateKey: config.privateKey.replace(/\\n/g, '\n'), publicCert: config.publicCert.replace(/\\n/g, '\n'), callbackUrl: new URL(`/api/enterprise/providers/${row.public_id}/saml/acs`, appUrl).href }
 }
 export async function configureProvider(workspaceId: number, input: Row, actorId: number) {
   return await workspaceTransaction(workspaceId, async () => {

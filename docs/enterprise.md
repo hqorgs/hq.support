@@ -108,6 +108,11 @@ with `entryPoint` (HTTPS IdP SSO URL), `idpCert` (pinned signing PEM), `privateK
 in the operator secret service; API responses do not return them. There is no
 remote XML metadata ingestion or automatic certificate trust.
 
+Account linking requires the provider to verify its users' email addresses.
+Set `trustedEmailVerification` to the JSON boolean `true` on the individual
+provider only after confirming that policy. By default a signed SAML assertion
+alone cannot establish a verified email link.
+
 Register `{APP_URL}/api/enterprise/providers/{provider}/saml/acs` as the exact
 HTTP-POST ACS URL. Native-authenticated users POST to the sibling `/saml/link`;
 linked users visit `/saml/login`. AuthnRequests are RSA-SHA256 signed and use

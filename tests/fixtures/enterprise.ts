@@ -339,9 +339,15 @@ try {
   async function samlFinish(flow: { state: string, requestId: string, cookie: string }, mode = 'signed', cookies = flow.cookie) {
     return await request(`/enterprise/providers/${samlProvider}/saml/acs`, 'POST', { RelayState: flow.state, SAMLResponse: signedSamlResponse(flow.requestId, samlIssuer, entityId, callback, mode) }, undefined, cookies)
   }
+  const untrustedLink = await samlStart(true)
+  check((await samlFinish(untrustedLink)).status === 403, 'a signed email alone cannot establish a verified account link')
+  const approvedProviders = JSON.parse(process.env.SUPPORT_ENTERPRISE_SAML_PROVIDERS!)
+  approvedProviders[samlProvider].trustedEmailVerification = true
+  process.env.SUPPORT_ENTERPRISE_SAML_PROVIDERS = JSON.stringify(approvedProviders)
   const samlLink = await samlStart(true)
   check((await samlFinish(samlLink, 'signed', '')).status === 401, 'SAML POST requires bound browser cookie')
-  check((await samlFinish(samlLink)).status === 200, 'real signed SAML assertion links only native authenticated account')
+  const linkedSaml = await samlFinish(samlLink)
+  check(linkedSaml.status === 200, `real signed SAML assertion links only native authenticated account (${linkedSaml.status}, ${linkedSaml.data?.error?.code})`)
   check((await samlFinish(samlLink)).status === 401, 'SAML RelayState cannot replay')
   for (const mode of ['unsigned', 'audience', 'recipient']) {
     const flow = await samlStart()

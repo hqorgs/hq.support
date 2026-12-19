@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { one, query } from '../../Support/database'
+import { acceptingNewConversations } from '../../Support/service'
 
 const UUID_RE = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
@@ -56,6 +57,7 @@ export default new Action({
 
     let team: SiteTeamMember[] = []
     let anonymousEnabled = false
+    let available = false
     if (configured) {
       try {
         const projectRow = await one(
@@ -64,6 +66,7 @@ export default new Action({
         )
         anonymousEnabled = Boolean(projectRow?.anonymous_enabled)
         if (projectRow?.workspace_id) {
+          available = anonymousEnabled && await acceptingNewConversations(Number(projectRow.workspace_id))
           const rows = await query(
             `SELECT u.name, u.avatar, m.role
              FROM support_memberships m
@@ -87,7 +90,7 @@ export default new Action({
       }
     }
     const entrypoint = widgetEntrypoint()
-    const body = { project: configured ? project : null, anonymousEnabled, team, ...(entrypoint ? { entrypoint } : {}) }
+    const body = { project: configured ? project : null, anonymousEnabled, acceptingNewConversations: available, team, ...(entrypoint ? { entrypoint } : {}) }
     if (allowCache && configured) {
       cachedPayload = { project, body, expiresAt: Date.now() + SITE_MESSENGER_CACHE_TTL_MS }
     }

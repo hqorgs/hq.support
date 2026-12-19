@@ -6,7 +6,7 @@ export type SiteMessenger = SupportController
 
 interface SiteMessengerConfig {
   project: string | null
-  anonymousEnabled?: boolean
+  acceptingNewConversations?: boolean
   team?: SupportTeamMember[]
   entrypoint?: string
 }
@@ -101,7 +101,7 @@ export function preloadSiteMessenger(launcher?: HTMLElement): void {
     prefetchedConfigPromise = fetchSiteConfig()
       .then((config) => {
         if (config.team?.length) warmAvatars(config.team)
-        if (!config.project || !config.anonymousEnabled) prefetchedConfigPromise = undefined
+        if (!config.project || !config.acceptingNewConversations) prefetchedConfigPromise = undefined
         return config
       })
       .catch(() => {
@@ -125,7 +125,7 @@ export async function connectSiteMessenger(
 
   const fresh = prefetchedConfigPromise && (Date.now() - prefetchedAt) < 15000
   const configTask = fresh
-    ? prefetchedConfigPromise!.then(cached => (cached.project && cached.anonymousEnabled ? cached : fetchSiteConfig(signal)))
+    ? prefetchedConfigPromise!.then(cached => (cached.project && cached.acceptingNewConversations ? cached : fetchSiteConfig(signal)))
     : fetchSiteConfig(signal)
   const moduleTask = loadSupportModule(entry)
 
@@ -153,8 +153,8 @@ export async function connectSiteMessenger(
       project: data.project,
       externalLauncher: launcher,
       resumeAnonymousSession: true,
-      allowNewAnonymousSession: Boolean(data.anonymousEnabled),
-      openImmediately: Boolean(data.anonymousEnabled),
+      allowNewAnonymousSession: Boolean(data.acceptingNewConversations),
+      openImmediately: Boolean(data.acceptingNewConversations),
       team,
       copy: {
         brandName: 'hq.support',
@@ -170,7 +170,7 @@ export async function connectSiteMessenger(
       },
     })
     signal.throwIfAborted()
-    if (!data.anonymousEnabled && !support.getState().conversationId)
+    if (!data.acceptingNewConversations && !support.getState().conversationId)
       throw new Error('There is no conversation to resume.')
     return support
   }

@@ -330,20 +330,11 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
     }
     const show = () => {
       if (button) button.expanded = true
-      const applyOpen = () => {
-        if (current !== generation || !instance.opened) return
-        backdrop.setAttribute('data-open', '')
-        panel.setAttribute('data-open', '')
-      }
-      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduced || typeof requestAnimationFrame !== 'function') {
-        applyOpen()
-      }
-      else {
-        void instance.updateComplete.then(() => {
-          requestAnimationFrame(applyOpen)
-        })
-      }
+      // The close button needs a visible ancestor as soon as updateComplete
+      // resolves. Background tabs may never run a requested animation frame.
+      if (current !== generation || !instance.opened) return
+      backdrop.setAttribute('data-open', '')
+      panel.setAttribute('data-open', '')
     }
     const restoreFocus = () => {
       focusRequest++

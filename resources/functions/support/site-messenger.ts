@@ -153,6 +153,7 @@ export async function connectSiteMessenger(
       project: data.project,
       externalLauncher: launcher,
       resumeAnonymousSession: true,
+      allowNewAnonymousSession: Boolean(data.anonymousEnabled),
       openImmediately: Boolean(data.anonymousEnabled),
       team,
       copy: {
@@ -169,6 +170,8 @@ export async function connectSiteMessenger(
       },
     })
     signal.throwIfAborted()
+    if (!data.anonymousEnabled && !support.getState().conversationId)
+      throw new Error('There is no conversation to resume.')
     return support
   }
   catch (error) {

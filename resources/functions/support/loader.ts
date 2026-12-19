@@ -84,6 +84,7 @@ export interface SupportBootOptions {
   launcherLabel?: string
   externalLauncher?: HTMLElement
   resumeAnonymousSession?: boolean
+  allowNewAnonymousSession?: boolean
   openImmediately?: boolean
   appearance?: SupportAppearanceOptions
   launcher?: SupportLauncherOptions
@@ -386,12 +387,15 @@ export function createSupport(controllerOptions: SupportControllerOptions = {}) 
         if (current === generation && options.behavior?.autoOpen && !instance.opened) openMessenger?.()
         return
       }
+      if (!saved && options.allowNewAnonymousSession === false)
+        throw new Error('New guest conversations are unavailable.')
       try {
         await instance.boot({ ...connection, token: saved })
       }
       catch (error) {
         if (!saved || (error as { code?: string }).code !== 'invalid_session' || current !== generation) throw error
         try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
+        if (options.allowNewAnonymousSession === false) throw error
         await instance.boot(connection)
       }
       if (current === generation && instance.sessionToken) {

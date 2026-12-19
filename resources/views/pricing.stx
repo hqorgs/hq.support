@@ -75,6 +75,7 @@ onDestroy(() => {
     <span class="section-eyebrow">Pricing</span>
     <h1>A plan for your next chapter.</h1>
     <p>Predictable workspace pricing. Optional usage, with hard spending controls. All prices are in USD.</p>
+    <p class="mt-4 text-sm">Using Stacks on a paid workspace? <a class="inline-link" href="https://hqorgs.com/?supporthq=starter#bundle">Save 20% on monthly base fees for 12 months with two or more HQ apps.</a></p>
     <div class="billing-toggle" role="group" aria-label="Billing interval">
       <button type="button" :aria-pressed="billing() === 'monthly' ? 'true' : 'false'" :class="billing() === 'monthly' ? 'install-tab is-active' : 'install-tab'" @click="billing.set('monthly')">Monthly</button>
       <button type="button" :aria-pressed="billing() === 'annual' ? 'true' : 'false'" :class="billing() === 'annual' ? 'install-tab is-active' : 'install-tab'" @click="billing.set('annual')">Annual <span class="save-badge">2 months free</span></button>

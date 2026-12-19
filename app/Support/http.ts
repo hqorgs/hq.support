@@ -58,7 +58,7 @@ async function handleCore(request: RequestInstance, operation: Operation): Promi
       await user(request)
       return response({ connection: await (await hq()).describeConnect(params.code) })
     }
-    if (operation === 'hq.approve') return response(await approve(params.code, text(data.confirmCode ?? data.confirm, 'confirmCode', 32), { ...await user(request), ...(data.workspaceId === undefined || data.workspaceId === '' ? {} : { workspaceId: identifier(data.workspaceId) }) }))
+    if (operation === 'hq.approve') return response(await approve(params.code, text(data.confirmCode ?? data.confirm, 'confirmCode', 32), { ...await user(request), ...(data.workspaceId === undefined || data.workspaceId === '' ? {} : { workspaceId: identifier(data.workspaceId) }) }, data.bundle))
     if (operation === 'me') {
       const account = await user(request)
       const [workspaces, projects] = await Promise.all([

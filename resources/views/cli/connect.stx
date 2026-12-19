@@ -10,6 +10,10 @@ import { createSupportConnect } from '../../functions/support/connect'
 const params = useSearchParams()
 const code = params.get('code') || ''
 const connect = createSupportConnect(code)
+const bundle = connect.bundle
+if (useRoute().hash === '#bundle')
+  bundle.set(true)
+const bundleMessage = connect.bundleMessage
 const confirmCode = connect.confirmCode
 const workspaceId = connect.workspaceId
 
@@ -71,12 +75,14 @@ async function submitApproval() {
           <option :for="ws in connect.workspaces()" :value="String(ws.id)">{{ ws.name }}</option>
         </select>
       </div>
+      <label class="block mb-4 text-sm"><input type="checkbox" :model="bundle" /> Email me a private link to check all my HQ monthly subscriptions for the 20% Stacks bundle.</label>
       <label for="confirm-code">Terminal confirmation code</label>
       <input id="confirm-code" name="confirmCode" x-model.trim="confirmCode" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX" required maxlength="32" :disabled="connect.pending()">
       <button class="button button-teal" type="submit" :disabled="connect.pending()">{{ connect.pending() ? 'Approving...' : 'Approve connection' }}</button>
     </form>
 
     <div :if="connect.status() === 'approved'">
+      <p role="status" class="mt-2 text-sm">{{ bundleMessage() }}</p>
       <h2>Connected {{ connect.connected()?.name || connect.appName() }}</h2>
       <p class="auth-help">Return to your terminal. Buddy is saving your project ID and API keys automatically.</p>
       <a class="button button-teal" :href="connect.connected()?.id ? `/app?project=${encodeURIComponent(connect.connected()?.id || '')}` : '/app'">Open inbox</a>

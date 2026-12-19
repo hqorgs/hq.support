@@ -1,3 +1,4 @@
+import { inviteBundle } from '../Hq/bundle'
 import type { HqServiceAdapter } from '@stacksjs/hq/service'
 import { confirmationMatches, createHqService, sqlConnectCodeStore } from '@stacksjs/hq/service'
 import { ensureDatabaseConfigLoaded, resolvedDatabaseConfig } from '@stacksjs/database/runtime'
@@ -45,7 +46,7 @@ export async function adapter(): Promise<HqServiceAdapter<HqUser>> {
 }
 export async function hq() { return createHqService(await adapter()) }
 
-export async function approve(code: string, typed: string, user: HqUser) {
+export async function approve(code: string, typed: string, user: HqUser, bundle?: unknown) {
   // Native route throttle limits guesses by the signed-in identity before this call.
   if (!await confirmationMatches(code, typed)) fail(422, 'confirmation_mismatch', 'Enter the confirmation code printed by Buddy.')
   const result = await (await hq()).approveConnect(code, user, typed)
@@ -54,5 +55,5 @@ export async function approve(code: string, typed: string, user: HqUser) {
     if (result.reason === 'already_approved') fail(409, 'already_approved', 'This connection link was already approved. Run buddy hq:connect supporthq again for a new one.')
     fail(410, 'expired', 'This connection link has expired. Run buddy hq:connect supporthq again to start a new one.')
   }
-  return result
+  return { ...result, bundleSent: await inviteBundle(bundle, user.id, String(result.project.id)) }
 }

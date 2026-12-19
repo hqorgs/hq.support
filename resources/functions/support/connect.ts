@@ -20,6 +20,8 @@ export function createSupportConnect(code: string) {
   const userEmail = state('')
   const workspaces = state<ConnectWorkspace[]>([])
   const workspaceId = state('')
+  const bundle = state(false)
+  const bundleMessage = state('')
   const confirmCode = state('')
   const pending = state(false)
   const error = state('')
@@ -97,6 +99,7 @@ export function createSupportConnect(code: string) {
     const token = await csrfToken(retried)
     const selectedWorkspace = workspaceId().trim()
     const payload: Record<string, unknown> = { confirmCode: typed }
+    if (bundle()) payload.bundle = true
     if (selectedWorkspace) payload.workspaceId = Number(selectedWorkspace)
     const response = await fetch(`/api/support/connect/${encodeURIComponent(code)}/approve`, {
       method: 'POST',
@@ -138,6 +141,8 @@ export function createSupportConnect(code: string) {
         error.set(data.error?.message || data.message || 'Could not approve the connection.')
         return 'error'
       }
+      if (bundle())
+        bundleMessage.set(data.bundleSent ? 'Check your inbox for a 15-minute confirmation link.' : 'Could not send the bundle link. Run Buddy again to retry.')
       connected.set(data.project || { id: '', name: appName() || 'Your app' })
       confirmCode.set('')
       status.set('approved')
@@ -162,6 +167,8 @@ export function createSupportConnect(code: string) {
     userEmail,
     workspaces,
     workspaceId,
+    bundle,
+    bundleMessage,
     confirmCode,
     pending,
     error,

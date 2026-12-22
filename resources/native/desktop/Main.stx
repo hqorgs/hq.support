@@ -31,12 +31,13 @@ import {
   setNativeAppMenus,
   sourceLabel,
 } from '../desktop-sync'
-import { desktopTheme, selectedTheme } from './appearance'
+import { desktopTheme, selectedSidebarIconMode, selectedTheme, sidebarIcon } from './appearance'
 
 const scheme = state(desktopScheme())
 const commandHeld = state(false)
 const lightThemeId = state(selectedTheme('light'))
 const darkThemeId = state(selectedTheme('dark'))
+const iconMode = state(selectedSidebarIconMode())
 const theme = derived(() => {
   const s = scheme()
   return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
@@ -426,6 +427,7 @@ onMount(() => {
     if (msg.type === 'hqsupport:theme') {
       lightThemeId.set(selectedTheme('light'))
       darkThemeId.set(selectedTheme('dark'))
+      iconMode.set(selectedSidebarIconMode())
     }
     if (msg.type === 'hq:sync') {
       const store = loadProfiles()
@@ -534,7 +536,7 @@ onMount(() => {
           :style="activeSection() === 'overview' ? theme().selection : theme().plain"
           @click="switcherOpen.set(false); activeSection.set('overview')"
         >
-          <Image testID="sidebar-icon-overview" source="bundle://sidebar/overview.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
+          <Image testID="sidebar-icon-overview" :source="sidebarIcon(\'overview\', scheme(), scheme() === \'dark\' ? darkThemeId() : lightThemeId(), iconMode(), activeSection() === \'overview\')" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
           <DesktopSidebarLabel :style="activeSection() === 'overview' ? theme().text : theme().sidebarText" :text="'Overview'" />
           <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘1'" />
         </DesktopSidebarItem>
@@ -548,7 +550,7 @@ onMount(() => {
             :style="activeSection() === 'inbox' ? theme().selection : theme().plain"
             @click="switcherOpen.set(false); activeSection.set('inbox')"
           >
-            <Image testID="sidebar-icon-inbox" source="bundle://sidebar/inbox.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
+            <Image testID="sidebar-icon-inbox" :source="sidebarIcon(\'inbox\', scheme(), scheme() === \'dark\' ? darkThemeId() : lightThemeId(), iconMode(), activeSection() === \'inbox\')" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
             <DesktopSidebarLabel :style="activeSection() === 'inbox' ? theme().text : theme().sidebarText" :text="'Inbox'" />
             <View :if="counts().open > 0" class="min-w-[20px] h-[18px] px-[6px] rounded-full items-center justify-center" :style="theme().primary">
               <Text class="text-[10px] font-bold text-center" :style="theme().onPrimary" :text="formatCount(counts().open)" />
@@ -562,7 +564,7 @@ onMount(() => {
             :style="activeSection() === 'channels' ? theme().selection : theme().plain"
             @click="switcherOpen.set(false); activeSection.set('channels')"
           >
-            <Image testID="sidebar-icon-channels" source="bundle://sidebar/channels.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
+            <Image testID="sidebar-icon-channels" :source="sidebarIcon(\'channels\', scheme(), scheme() === \'dark\' ? darkThemeId() : lightThemeId(), iconMode(), activeSection() === \'channels\')" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
             <DesktopSidebarLabel :style="activeSection() === 'channels' ? theme().text : theme().sidebarText" :text="'Channels'" />
             <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘3'" />
           </DesktopSidebarItem>
@@ -573,7 +575,7 @@ onMount(() => {
             :style="activeSection() === 'quotas' ? theme().selection : theme().plain"
             @click="switcherOpen.set(false); activeSection.set('quotas')"
           >
-            <Image testID="sidebar-icon-quotas" source="bundle://sidebar/quotas.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
+            <Image testID="sidebar-icon-quotas" :source="sidebarIcon(\'quotas\', scheme(), scheme() === \'dark\' ? darkThemeId() : lightThemeId(), iconMode(), activeSection() === \'quotas\')" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
             <DesktopSidebarLabel :style="activeSection() === 'quotas' ? theme().text : theme().sidebarText" :text="'Quotas'" />
             <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘4'" />
           </DesktopSidebarItem>

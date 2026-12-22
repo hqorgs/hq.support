@@ -25,6 +25,7 @@ import {
   getRefreshIntervalSec,
   onDesktopCommand,
   onDesktopMessage,
+  onDesktopCommandKey,
   onDesktopScheme,
   onDesktopUpdateChange,
   setNativeAppMenus,
@@ -33,6 +34,7 @@ import {
 import { desktopTheme, selectedTheme } from './appearance'
 
 const scheme = state(desktopScheme())
+const commandHeld = state(false)
 const lightThemeId = state(selectedTheme('light'))
 const darkThemeId = state(selectedTheme('dark'))
 const theme = derived(() => {
@@ -414,6 +416,7 @@ onMount(() => {
       activeSection.set('quotas')
     }
   })
+  const stopModifiers = onDesktopCommandKey(held => commandHeld.set(held))
   const stopScheme = onDesktopScheme((next) => {
     scheme.set(next)
     lightThemeId.set(selectedTheme('light'))
@@ -442,6 +445,7 @@ onMount(() => {
   void syncAndRefresh(false)
   return () => {
     stopPolling()
+    stopModifiers()
     stopScheme()
     stopUpdates()
     stopCommands()
@@ -468,7 +472,7 @@ onMount(() => {
               <Icon symbol="tray.2.fill" class="w-[11px] h-[11px]" :style="theme().link" />
             </View>
             <Text class="flex-1 text-[12px] font-semibold" :style="theme().text" :numberOfLines="1" :text="profile() ? profileName() : 'Connect Workspace'" />
-            <Text class="text-[10px] font-medium" :style="theme().caption" :text="'⌘K'" />
+            <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘K'" />
             <Icon :symbol="switcherOpen() ? 'chevron.up' : 'chevron.up.chevron.down'" class="w-[10px] h-[10px]" :style="theme().caption" />
           </Pressable>
 
@@ -532,7 +536,7 @@ onMount(() => {
         >
           <Image testID="sidebar-icon-overview" source="bundle://sidebar/overview.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
           <DesktopSidebarLabel :style="activeSection() === 'overview' ? theme().text : theme().sidebarText" :text="'Overview'" />
-          <Text class="text-[10px] font-medium" :style="theme().caption" :text="'⌘1'" />
+          <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘1'" />
         </DesktopSidebarItem>
 
         <View class="h-[1px] my-[10px] mx-[4px]" :style="theme().track" />
@@ -549,7 +553,7 @@ onMount(() => {
             <View :if="counts().open > 0" class="min-w-[20px] h-[18px] px-[6px] rounded-full items-center justify-center" :style="theme().primary">
               <Text class="text-[10px] font-bold text-center" :style="theme().onPrimary" :text="formatCount(counts().open)" />
             </View>
-            <Text :if="counts().open === 0" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘2'" />
+            <Text :if="commandHeld() && (counts().open === 0)" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘2'" />
           </DesktopSidebarItem>
 
           <DesktopSidebarItem
@@ -560,7 +564,7 @@ onMount(() => {
           >
             <Image testID="sidebar-icon-channels" source="bundle://sidebar/channels.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
             <DesktopSidebarLabel :style="activeSection() === 'channels' ? theme().text : theme().sidebarText" :text="'Channels'" />
-            <Text class="text-[10px] font-medium" :style="theme().caption" :text="'⌘3'" />
+            <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘3'" />
           </DesktopSidebarItem>
 
           <DesktopSidebarItem
@@ -571,7 +575,7 @@ onMount(() => {
           >
             <Image testID="sidebar-icon-quotas" source="bundle://sidebar/quotas.svg" class="shrink-0 h-[17px] w-[20px] rounded-[5px]" :style="theme().sidebarIcon" :accessibilityHidden="true" />
             <DesktopSidebarLabel :style="activeSection() === 'quotas' ? theme().text : theme().sidebarText" :text="'Quotas'" />
-            <Text class="text-[10px] font-medium" :style="theme().caption" :text="'⌘4'" />
+            <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘4'" />
           </DesktopSidebarItem>
         </DesktopSidebarList>
       </View>
@@ -588,7 +592,7 @@ onMount(() => {
           </View>
           <DesktopSidebarLabel :style="theme().sidebarText" :text="'Settings'" />
           <View :if="hasPendingUpdate()" class="w-[7px] h-[7px] rounded-full" :style="theme().dotWarning" />
-          <Text class="text-[10px] font-medium" :style="theme().caption" :text="'⌘,'" />
+          <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘,'" />
         </DesktopSidebarItem>
 
         <View class="h-[1px] mx-[4px]" :style="theme().track" />
@@ -612,7 +616,7 @@ onMount(() => {
 
   <!-- MODE A: Rex Floating Overview Pane -->
   <DesktopPane :if="activeSection() === 'overview'" testID="workspace-overview" :style="theme().pane">
-    <View class="h-[48px] px-[24px] flex-row items-center justify-between border-b shrink-0" :style="{ borderColor: theme().hairline }">
+    <View class="h-[48px] px-[24px] flex-row items-center justify-between border-b shrink-0" :style="{ borderColor: theme().strokeSubtle }">
       <Text class="text-[12px] font-medium" :style="theme().secondary" :text="fetchedAt() ? ('Synced ' + fetchedAt()) : 'HQ.support'" />
       <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Overview'" />
       <View class="flex-row items-center gap-[8px]">
@@ -639,8 +643,8 @@ onMount(() => {
         <!-- Unconnected Onboarding -->
         <View :if="!profile()" class="flex-col gap-[24px] pt-[24px]">
           <View class="flex-col items-center gap-[18px]">
-            <View class="w-[108px] h-[108px] rounded-full items-center justify-center bg-gradient-to-br from-[#2dd4bf] to-[#0d9488] border-[2px]" :style="{ borderColor: theme().hairline }">
-              <Icon symbol="tray.full.fill" class="w-[46px] h-[46px]" style="color: #ffffff" />
+            <View class="w-[108px] h-[108px] rounded-full items-center justify-center border-[2px]" :style="{ backgroundColor: theme().accentSolid, borderColor: theme().strokeSubtle }">
+              <Icon symbol="tray.full.fill" class="w-[46px] h-[46px]" :style="theme().onPrimary" />
             </View>
             <View class="flex-col items-center gap-[8px] max-w-[560px]">
               <Text class="text-[30px] font-bold text-center" :style="theme().text" :text="'Welcome to HQ.support'" />
@@ -692,8 +696,8 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('inbox')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Unified Inbox'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb]">
-                  <Icon symbol="tray.full.fill" class="w-[16px] h-[16px]" style="color: #ffffff" />
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="tray.full.fill" class="w-[16px] h-[16px]" :style="theme().link" />
                 </View>
               </View>
               <Text class="text-[12px] pt-[12px]" :style="theme().secondary" :text="'Filter open, pending, and closed threads and reply directly from the inspector.'" />
@@ -702,8 +706,8 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('channels')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Support Channels'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed]">
-                  <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[16px] h-[16px]" style="color: #ffffff" />
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[16px] h-[16px]" :style="theme().link" />
                 </View>
               </View>
               <Text class="text-[12px] pt-[12px]" :style="theme().secondary" :text="'Track incoming volume across web widget, email, and API support channels.'" />
@@ -712,8 +716,8 @@ onMount(() => {
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('quotas')">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Workspace Quotas'" />
-                <View class="w-[36px] h-[36px] rounded-full items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706]">
-                  <Icon symbol="gauge.with.dots.needle.67percent" class="w-[16px] h-[16px]" style="color: #ffffff" />
+                <View class="w-[36px] h-[36px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="gauge.with.dots.needle.67percent" class="w-[16px] h-[16px]" :style="theme().link" />
                 </View>
               </View>
               <Text class="text-[12px] pt-[12px]" :style="theme().secondary" :text="'Monitor conversation, AI copilot, and storage limits across your plan.'" />
@@ -763,13 +767,13 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="statusFilter.set('open'); activeSection.set('inbox')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb]">
-                      <Icon symbol="tray.full.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center" :style="theme().tint">
+  <Icon symbol="tray.full.fill" class="w-[12px] h-[12px]" :style="theme().link" />
                     </View>
                     <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Open Queue'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#60a5fa] to-[#2563eb]">
-                    <Icon symbol="tray.and.arrow.down.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="tray.and.arrow.down.fill" class="w-[20px] h-[20px]" :style="theme().link" />
                   </View>
                 </View>
                 <View class="flex-row items-end justify-between pt-[16px]">
@@ -786,13 +790,13 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="statusFilter.set('pending'); activeSection.set('inbox')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#fb7185] to-[#e11d48]">
-                      <Icon symbol="clock.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center" :style="theme().tint">
+  <Icon symbol="clock.fill" class="w-[12px] h-[12px]" :style="theme().link" />
                     </View>
                     <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Pending'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#fb7185] to-[#e11d48]">
-                    <Icon symbol="hourglass" class="w-[20px] h-[20px]" style="color: #ffffff" />
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="hourglass" class="w-[20px] h-[20px]" :style="theme().link" />
                   </View>
                 </View>
                 <View class="flex-row items-end justify-between pt-[16px]">
@@ -811,13 +815,13 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('channels')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed]">
-                      <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[12px] h-[12px]" style="color: #ffffff" />
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center" :style="theme().tint">
+  <Icon symbol="bubble.left.and.bubble.right.fill" class="w-[12px] h-[12px]" :style="theme().link" />
                     </View>
                     <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Channels'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#a78bfa] to-[#7c3aed]">
-                    <Icon symbol="message.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="message.fill" class="w-[20px] h-[20px]" :style="theme().link" />
                   </View>
                 </View>
                 <View class="flex-row items-end justify-between pt-[16px]">
@@ -834,13 +838,13 @@ onMount(() => {
               <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('quotas')">
                 <View class="flex-row items-center justify-between">
                   <View class="flex-row items-center gap-[8px]">
-                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706]">
-                      <Icon symbol="gauge.with.dots.needle.67percent" class="w-[12px] h-[12px]" style="color: #ffffff" />
+                    <View class="w-[24px] h-[24px] rounded-[7px] items-center justify-center" :style="theme().tint">
+  <Icon symbol="gauge.with.dots.needle.67percent" class="w-[12px] h-[12px]" :style="theme().link" />
                     </View>
                     <Text class="text-[13px] font-semibold" :style="theme().text" :text="'Workspace Quotas'" />
                   </View>
-                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center bg-gradient-to-br from-[#fbbf24] to-[#d97706]">
-                    <Icon symbol="chart.bar.fill" class="w-[20px] h-[20px]" style="color: #ffffff" />
+                  <View class="w-[44px] h-[44px] rounded-full items-center justify-center" :style="theme().tint">
+  <Icon symbol="chart.bar.fill" class="w-[20px] h-[20px]" :style="theme().link" />
                   </View>
                 </View>
                 <View class="flex-row items-end justify-between pt-[16px]">

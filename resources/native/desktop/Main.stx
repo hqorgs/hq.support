@@ -369,7 +369,7 @@ function disconnectProfile(id: string): void {
 onMount(() => {
   setNativeAppMenus([
     {
-      title: 'Go',
+      label: 'Go',
       items: [
         { id: 'nav-overview', label: 'Overview', shortcut: 'cmd+1', icon: 'sparkles' },
         { id: 'nav-inbox', label: 'Support Inbox', shortcut: 'cmd+2', icon: 'tray.full.fill' },

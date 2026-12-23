@@ -1,6 +1,41 @@
 <script client>
 import type { SupportProfile } from '../support-client'
 import {
+  activeProfile,
+  DEFAULT_SUPPORT_URL,
+  loadProfiles,
+  maskSupportKey,
+  openExternalUrl,
+  pollBrowserConnect,
+  readEventText,
+  removeProfile,
+  selectProfile,
+  startBrowserConnect,
+  syncLocalSupportProjects,
+  updateSupportDiscoverySettings,
+  verifyAndSaveKey,
+} from '../support-client'
+import type { DesktopUpdateStatus } from '../desktop-sync'
+import {
+  checkDesktopUpdate,
+  copyToClipboard,
+  desktopScheme,
+  getAppVersionLabel,
+  getDesktopUpdateStatus,
+  getInitialWindowParam,
+  getLaunchAtLogin,
+  getRefreshIntervalSec,
+  installDesktopUpdate,
+  notifyOtherWindows,
+  onDesktopMessage,
+  onDesktopScheme,
+  onDesktopUpdateChange,
+  relaunchDesktopForUpdate,
+  setLaunchAtLogin,
+  setRefreshIntervalSec,
+  sourceLabel,
+} from '../desktop-sync'
+import {
   desktopTheme,
   interfaceOptions,
   selectedAppearanceMode,

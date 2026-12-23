@@ -1,4 +1,6 @@
 <script client>
+import type { LaunchSplashFrame, LaunchSplashPhase } from '@stacksjs/stx/native/desktop'
+import { computeLaunchSplashVisuals, playLaunchSplash, takeLaunchSplash } from '@stacksjs/stx/native/desktop'
 import type { SupportConversation, SupportProfile, SupportUsageMeter } from '../support-client'
 import {
   activeProfile,
@@ -369,6 +371,50 @@ function disconnectProfile(id: string): void {
     conversations.set([])
 }
 
+
+const _initialLaunchSplash = takeLaunchSplash()
+const _splashPhase = state<LaunchSplashPhase>(_initialLaunchSplash ? 'full' : 'done')
+const _splashCollapse = state(_initialLaunchSplash ? 0 : 1)
+const _splashOpacity = state(_initialLaunchSplash ? 1 : 0)
+const _splashExit = state(_initialLaunchSplash ? 0 : 1)
+const _splashGlyphs = [
+  { char: "H", base: [251, 251, 252] as const, muted: [91, 106, 120] as const, x: 0, cx: 14.53 },
+  { char: "Q", base: [251, 251, 252] as const, muted: [91, 106, 120] as const, x: 29.1, cx: 43.27 },
+  { char: ".", base: [251, 251, 252] as const, muted: [91, 106, 120] as const, x: 57.5, cx: 61.47 },
+  { char: "s", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 65.5, cx: 75.44 },
+  { char: "u", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 85.4, cx: 96.62 },
+  { char: "p", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 107.8, cx: 119.38 },
+  { char: "p", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 130.9, cx: 142.48 },
+  { char: "o", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 154, cx: 165.17 },
+  { char: "r", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 176.3, cx: 183.46 },
+  { char: "t", base: [56, 189, 248] as const, muted: [26, 85, 118] as const, x: 190.6, cx: 197.86 },
+] as const
+const splash = derived(() => computeLaunchSplashVisuals({
+  phase: _splashPhase(),
+  collapse: _splashCollapse(),
+  opacity: _splashOpacity(),
+  exit: _splashExit(),
+  scheme: scheme(),
+  backgroundHex: theme().backgroundHex || '#121214',
+  cursorHex: theme().cursorHex,
+  darkStartRgb: [12, 34, 54],
+  lightStartRgb: [12, 34, 54],
+  glyphs: _splashGlyphs,
+  stageWidth: 298,
+}))
+const dashboardShellStyle = derived(() => splash().dashboardStyle(theme().canvas))
+onMount(() => {
+  if (_splashPhase() === 'done')
+    return
+  return playLaunchSplash((frame: LaunchSplashFrame) => {
+    batch(() => {
+      _splashPhase.set(frame.phase)
+      _splashCollapse.set(frame.collapse)
+      _splashOpacity.set(frame.opacity)
+      _splashExit.set(frame.exit)
+    })
+  })
+})
 onMount(() => {
   setNativeAppMenus([
     {
@@ -459,7 +505,7 @@ onMount(() => {
 </script>
 
 <DesktopWindow testID="hqsupport-main">
-  <DesktopLayout :style="theme().canvas">
+  <DesktopLayout :style="dashboardShellStyle()">
     <DesktopSidebar class="w-[220px] justify-between pt-[46px] pb-[14px] px-[12px]">
       <View class="flex-col">
         <!-- Top-Left Switcher -->
@@ -1166,4 +1212,5 @@ onMount(() => {
     </ScrollView>
   </DesktopPane>
   </DesktopLayout>
+  <NativeLaunchSplash :splash="splash()" baseBgClass="bg-[#0c2236]" :stageWidth="298" :wordmarkWidth="212" />
 </DesktopWindow>

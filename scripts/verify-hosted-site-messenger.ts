@@ -54,6 +54,8 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
       return !!composer && !!panel && panel.width > 0 && panel.left >= 0 && panel.right <= innerWidth
         && panel.top >= 0 && panel.bottom <= innerHeight && launcher?.getAttribute('aria-expanded') === 'true'
     })()`), 15_000, { label: 'The deployed Messenger opens with a visible composer at 320 px' })
+    // The panel opens at once; its session arrives after.
+    await waitFor(() => issued.size > 0, 15_000, { label: 'Opening the Messenger issues a guest session' })
     assert.equal(issued.size, 1, 'Opening the Messenger must issue one guest session.')
     assert.equal(runtimeErrors, 0, 'The homepage and Messenger must open without browser exceptions.')
   }

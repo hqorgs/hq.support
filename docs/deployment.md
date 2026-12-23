@@ -165,8 +165,9 @@ The site uses tab-scoped storage to resume the anonymous conversation. The
 inbox receives those messages through the standard customer API.
 
 The production deployment workflow verifies the HTTPS homepage, the loader's
-bytes and the Messenger project configuration. The probe requires guest chat
-to have an eligible plan and remaining conversation capacity. Complete the public send and
+bytes and the Messenger project configuration. When the
+workspace has no eligible plan or remaining conversation capacity, the probe
+checks that the homepage offers help instead and leaves a warning on the run. Complete the public send and
 reply journey after cutover using the dedicated project and a clearly marked
 test conversation.
 

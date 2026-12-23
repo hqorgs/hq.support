@@ -146,7 +146,8 @@ try {
   process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID = project.public_id
   const allowGuests = (anonymousEnabled: boolean) => request(prefix, 'PATCH', 200, { allowedOrigins: [origin], anonymousEnabled }, owner)
   await allowGuests(false)
-  await assert.rejects(verifyHostedSiteMessenger(origin, project.public_id), /must accept new guest conversations/)
+  assert.equal(await verifyHostedSiteMessenger(origin, project.public_id), 'unavailable')
+  assert.equal(sessions, 0, 'Checking unavailable chat creates no customer session')
   assert.ok(await navigate(cdp, origin))
   await clickChat()
   await wait("document.querySelector('.site-chat-status a')?.getAttribute('href') === '/help'", 'unavailable guest chat offers help')
@@ -461,7 +462,7 @@ try {
     assert.deepEqual(appearance, { inlineWidth: hostWidth, hostWidth, panel: 'rgb(35, 39, 47)', border: 'rgb(54, 59, 69)', send: 'rgb(23, 102, 200)', sendHeight: 44, placeholder: 'rgb(177, 186, 201)', emptyHistory: 'none' })
   }
   await cdp.evaluate('globalThis.stopInlineAppearanceProof()')
-  await verifyHostedSiteMessenger(origin, project.public_id)
+  assert.equal(await verifyHostedSiteMessenger(origin, project.public_id), 'open')
   assert.deepEqual(errors, [])
   await Bun.write(resolve(artifacts, 'typing.json'), JSON.stringify({ typingMs, burstMs, customerTypingMs, customerClearMs, runtimeErrors: errors.length }))
   console.info(`PASS homepage Messenger (typing visible in ${typingMs} ms)`)

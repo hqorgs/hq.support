@@ -4,7 +4,13 @@ import { click, launch, navigate, waitFor } from '@stacksjs/testing/browser'
 const projectId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const widgetRoot = "document.querySelector('[data-hq-support]')?.shadowRoot.querySelector('hq-support-messenger')?.shadowRoot"
 
-export async function verifyHostedSiteMessenger(url: string, expectedProject?: string) {
+/**
+ * Opens the homepage Messenger as a visitor would. A workspace that cannot take
+ * new conversations (its plan, its ceiling, guests switched off) is account
+ * state that no release changes: the homepage must then offer help instead, and
+ * the result is 'unavailable'. Anything else wrong throws.
+ */
+export async function verifyHostedSiteMessenger(url: string, expectedProject?: string): Promise<'open' | 'unavailable'> {
   const site = new URL(url)
   const isLoopback = site.protocol === 'http:' && site.hostname === '127.0.0.1'
   assert.ok((site.protocol === 'https:' || isLoopback) && site.href === `${site.origin}/`, 'Provide a trusted homepage origin.')
@@ -15,7 +21,7 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
   assert.equal(configuration.status, 200, 'The public Messenger configuration must load.')
   const { project, acceptingNewConversations } = await configuration.json() as { project?: unknown, acceptingNewConversations?: boolean }
   assert.ok(typeof project === 'string' && projectId.test(project), 'The homepage must have a configured Messenger project.')
-  assert.equal(acceptingNewConversations, true, 'The homepage must accept new guest conversations.')
+  assert.equal(typeof acceptingNewConversations, 'boolean', 'The Messenger configuration must say whether it accepts new conversations.')
   const expected = expectedProject?.trim()
   if (expected)
     assert.ok(project.toLowerCase() === expected.toLowerCase(), 'The deployed Messenger project must match the release configuration.')
@@ -47,6 +53,12 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
     assert.equal(await cdp.evaluate('location.origin'), site.origin, 'The homepage must stay on its canonical origin.')
     assert.equal(issued.size, 0, 'The homepage must leave the Messenger idle before opening.')
     await click(cdp, '#site-chat')
+    if (!acceptingNewConversations) {
+      await waitFor(() => cdp.evaluate("document.querySelector('.site-chat-status a')?.getAttribute('href') === '/help'"), 15_000, { label: 'Unavailable chat offers help' })
+      assert.equal(issued.size, 0, 'Unavailable chat must not issue a guest session.')
+      assert.equal(runtimeErrors, 0, 'The homepage must offer help without browser exceptions.')
+      return 'unavailable'
+    }
     await waitFor(() => cdp.evaluate(`(() => {
       const composer = ${widgetRoot}?.querySelector('#support-body')
       const panel = ${widgetRoot}?.querySelector('.messenger')?.getBoundingClientRect()
@@ -58,6 +70,7 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
     await waitFor(() => issued.size > 0, 15_000, { label: 'Opening the Messenger issues a guest session' })
     assert.equal(issued.size, 1, 'Opening the Messenger must issue one guest session.')
     assert.equal(runtimeErrors, 0, 'The homepage and Messenger must open without browser exceptions.')
+    return 'open'
   }
   catch (error) {
     primaryError = error
@@ -95,6 +108,9 @@ export async function verifyHostedSiteMessenger(url: string, expectedProject?: s
 
 if (import.meta.main) {
   assert.ok(Bun.argv[2], 'Usage: bun scripts/verify-hosted-site-messenger.ts https://hq.support')
-  await verifyHostedSiteMessenger(Bun.argv[2], process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID)
-  console.info('PASS the hosted homepage opened Messenger in Chromium, issued an empty guest session, and revoked it')
+  const chat = await verifyHostedSiteMessenger(Bun.argv[2], process.env.SUPPORT_SITE_MESSENGER_PROJECT_ID)
+  if (chat === 'unavailable')
+    console.info("::warning title=Homepage chat is closed::The website's own workspace cannot take new conversations, so visitors are offered help instead. Check its plan, ceiling and guest setting.")
+  else
+    console.info('PASS the hosted homepage opened Messenger in Chromium, issued an empty guest session, and revoked it')
 }

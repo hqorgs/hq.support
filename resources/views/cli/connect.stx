@@ -72,7 +72,7 @@ async function submitApproval() {
       <div :if="connect.workspaces().length > 1">
         <label for="connect-workspace">Workspace</label>
         <select id="connect-workspace" name="workspaceId" x-model="workspaceId" :disabled="connect.pending()">
-          <option :for="ws in connect.workspaces()" :value="String(ws.id)">{{ ws.name }}</option>
+          <option :for="ws in connect.workspaces()" :key="ws.id" :value="String(ws.id)">{{ ws.name }}</option>
         </select>
       </div>
       <label class="block mb-4 text-sm"><input type="checkbox" :model="bundle" /> Email me a private link to check all my HQ monthly subscriptions for the 20% Stacks bundle.</label>

@@ -13,7 +13,7 @@ onDestroy(() => workspace.destroy())
 </script>
 @extends('console')
 @section('content')
-<header class="console-heading"><div><h1>Reports</h1></div><div class="project-picker"><label for="report-project">Project</label><select id="report-project" x-model="project" @change="reports.load()" :disabled="workspace.loading()"><option value="">Select a project</option><option :for="item in workspace.projects()" :value="item.public_id">{{ item.name }}</option></select></div></header>
+<header class="console-heading"><div><h1>Reports</h1></div><div class="project-picker"><label for="report-project">Project</label><select id="report-project" x-model="project" @change="reports.load()" :disabled="workspace.loading()"><option value="">Select a project</option><option :for="item in workspace.projects()" :key="item.public_id" :value="item.public_id">{{ item.name }}</option></select></div></header>
 <p :if="workspace.error()" class="console-error" role="alert">{{ workspace.error() }}</p>
 <div class="console-toolbar"><a href="/app/customer-satisfaction" class="console-link">Customer satisfaction totals</a><button type="button" class="button button-outline" @click="reports.load()" :disabled="workspace.loading()">Refresh reports</button><button id="download-project-reports" type="button" class="button button-outline" @click="reports.download()" :disabled="workspace.loading() || !reports.report()">Download CSV</button></div>
 <p :if="workspace.loading()" class="console-loading" role="status">Loading reports…</p>
@@ -26,7 +26,7 @@ onDestroy(() => workspace.destroy())
     <h2 id="report-messenger-heading">Messenger response and resolution</h2>
     <p class="field-help">Averages for conversations created in the past 30 days. Times include nights and weekends.</p>
     <div class="metric-grid">
-      <article :for="metric in reports.timings()" class="metric-cell">
+      <article :for="metric in reports.timings()" :key="metric.label" class="metric-cell">
         <h3>{{ metric.label }}</h3>
         <strong>{{ reports.duration(metric.averageMs) }}</strong>
         <p>{{ metric.samples.toLocaleString() }} {{ metric.samples === 1 ? 'sample' : 'samples' }}</p>
@@ -41,9 +41,9 @@ onDestroy(() => workspace.destroy())
       <table class="w-full text-start">
         <thead><tr><th scope="col">Channel</th><th scope="col">First human reply</th><th scope="col">Follow-up reply</th><th scope="col">Time to resolution</th></tr></thead>
         <tbody>
-          <tr :for="item in reports.channels()">
+          <tr :for="item in reports.channels()" :key="item.channel">
             <th scope="row">{{ item.label }}</th>
-            <td :for="metric in [item.firstReply, item.followUpReply, item.resolution]">
+            <td :for="(metric, index) in [item.firstReply, item.followUpReply, item.resolution]" :key="index">
               {{ reports.duration(metric.averageMs) }}
               <span :if="metric.samples > 0" class="block field-help">{{ metric.samples.toLocaleString() }} {{ metric.samples === 1 ? 'sample' : 'samples' }}</span>
             </td>
@@ -56,7 +56,7 @@ onDestroy(() => workspace.destroy())
     <h2 id="report-sla-heading">Ticket SLA time</h2>
     <p class="field-help">Working time for SLA responses and resolutions in the past 30 days. The ticket policy sets working hours and pauses.</p>
     <div class="metric-grid">
-      <article :for="metric in reports.slaTimings()" class="metric-cell">
+      <article :for="metric in reports.slaTimings()" :key="metric.label" class="metric-cell">
         <h3>{{ metric.label }}</h3>
         <strong>{{ reports.duration(metric.averageMs) }}</strong>
         <p>{{ metric.samples.toLocaleString() }} {{ metric.samples === 1 ? 'sample' : 'samples' }}</p>
@@ -71,9 +71,9 @@ onDestroy(() => workspace.destroy())
       <article class="metric-cell"><h3>Tickets</h3><strong>{{ reports.total(reports.report()?.tickets) }}</strong><p>All ticket statuses</p></article>
     </div>
     <div class="report-columns">
-      <article class="report-group"><h3>Conversation status</h3><dl><div :for="row in reports.report()?.conversations"><dt>{{ row.status }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.conversations.length === 0" class="field-help">No conversations recorded yet.</p></article>
-      <article class="report-group"><h3>Message authors</h3><dl><div :for="row in reports.report()?.messages"><dt>{{ row.author_type }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.messages.length === 0" class="field-help">No messages recorded yet.</p></article>
-      <article class="report-group"><h3>Ticket status</h3><dl><div :for="row in reports.report()?.tickets"><dt>{{ row.status }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.tickets.length === 0" class="field-help">No tickets recorded yet.</p></article>
+      <article class="report-group"><h3>Conversation status</h3><dl><div :for="row in reports.report()?.conversations" :key="row.status"><dt>{{ row.status }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.conversations.length === 0" class="field-help">No conversations recorded yet.</p></article>
+      <article class="report-group"><h3>Message authors</h3><dl><div :for="row in reports.report()?.messages" :key="row.author_type"><dt>{{ row.author_type }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.messages.length === 0" class="field-help">No messages recorded yet.</p></article>
+      <article class="report-group"><h3>Ticket status</h3><dl><div :for="row in reports.report()?.tickets" :key="row.status"><dt>{{ row.status }}</dt><dd>{{ row.total }}</dd></div></dl><p :if="reports.report()?.tickets.length === 0" class="field-help">No tickets recorded yet.</p></article>
     </div>
   </section>
 </div>

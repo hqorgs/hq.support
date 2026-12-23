@@ -35,7 +35,8 @@ describe('HQ.support desktop appearance', () => {
       expect(selectedTheme('dark')).toBe('petrol-lagoon')
       selectTheme('dark', 'moss-cathedral')
       expect(selectedTheme('dark')).toBe('moss-cathedral')
-      expect(posted[0]).toEqual({ type: 'hqsupport:theme', scheme: 'dark', id: 'moss-cathedral' })
+      // stx sends the other appearance settings along with the theme.
+      expect(posted[0]).toMatchObject({ type: 'hqsupport:theme', scheme: 'dark', id: 'moss-cathedral' })
       expect(desktopTheme('dark', 'moss-cathedral').pane.backgroundColor).toContain('color(display-p3')
     }
     finally {

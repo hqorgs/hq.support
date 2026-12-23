@@ -358,7 +358,7 @@ onDestroy(() => {
               <small>You</small>
               <p>{{ demoCustomerReply() }}</p>
             </div>
-            <div :for="item in demoExtra()" :class="item.author === 'customer' ? 'spm-msg spm-msg-customer' : 'spm-msg spm-msg-agent'">
+            <div :for="(item, index) in demoExtra()" :key="index" :class="item.author === 'customer' ? 'spm-msg spm-msg-customer' : 'spm-msg spm-msg-agent'">
               <small>{{ item.author === 'customer' ? 'You' : 'Support · just now' }}</small>
               <p>{{ item.text }}</p>
             </div>

@@ -245,6 +245,8 @@ try {
   await loadOlder()
   await wait(`${olderButton}?.textContent.trim() === 'Retry loading earlier messages'`, 'Customer can retry a failed cursor')
   check(await evaluate(`${history}.querySelectorAll('article').length === 500 && ${shadow}.querySelector('#support-body').value === 'Draft survives history'`), 'failed cursor keeps the visible messages and draft')
+  // Messages slide in as they appear; measured mid-slide, the anchor is a few pixels off.
+  await wait(`${history}.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished')`, 'Messages have settled before the reading position is measured')
   const anchor = await evaluate(`${history}.querySelector('article').getBoundingClientRect().top - ${history}.getBoundingClientRect().top`)
   await loadOlder()
   await wait(`${history}.querySelectorAll('article').length === 550 && ${olderButton}?.getAttribute('aria-disabled') === 'false'`, 'One bounded older page is visible')

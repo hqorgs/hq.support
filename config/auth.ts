@@ -143,6 +143,9 @@ export default {
    * Password reset configuration.
    */
   passwordReset: {
+    // resources/views/password/reset/[token].stx
+    url: '/password/reset/{token}?email={email}',
+
     /**
      * Token expiration time in minutes.
      * After this time, the reset link becomes invalid.
@@ -197,5 +200,5 @@ export default {
    *
    * @default []
    */
-  admins: [],
+  admins: ['chris@stacksjs.com'],
 } satisfies AuthConfig

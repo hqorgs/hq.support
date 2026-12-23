@@ -1441,6 +1441,8 @@ i[class*=i-hugeicons] { display: inline-block; width: 1.2em; height: 1.2em; vert
 .remember-label + .button { margin-top: 0; }
 .auth-alternate { text-align: center; font-size: 12px; color: var(--muted); margin: 24px 0 0; }
 .auth-alternate a { color: var(--accent-ink); font-weight: 580; }
+.auth-forgot { font-size: 12px; margin: 10px 0 0; text-align: end; }
+.auth-forgot a { color: var(--accent-ink); font-weight: 580; }
 .auth-error { padding: 12px 14px; border-radius: 9px; background: var(--error-bg); color: var(--error-ink); font-size: 12.5px; line-height: 1.7; margin-bottom: 24px; }
 .auth-help { font-size: 13px; color: var(--muted); line-height: 1.8; }
 .auth-back { border: 0; background: transparent; color: var(--accent-ink); display: block; margin: 20px auto 0; font-size: 12px; }

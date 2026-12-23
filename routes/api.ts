@@ -12,6 +12,10 @@ route.post('/login', 'Actions/Auth/LoginAction').rateLimit(5, 'minute')
 // anything is written or emailed.
 route.post('/register', 'Actions/Auth/RegisterAction').middleware('honeypot').rateLimit(3, 'minute')
 route.post('/verify-two-factor-login', 'Actions/Auth/VerifyTwoFactorLoginAction').rateLimit(5, 'minute')
+// Password reset (resources/functions/support/password-reset.ts), limited as Stacks' own auth routes are.
+route.post('/password/forgot', 'Actions/Password/SendPasswordResetEmailAction').rateLimit(3, 'minute')
+route.post('/password/verify-token', 'Actions/Password/VerifyResetTokenAction').rateLimit(10, 'minute')
+route.post('/password/reset', 'Actions/Password/PasswordResetAction').rateLimit(5, 'minute')
 route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth')
 route.get('/support/site-messenger', 'Actions/Support/SiteMessengerConfigAction').rateLimit(60, 'minute')
 

@@ -59,7 +59,9 @@ export const tsCloud: TsCloudConfig = {
       proxy: { engine: 'rpx', onDemandTls: true, onDemandTlsEmail: 'hello@hq.support' },
     },
     appDatabase: { engine: 'postgres', name: database, username: database, password: env.DB_PASSWORD, port: 5432 },
-    dns: { provider: 'cloudflare', domain: zone },
+    // Cloudflare keeps public pages at its edge whatever the origin sends, so a
+    // release is not what visitors get until that copy is cleared.
+    dns: { provider: 'cloudflare', domain: zone, purgeOnDeploy: true },
     ssl: {
       enabled: true, provider: 'letsencrypt', redirectHttp: true,
       domains: [domain, `www.${domain}`, `api.${domain}`, helpDomain, assetDomain],

@@ -47,8 +47,9 @@ reported separately and does not hold back a deploy:
 The production environment supplies `DEPLOY_SSH_KEY` for the HQ application
 host and the separate Stacks mail host, `HCLOUD_TOKEN` to locate the Hetzner
 mail host, and `DOTENV_PRIVATE_KEY_PRODUCTION` for the encrypted configuration.
-Set `CLOUDFLARE_API_TOKEN` as a production environment secret with zone read
-and DNS read and edit access restricted to `hq.support`. The deployment step
+Set `CLOUDFLARE_API_TOKEN` as a production environment secret with zone read,
+DNS read and edit, and cache purge access restricted to `hq.support`. Every deploy and
+rollback clears Cloudflare's cache, which holds public pages whatever the origin sends. The deployment step
 checks for an active zone and resolves the mail target through Buddy before
 starting the release. The workflow downloads the widget assets from the same commit's CI run
 and verifies their hashes before building the views. npm may be behind: the

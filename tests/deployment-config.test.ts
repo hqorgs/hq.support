@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { assertIsolatedOk, runIsolated } from '@stacksjs/testing'
 import { supportRealtimeRedisUrl } from '../app/Support/realtime-config'
+import { tsCloud } from '../config/cloud'
 
 type DeploymentSharedPath = string | { path: string, target: string }
 
@@ -110,7 +111,11 @@ test('production checks the real homepage Messenger after Buddy deploys', async 
   const smoke = steps.findIndex(step => step.run === verification)
   expect(deploy).toBeGreaterThanOrEqual(0)
   expect(steps[deploy]?.env?.CLOUDFLARE_API_TOKEN).toBe('${{ secrets.CLOUDFLARE_API_TOKEN }}')
-  expect(steps.filter(step => step.env?.CLOUDFLARE_API_TOKEN)).toHaveLength(1)
+  // Only the deploy and the rollback, which both clear Cloudflare's copy of the pages.
+  const rollback = steps.findIndex(step => step.run?.includes('deploy:rollback'))
+  expect(steps.flatMap((step, index) => step.env?.CLOUDFLARE_API_TOKEN ? [index] : [])).toEqual([deploy, rollback])
+  expect(steps[rollback]?.run).toMatch(/deploy:rollback[\s\S]+cdn:purge --all/)
+  expect(tsCloud.infrastructure?.dns).toMatchObject({ provider: 'cloudflare', purgeOnDeploy: true })
   expect(steps[deploy]?.run).toMatch(/verify-production-mail\.ts preflight[\s\S]+buddy deploy --prod --yes/)
   const mail = steps.findIndex(step => step.run?.includes('verify-production-mail.ts readback'))
   expect(mail).toBeGreaterThan(deploy)

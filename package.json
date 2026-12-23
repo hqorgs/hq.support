@@ -91,7 +91,7 @@
     "@stacksjs/stx": "0.2.1077",
     "@stacksjs/support": "0.75.891",
     "@stacksjs/telephony": "0.75.891",
-    "@stacksjs/ts-cloud": "0.16.160",
+    "@stacksjs/ts-cloud": "0.17.7",
     "@stacksjs/validation": "0.75.891",
     "@twilio/voice-sdk": "^2.19.0",
     "@xmldom/xmldom": "^0.9.12",

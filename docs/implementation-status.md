@@ -1,6 +1,6 @@
 # Implementation status
 
-The [launch tracker](https://github.com/hqorgs/hq.support/issues/10) records the public release gates. Production deployment requires evidence for every check in `scripts/check-launch.ts` on the exact release commit.
+The [launch tracker](https://github.com/hqorgs/hq.support/issues/10) records the public release gates. `scripts/check-launch.ts` names the evidence a broad public launch needs; pushes to `main` deploy once CI passes, without waiting for it.
 
 | Stage | Verified evidence | Remaining launch work |
 | --- | --- | --- |

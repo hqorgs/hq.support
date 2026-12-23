@@ -1,7 +1,13 @@
 name: Deploy
 
-# Broad public launch waits for the complete qualified feature matrix.
+# Push to deploy: a push to main ships once CI has passed for it. Gated on CI
+# rather than on the push, because a deploy of an untested commit is a live site
+# running it. Running it by hand previews the deploy, or ships main's tip again.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -15,52 +21,84 @@ permissions:
   deployments: write
 
 concurrency:
-  group: hq-support-production
+  group: hq-support-${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'preview' || 'production' }}
+  # Half a deploy is a release uploaded but not activated.
   cancel-in-progress: false
 
 jobs:
   preview:
-    if: github.ref == 'refs/heads/main' && inputs.dry_run
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.dry_run
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v6
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
         with:
-          bun-version: 1.4.5
+          version: '0.11.231'
       - run: bun install --frozen-lockfile
       - run: ./buddy deploy --prod --dry-run --json
 
+  # The commit to ship and the CI run that passed it. CI runs do not finish in
+  # push order, so an older commit whose CI ends last is skipped: the newer one's
+  # own run deploys it.
+  #
+  # CI also runs for pull requests, and `branches: [main]` matches the head
+  # branch's name, so a fork's branch called main would qualify without the event
+  # and repository checks here.
+  commit:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.dry_run) ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      latest: ${{ steps.tip.outputs.latest }}
+      sha: ${{ steps.tip.outputs.sha }}
+      ci_run: ${{ steps.tip.outputs.ci_run }}
+    steps:
+      - id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" != "$SHA" ]; then
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping ${SHA:0:8}: main is at ${tip:0:8}, whose CI run deploys it."
+            exit 0
+          fi
+          if [ -z "$CI_RUN" ]; then
+            CI_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&branch=main&event=push" --jq '.workflow_runs[0].id // empty')
+            test -n "$CI_RUN" || { echo "::error::CI has not passed for ${SHA:0:8}."; exit 1; }
+          fi
+          { echo "latest=true"; echo "sha=$SHA"; echo "ci_run=$CI_RUN"; } >> "$GITHUB_OUTPUT"
+
   production:
-    if: github.ref == 'refs/heads/main' && !inputs.dry_run
+    needs: commit
+    if: needs.commit.outputs.latest == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 45
+    env:
+      SUPPORT_ELEMENTS_SOURCE_SHA: ${{ needs.commit.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v6
         with:
-          bun-version: 1.4.5
-      - name: Find successful CI for this exact main commit
-        id: ci
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&status=success&branch=main&event=push" --jq '.workflow_runs[0].id // empty')
-          test -n "$run_id"
-          printf 'run_id=%s\n' "$run_id" >> "$GITHUB_OUTPUT"
+          ref: ${{ needs.commit.outputs.sha }}
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
+        with:
+          version: '0.11.231'
       - run: bun install --frozen-lockfile
-      - name: Require complete launch qualification
-        env:
-          SUPPORT_LAUNCH_QUALIFICATION: ${{ secrets.SUPPORT_LAUNCH_QUALIFICATION }}
-        run: |
-          test -n "$SUPPORT_LAUNCH_QUALIFICATION"
-          bun scripts/check-launch.ts
       - name: Verify ownership of the Messenger artifact
         id: widget
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SUPPORT_ELEMENTS_CI_RUN: ${{ steps.ci.outputs.run_id }}
-          SUPPORT_ELEMENTS_SOURCE_SHA: ${{ github.sha }}
+          SUPPORT_ELEMENTS_CI_RUN: ${{ needs.commit.outputs.ci_run }}
         run: |
           version=$(bun --no-env-file -e 'import library from "./config/library"; console.log(library.packages.find(pkg => pkg.name === "@stacksjs/support-elements")?.version ?? "")')
           SUPPORT_ELEMENTS_VERSION="$version" bun --no-env-file scripts/verify-elements-registry-source.ts
@@ -69,14 +107,17 @@ jobs:
         with:
           artifact-ids: ${{ steps.widget.outputs.artifact_id }}
           path: storage/framework/runtime/support-elements-release
-          run-id: ${{ steps.ci.outputs.run_id }}
+          run-id: ${{ needs.commit.outputs.ci_run }}
           github-token: ${{ github.token }}
-      - name: Verify the published Messenger matches the exact main artifact
-        timeout-minutes: 10
+      # The site ships the Messenger this commit's CI built and tested, checked by
+      # commit and hash. npm is published by hand (publish-elements.yml) and may be
+      # behind; say so, without holding the site back.
+      - name: Say whether npm has this Messenger
         env:
           SUPPORT_ELEMENTS_VERSION: ${{ steps.widget.outputs.version }}
-          CHROME_PATH: /usr/bin/google-chrome
-        run: bun --no-env-file scripts/support-elements-release.ts registry
+        run: |
+          npm view "@stacksjs/support-elements@$SUPPORT_ELEMENTS_VERSION" version 2>/dev/null | grep -qF "$SUPPORT_ELEMENTS_VERSION" ||
+            echo "::warning::@stacksjs/support-elements $SUPPORT_ELEMENTS_VERSION is not on npm. The site ships it; apps installing the package do not have it until Publish support elements runs."
       - name: Build views with the qualified Messenger
         env:
           APP_ENV: production
@@ -116,6 +157,7 @@ jobs:
           MAIL_TARGET_IP: ${{ steps.release.outputs.mail_ip }}
         run: bun --no-env-file scripts/verify-production-mail.ts readback
       - name: Verify production HTTPS, Help Center, and Messenger assets
+        id: smoke
         shell: bash
         run: |
           curl -fsS --retry 5 --max-time 15 https://hq.support/ -o "$RUNNER_TEMP/hq-home.html"
@@ -154,8 +196,19 @@ jobs:
             done
           done
       - name: Open the first-party Messenger on production HTTPS
+        id: messenger
         timeout-minutes: 4
         env:
           CHROME_PATH: /usr/bin/google-chrome
           SUPPORT_SITE_MESSENGER_PROJECT_ID: ${{ vars.SUPPORT_SITE_MESSENGER_PROJECT_ID }}
         run: bun --no-env-file scripts/verify-hosted-site-messenger.ts https://hq.support
+      # Each site refuses a release that does not start and puts its previous one
+      # back. This covers the rest: one site switched before another failed, or a
+      # release that is up but wrong. Only sites serving this commit change.
+      - name: Roll back what this deploy made live
+        if: failure() && (steps.release.outcome == 'failure' || steps.smoke.outcome == 'failure' || steps.messenger.outcome == 'failure')
+        env:
+          DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
+        run: |
+          ./buddy deploy:rollback --env production --all --only-if-live "$SUPPORT_ELEMENTS_SOURCE_SHA" || echo "::error::The rollback did not complete; check which release each site serves."
+          echo "::error::Deploy of ${SUPPORT_ELEMENTS_SOURCE_SHA::7} failed; sites it had switched were rolled back."

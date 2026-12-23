@@ -34,13 +34,15 @@ Confirm trusted HTTPS for the site, API, www, Help Center and CDN after gateway
 changes. The dashboard hostname has no staging DNS record and previously made
 the tenant renewal check fail. Production uses the attached Stacks gateway.
 
-The read-only GitHub Deploy preview runs Buddy without SSH or provider credentials.
-A real production deploy requires successful CI for the exact main commit and a
-matching qualification report. Store the reviewed JSON in the production
-environment's `SUPPORT_LAUNCH_QUALIFICATION` secret after the commit has been
-qualified. Local verification also accepts `deployment/qualification.json`.
-`scripts/check-launch.ts` names every required qualification. The report is
-maintained outside the commit it names.
+A push to `main` deploys itself. When CI passes, the Deploy workflow ships that
+commit with `./buddy deploy --prod`, unless `main` has moved on, in which case the
+newer commit's CI run ships it. A release that fails to deploy, or fails the checks
+afterwards, is rolled back. Run by hand, the workflow previews the deploy without
+SSH or provider credentials, or with `dry_run` off ships `main`'s tip again.
+
+`scripts/check-launch.ts` names the evidence for a broad public launch. It is
+reported separately and does not hold back a deploy:
+`bun scripts/check-launch.ts` reads `deployment/qualification.json`.
 
 The production environment supplies `DEPLOY_SSH_KEY` for the HQ application
 host and the separate Stacks mail host, `HCLOUD_TOKEN` to locate the Hetzner
@@ -48,9 +50,9 @@ mail host, and `DOTENV_PRIVATE_KEY_PRODUCTION` for the encrypted configuration.
 Set `CLOUDFLARE_API_TOKEN` as a production environment secret with zone read
 and DNS read and edit access restricted to `hq.support`. The deployment step
 checks for an active zone and resolves the mail target through Buddy before
-starting the release. The production workflow downloads the reviewed widget assets
-from the successful same-commit CI run and verifies their hashes before
-building the views. After deployment, Chromium opens the homepage Messenger
+starting the release. The workflow downloads the widget assets from the same commit's CI run
+and verifies their hashes before building the views. npm may be behind: the
+workflow warns, and Publish support elements publishes the package. After deployment, Chromium opens the homepage Messenger
 at a narrow viewport, verifies that it uses the configured project and obtains
 a working guest session, then revokes the session and confirms that it has lost
 access. The smoke check sends no support messages.

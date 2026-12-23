@@ -133,21 +133,25 @@ test('read-only workflow wires the current verifier to the verified historical c
 })
 
 
-test('production requires public npm verification of the same main artifact before loading deploy credentials', async () => {
-  const workflow = Bun.YAML.parse(await Bun.file(new URL('../../.github/workflows/deploy.yml', import.meta.url)).text()) as { jobs: { production: { steps: WorkflowStep[] } } }
-  const { steps } = workflow.jobs.production
-  const artifact = steps.findIndex(step => step.uses?.startsWith('actions/download-artifact@'))
-  const registry = steps.findIndex(step => step.run === 'bun --no-env-file scripts/support-elements-release.ts registry')
-  const build = steps.findIndex(step => step.run?.includes('scripts/support-elements-release.ts stage-site'))
-  const loadKey = steps.findIndex(step => step.env?.DEPLOY_SSH_KEY)
-  const deploy = steps.findIndex(step => step.run?.includes('./buddy deploy --prod --yes'))
-
-  expect(artifact).toBeGreaterThanOrEqual(0)
-  expect(registry).toBeGreaterThan(artifact)
-  expect(build).toBeGreaterThan(registry)
-  expect(loadKey).toBeGreaterThan(build)
-  expect(deploy).toBeGreaterThan(loadKey)
-  expect(steps[registry]?.env).toEqual({ SUPPORT_ELEMENTS_VERSION: '${{ steps.widget.outputs.version }}', CHROME_PATH: '/usr/bin/google-chrome' })
-  expect(steps[registry]?.if).toBeUndefined()
-  expect(steps[registry]?.['continue-on-error']).toBeUndefined()
+test('a push that passes CI ships, with the Messenger that CI built', async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL('../../.github/workflows/deploy.yml', import.meta.url)).text()) as { on: { workflow_run: unknown }, jobs: { commit: { if: string }, production: { needs: string, if: string, environment: string, steps: WorkflowStep[] } } }
+  expect(workflow.on.workflow_run).toEqual({ workflows: ['CI'], types: ['completed'], branches: ['main'] })
+  // A fork's branch named main also passes CI; only a push to this repository ships.
+  for (const condition of ["workflow_run.conclusion == 'success'", "workflow_run.event == 'push'", 'head_repository.full_name == github.repository'])
+    expect(workflow.jobs.commit.if).toContain(condition)
+  const { production } = workflow.jobs
+  expect(production).toMatchObject({ needs: 'commit', if: "needs.commit.outputs.latest == 'true'", environment: 'production' })
+  const { steps } = production
+  const at = (match: (step: WorkflowStep) => unknown) => steps.findIndex(step => match(step))
+  const order = [
+    at(step => step.uses?.startsWith('actions/checkout@')),
+    at(step => step.run?.includes('verify-elements-registry-source.ts')),
+    at(step => step.uses?.startsWith('actions/download-artifact@')),
+    at(step => step.run?.includes('support-elements-release.ts stage-site')),
+    at(step => step.env?.DEPLOY_SSH_KEY),
+    at(step => step.run?.includes('./buddy deploy --prod --yes')),
+    at(step => step.run?.includes('deploy:rollback --env production --all --only-if-live')),
+  ]
+  expect(order.every(index => index >= 0)).toBe(true)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
 })

@@ -95,7 +95,7 @@
     "@stacksjs/validation": "0.75.891",
     "@twilio/voice-sdk": "^2.19.0",
     "@xmldom/xmldom": "^0.9.12",
-    "craft-native": "^0.0.592",
+    "craft-native": "^0.0.614",
     "csv-parse": "7.0.3",
     "libphonenumber-js": "^1.13.17",
     "stacks": "0.75.891",

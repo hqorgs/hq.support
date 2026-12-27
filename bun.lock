@@ -42,7 +42,7 @@
         "@stacksjs/validation": "0.75.891",
         "@twilio/voice-sdk": "^2.19.0",
         "@xmldom/xmldom": "^0.9.12",
-        "craft-native": "^0.0.592",
+        "craft-native": "^0.0.614",
         "csv-parse": "7.0.3",
         "libphonenumber-js": "^1.13.17",
         "stacks": "0.75.891",
@@ -476,7 +476,7 @@
 
     "combined-stream": ["combined-stream@1.0.8", "", { "dependencies": { "delayed-stream": "~1.0.0" } }, "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="],
 
-    "craft-native": ["craft-native@0.0.592", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-B+CJ6H6nIMJ9GQvPnpcjCX3FE3SvTKqwiFLlatd1CoO5I2aBLOxVbyahMMRCayJqwhY6K1afVfm1vKHEgmeJrA=="],
+    "craft-native": ["craft-native@0.0.614", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-zvObQrYpqoxa+XLKuLqe/W6h/k6VvoF4P24/ZXoI617/v/P7BvwNnxf76ohGWdXEHuKDXKDz+IRr8bvNwdelCg=="],
 
     "csv-parse": ["csv-parse@7.0.3", "", {}, "sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw=="],
 

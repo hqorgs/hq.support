@@ -1,0 +1,146 @@
+# Temporary: checks only, no deploy. Deleted with its branch.
+name: Temporary Craft updater check
+
+on:
+  push:
+    branches: [tmp/craft-updater-check]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:8.2.2
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      postgres:
+        image: pgvector/pgvector:0.8.1-pg17@sha256:3e8b3adfd27b5707128f60956f62a793c3c9326ea8cfaf0eab7adccb5d700b21
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: test
+      NODE_ENV: test
+      DB_CONNECTION: sqlite
+      DB_DATABASE: database/ci.sqlite
+      DB_DATABASE_PATH: database/ci.sqlite
+      STACKS_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      SUPPORT_TEST_REDIS_URL: redis://127.0.0.1:6379
+      MAIL_MAILER: capture
+    steps:
+      - uses: actions/checkout@v6
+      # Bun and everything else in deps.yaml.
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
+        with:
+          version: '0.11.231'
+      - run: bun install --frozen-lockfile
+      - name: Qualify the published Support SDK in a clean Buddy app
+        timeout-minutes: 4
+        run: bun --no-env-file scripts/qualify-native-support-sdk.ts
+      - run: ./buddy key:generate
+      - run: ./buddy generate:auto-imports
+      - run: bun scripts/build-support-elements.ts
+        env:
+          APP_ENV: production
+          NODE_ENV: production
+          APP_URL: https://hq.support
+          APP_DOMAIN: hq.support
+      - name: Qualify compiled widget in Chromium
+        timeout-minutes: 8
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-support-browser.ts --skip-build
+      - name: Upload widget browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: support-browser-${{ github.run_attempt }}
+          path: storage/framework/runtime/support-browser
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare reviewed component publication artifact
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          version=$(bun --no-env-file -e 'import library from "./config/library"; console.log(library.packages.find(pkg => pkg.name === "@stacksjs/support-elements")?.version ?? "")')
+          SUPPORT_ELEMENTS_VERSION="$version" bun --no-env-file scripts/support-elements-release.ts prepare
+          SUPPORT_ELEMENTS_VERSION="$version" bun --no-env-file scripts/support-elements-release.ts publish-dry-run
+      - name: Retain same-commit component publication candidate
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: support-elements-${{ github.sha }}
+          path: storage/framework/runtime/support-elements-release
+          if-no-files-found: error
+          retention-days: 14
+      - run: ./buddy lint
+      - run: ./buddy typecheck
+      - name: Typecheck component release and read-only verification boundaries
+        run: bun run typecheck:elements
+      - name: Typecheck authored stx views and component contracts
+        run: bun run typecheck:views
+      - run: ./buddy migrate
+      - name: Verify model migration freshness
+        run: |
+          ./buddy generate:migrations --dialect all
+          git diff --exit-code -- database/migrations storage/framework/database
+          test -z "$(git ls-files --others --exclude-standard database/migrations)"
+      - run: ./buddy build:views
+        env:
+          APP_ENV: production
+          NODE_ENV: production
+          APP_URL: https://hq.support
+          APP_DOMAIN: hq.support
+          SITE_URL: https://hq.support
+      - name: Qualify homepage Messenger with native support HTTP
+        timeout-minutes: 4
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-site-messenger.ts
+      - name: Qualify native agent team and search journeys
+        timeout-minutes: 5
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-team-browser.ts
+      - name: Qualify native credential lifecycle journeys
+        timeout-minutes: 5
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-credential-browser.ts
+      - name: Qualify native customer satisfaction journeys
+        timeout-minutes: 5
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-csat-browser.ts
+      - name: Qualify customer request continuations and agent drafts
+        timeout-minutes: 5
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun --no-env-file scripts/qualify-reopening-browser.ts
+      - name: Retain native application browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: support-application-browser-${{ github.run_attempt }}
+          path: |
+            storage/framework/runtime/team-browser
+            storage/framework/runtime/credential-browser
+            storage/framework/runtime/csat-browser
+            storage/framework/runtime/reopening-browser
+            storage/framework/runtime/site-messenger-browser
+          if-no-files-found: warn
+          retention-days: 7
+      - run: ./buddy test

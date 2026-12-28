@@ -29,5 +29,5 @@ onDestroy(() => satisfaction.destroy())
 </div><p :if="workspace.ready() && !workspace.workspace()" class="console-empty">Select or create a workspace project in the <a href="/app">inbox</a> first.</p>
 @endsection
 <style>
-.editor-form label.csat-toggle{display:flex;align-items:center;gap:9px}.editor-form .csat-toggle input{width:auto;margin:0;flex:none}.project-picker input[type="month"]{width:100%;padding:10px;border:1px solid #d1dcd2;border-radius:8px;background:#fff;color:#20332f;font:inherit}
+.editor-form label.csat-toggle{display:flex;align-items:center;gap:9px}.editor-form .csat-toggle input{width:auto;margin:0;flex:none}.project-picker input[type="month"]{width:100%;padding:10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
 </style>

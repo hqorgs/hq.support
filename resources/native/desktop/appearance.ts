@@ -1,5 +1,6 @@
 import type {
   DesktopAppearanceMode,
+  DesktopLook,
   DesktopScheme,
   DesktopShortcutHintMode,
   DesktopSidebarIconMode,
@@ -23,6 +24,9 @@ const DEFAULT_DARK_ID = 'petrol-lagoon'
 const appearance = createDesktopAppearance({
   storagePrefix: 'hqsupport',
   defaults: { light: DEFAULT_LIGHT_ID, dark: DEFAULT_DARK_ID },
+  // Rex's flat surfaces: groups are a wash of ink with no outline, so cards
+  // never need a colored edge to stand apart from the pane.
+  surfaces: 'wash',
   readStorage: readCraftStorage,
   writeStorage: writeCraftStorage,
   notifyOtherWindows,
@@ -54,8 +58,12 @@ export const selectCompactSidebar = appearance.selectCompactSidebar
 export const selectedSidebarPosition = appearance.selectedSidebarPosition
 export const selectSidebarPosition = appearance.selectSidebarPosition
 export const sidebarIconUri = appearance.sidebarIconUri
+export const selectedLook = appearance.look
+export const lookFromMessage = appearance.lookFromMessage
+export const themeMessageType = appearance.messageType
 
 export type {
+  DesktopLook,
   DesktopAppearanceMode,
   DesktopShortcutHintMode,
   DesktopSidebarIconMode,
@@ -137,3 +145,83 @@ export function sidebarIconTile(scheme: DesktopScheme, themeId?: string): string
     return BRAND_TINT_HEX
   return stxSidebarIconTile(scheme, palette)
 }
+
+/**
+ * The scheme a window should draw: the saved Light or Dark choice when the
+ * user pinned one in Settings, otherwise what the system reports.
+ */
+export function activeScheme(mode: DesktopAppearanceMode, system: DesktopScheme): DesktopScheme {
+  return mode === 'light' || mode === 'dark' ? mode : system
+}
+
+const appearanceListeners = new Set<() => void>()
+
+/**
+ * Listen for theme or appearance changes made in this process. The mobile
+ * screens share one JavaScript context, so a choice made on the Settings tab
+ * reaches the Inbox tab through here rather than through a window message.
+ */
+export function onAppearanceChange(listener: () => void): () => void {
+  appearanceListeners.add(listener)
+  return () => appearanceListeners.delete(listener)
+}
+
+function emitAppearanceChange(): void {
+  for (const listener of appearanceListeners) {
+    try {
+      listener()
+    }
+    catch {}
+  }
+}
+
+/** Save a theme for one scheme and tell every open screen. */
+export function chooseTheme(scheme: DesktopScheme, id: string): string {
+  const saved = appearance.selectTheme(scheme, id)
+  emitAppearanceChange()
+  return saved
+}
+
+/** Save System, Light or Dark and tell every open screen. */
+export function chooseAppearanceMode(mode: DesktopAppearanceMode): DesktopAppearanceMode {
+  const saved = appearance.selectAppearanceMode(mode)
+  emitAppearanceChange()
+  return saved
+}
+
+/**
+ * The phone's surfaces, taken from the same Rex theme as the Mac app. Every
+ * colour a mobile screen draws comes from here, so a theme picked on either
+ * device looks the same on both.
+ */
+export function mobileAppearance(scheme: DesktopScheme, id?: string | null) {
+  const rex = appearance.desktopTheme(scheme, id ?? appearance.selectedTheme(scheme))
+  return {
+    id: rex.id,
+    name: rex.name,
+    scheme,
+    canvas: { backgroundColor: rex.terminalBackground },
+    // The pane colour rather than the raised one: secondary text on the raised
+    // surface falls just under 4.5:1 in a few dark palettes.
+    header: { backgroundColor: rex.paneBackground, borderColor: rex.strokeSubtle },
+    card: { backgroundColor: rex.paneBackground, borderColor: rex.strokeSubtle },
+    field: { backgroundColor: rex.surfaceSubtle, borderColor: rex.strokeSubtle, color: rex.content },
+    chip: { backgroundColor: rex.surfaceSubtle, borderColor: rex.strokeSubtle },
+    chipActive: { backgroundColor: rex.accentSolid, borderColor: rex.accentSolid },
+    selected: { backgroundColor: rex.selected.backgroundColor },
+    primary: { backgroundColor: rex.accentSolid },
+    onPrimary: { color: rex.accentOnSolid },
+    text: { color: rex.content },
+    secondary: { color: rex.contentSecondary },
+    accentText: { color: rex.link.color },
+    line: { borderColor: rex.strokeSubtle },
+    notice: { backgroundColor: rex.successTint.backgroundColor, borderColor: rex.successTint.borderColor },
+    noticeText: { color: rex.good.color },
+    error: { backgroundColor: rex.dangerTint.backgroundColor, borderColor: rex.dangerTint.borderColor },
+    errorText: { color: rex.alert.color },
+    unreadDot: { backgroundColor: rex.accentSolid },
+  }
+}
+
+export type MobileAppearance = ReturnType<typeof mobileAppearance>
+

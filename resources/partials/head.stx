@@ -9,6 +9,7 @@
   them describes the site. --}}
 <script server>
 import { config } from '@stacksjs/config'
+import { themeBarColors, themeStyleTag } from '../../app/Support/web-theme'
 
 interface InheritedContext {
   pageTitle?: string
@@ -16,6 +17,8 @@ interface InheritedContext {
   canonicalPath?: string
   pageRobots?: string
   pageReferrer?: string
+  operatorTheme?: boolean
+  cookies?: Record<string, string | undefined>
 }
 
 const appName = config.app.name || 'My App'
@@ -34,11 +37,23 @@ const canonicalUrl = siteUrl && headPath ? `${siteUrl}${headPath}` : ''
 const ogImageUrl = siteUrl ? `${siteUrl}/images/og-card.svg` : '/images/og-card.svg'
 const headRobots = typeof pageRobots !== 'undefined' && pageRobots ? pageRobots : ''
 const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageReferrer : ''
+
+// The signed-in operator pages (layouts/console.stx, app/index.stx) wear the
+// Rex theme the operator picked in workspace settings (#127), read from its
+// cookies so the first paint is already themed. Every other page, including
+// the public Help Center, keeps the HQ.support brand colours.
+const themedOperator = typeof operatorTheme !== 'undefined' && operatorTheme === true
+const themeCookies = typeof cookies !== 'undefined' ? cookies : undefined
+const operatorThemeStyle = themedOperator ? themeStyleTag(themeCookies) : ''
+const barColors = themedOperator ? themeBarColors(themeCookies) : { light: '#f8faf8', dark: '#0f1513' }
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f8faf8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="{{ barColors.light }}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{ barColors.dark }}" media="(prefers-color-scheme: dark)">
+@if(themedOperator)
+  {!! operatorThemeStyle !!}
+@endif
 <title>{{ headTitle }}</title>
 <meta name="description" content="{{ headDescription }}">
 @if(headRobots)

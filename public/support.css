@@ -60,6 +60,21 @@
   --illus-note-bg: #fef7e6;
   --illus-note-border: #e7c986;
   --illus-note-ink: #8a5c14;
+  /* Operator dashboard tokens. Signed-in pages override these, and the shared
+     ones above, with the chosen Rex theme (app/Support/web-theme.ts). */
+  --accent-on: #ffffff;
+  --op-rail: #f1f4ee;
+  --op-hover: #edf1eb;
+  --op-pressed: #e3ebe0;
+  --op-selected: #eaf1e5;
+  --op-selected-ink: #172925;
+  --op-focus: #0f685b;
+  --op-danger: #95442e;
+  --op-note-bg: #fbf8eb;
+  --op-note-line: #eee6c8;
+  --op-note-ink: #8a5c14;
+  --op-ok-bg: #eaf3e6;
+  --op-ok-ink: #385a36;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -218,7 +233,7 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
 .button-ghost:hover { background: var(--accent-soft); }
 .button-teal {
   background: linear-gradient(180deg, var(--accent-btn-top) 0%, var(--accent-btn-bot) 100%);
-  color: #ffffff;
+  color: var(--accent-on, #ffffff);
   box-shadow: 0 6px 18px rgba(14, 92, 80, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 .button-teal:hover { background: var(--accent-hover); }
@@ -1251,10 +1266,10 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
   display: flex;
   align-items: center;
   gap: 10px;
-  border-inline-start: 3px solid var(--accent);
+  border: 1px solid var(--accent-border);
   background: var(--accent-soft);
   padding: 14px 18px;
-  border-radius: 0 10px 10px 0;
+  border-radius: 10px;
   font-size: 12.5px;
   color: var(--ink);
   line-height: 1.65;

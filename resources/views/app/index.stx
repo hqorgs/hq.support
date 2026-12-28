@@ -2,6 +2,8 @@
 const pageTitle = 'Inbox'
 const pageDescription = 'Your HQ.support team inbox.'
 const pageRobots = 'noindex, nofollow'
+// The inbox wears the operator's Rex theme (partials/head.stx, #127).
+const operatorTheme = true
 import agentInbox from '../../../locales/agent-inbox.yml'
 import { createI18n } from '@stacksjs/i18n/client'
 const english = createI18n({ locale: 'en', messages: { en: { ...agentInbox.en } } })

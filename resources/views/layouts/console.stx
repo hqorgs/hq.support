@@ -1,3 +1,7 @@
+<script server>
+// Signed-in operator pages wear the operator's Rex theme (partials/head.stx, #127).
+const operatorTheme = true
+</script>
 <!DOCTYPE html>
 <html lang="en">
 <head>

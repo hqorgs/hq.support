@@ -10,12 +10,14 @@ const APPEARANCE_MODES: ReadonlyArray<{ value: DesktopAppearanceMode, label: str
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ]
-const themeGroups = (['light', 'dark'] as const).map(group => ({
+const swatches = { light: themeSwatches('light'), dark: themeSwatches('dark') }
+const themeGroups = derived(() => (['light', 'dark'] as const).map(group => ({
   scheme: group,
-  title: group === 'light' ? 'Light themes' : 'Dark themes',
-  swatches: themeSwatches(group),
-  footer: `${themeSwatches(group).length} shared Rex themes. HQ.support opens with ${paletteFor(group, defaultThemes[group]).name}.`,
-}))
+  header: (group === 'light' ? 'Light themes' : 'Dark themes') + (scheme() === group ? ' (Active)' : ''),
+  footer: `${swatches[group].length} shared Rex themes. HQ.support opens with ${paletteFor(group, defaultThemes[group]).name}.`,
+  swatches: swatches[group],
+  selected: look()[group],
+})))
 
 function pickAppearance(mode: DesktopAppearanceMode): void {
   triggerHaptic('selection')
@@ -203,26 +205,48 @@ onMount(() => {
       <text class="text-xs" :style="ui().secondary" :text="'Showing ' + ui().name + '. Your Mac and phone share these choices.'"></text>
     </view>
 
-    @foreach(themeGroups as group)
-      <text class="pb-2 pt-5 px-1 font-medium text-xs tracking-wide uppercase" :style="ui().secondary" :text="group.title + (scheme() === group.scheme ? ' (Active)' : '')"></text>
-      <view class="p-3 border rounded-2xl" :style="ui().card">
-        <view class="flex-row flex-wrap gap-2.5">
-          @foreach(group.swatches as sw)
-            <a class="items-center gap-1 w-[96px]" :testID="'mobile-swatch-' + sw.id" accessibilityRole="button" :accessibilityLabel="sw.name + (sw.isDefault ? ', HQ.support default' : '')" :accessibilityState="{ selected: look()[group.scheme] === sw.id }" @click="pickTheme(group.scheme, sw.id)">
-              <view class="justify-between p-2 h-[56px] w-[92px] rounded-xl" :style="{ backgroundColor: sw.backgroundHex, borderColor: look()[group.scheme] === sw.id ? sw.accentSolid : ui().line.borderColor, borderWidth: look()[group.scheme] === sw.id ? 2.5 : 1 }">
-                <text class="font-bold text-sm" :style="{ color: sw.foregroundHex }">Aa</text>
-                <view class="flex-row gap-0.5">
-                  @foreach(sw.ansi.slice(1, 7) as dot)
-                    <view class="w-2 h-2 rounded-full" :style="{ backgroundColor: dot }"></view>
-                  @endforeach
-                </view>
-              </view>
-              <text class="text-[11px] text-center" :class="look()[group.scheme] === sw.id ? 'font-semibold' : ''" :style="look()[group.scheme] === sw.id ? ui().text : ui().secondary" :numberOfLines="1" :text="sw.isDefault ? (sw.name + ' (Default)') : sw.name"></text>
-            </a>
-          @endforeach
+    @foreach(themeGroups() as group)
+      <view>
+        <text class="pb-2 pt-5 px-1 font-medium text-xs tracking-wide uppercase" :style="ui().secondary" :text="group.header"></text>
+        <view class="py-3 border rounded-2xl" :style="ui().card">
+          <view class="overflow-x-auto px-3 py-1">
+            <view class="flex-row gap-2.5 items-start">
+              @foreach(group.swatches as sw)
+                <a
+                  :testID="'mobile-swatch-' + sw.id"
+                  accessibilityRole="button"
+                  :accessibilityLabel="sw.name + (sw.isDefault ? ', HQ.support default' : '')"
+                  :accessibilityState="{ selected: group.selected === sw.id }"
+                  class="flex-col gap-1.5 items-center w-[104px]"
+                  @click="pickTheme(group.scheme, sw.id)"
+                >
+                  <view
+                    class="flex-col justify-between p-2 h-[60px] w-[100px] rounded-[11px]"
+                    :style="{
+                      backgroundColor: sw.backgroundHex,
+                      borderColor: group.selected === sw.id ? sw.accentSolid : ui().line.borderColor,
+                      borderWidth: group.selected === sw.id ? 2.5 : 1,
+                    }"
+                  >
+                    <view class="flex-row items-center justify-between">
+                      <text class="font-bold text-sm" :style="{ color: sw.foregroundHex }" text="Aa"></text>
+                      <view class="h-3.5 w-2 rounded-sm" :style="{ backgroundColor: sw.cursorHex }"></view>
+                    </view>
+                    <view class="flex-row gap-1 items-center">
+                      @foreach(sw.ansi as dot)
+                        <view class="h-2 w-2 rounded-full" :style="{ backgroundColor: dot }"></view>
+                      @endforeach
+                    </view>
+                  </view>
+                  <text class="text-[11px] text-center" :class="group.selected === sw.id ? 'font-semibold' : ''" :style="group.selected === sw.id ? ui().text : ui().secondary" :numberOfLines="1" :text="sw.name"></text>
+                  <text class="text-[10px] text-center" :style="ui().accentText" :text="sw.isDefault ? 'Default' : ' '"></text>
+                </a>
+              @endforeach
+            </view>
+          </view>
         </view>
+        <text class="pt-1.5 px-1 text-[11px]" :style="ui().secondary" :text="group.footer"></text>
       </view>
-      <text class="pt-1.5 px-1 text-[11px]" :style="ui().secondary" :text="group.footer"></text>
     @endforeach
     <view class="h-8"></view>
   </scroll-view>

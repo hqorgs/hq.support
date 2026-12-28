@@ -88,7 +88,7 @@
     "@stacksjs/sms": "0.75.891",
     "@stacksjs/socials": "0.75.891",
     "@stacksjs/storage": "0.75.891",
-    "@stacksjs/stx": "0.2.1077",
+    "@stacksjs/stx": "0.2.1096",
     "@stacksjs/support": "0.75.891",
     "@stacksjs/telephony": "0.75.891",
     "@stacksjs/ts-cloud": "0.17.7",
@@ -116,11 +116,11 @@
   },
   "devDependencies": {
     "@actions/expressions": "0.3.62",
-    "@stacksjs/components": "0.2.1077",
+    "@stacksjs/components": "0.2.1096",
     "@stacksjs/testing": "0.75.891",
     "@stacksjs/types": "0.75.891",
     "better-dx": "^0.2.42",
-    "bun-plugin-stx": "0.2.1077",
+    "bun-plugin-stx": "0.2.1096",
     "xml-crypto": "^6.4.0"
   },
   "overrides": {

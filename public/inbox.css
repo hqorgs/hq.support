@@ -44,7 +44,7 @@
 .resolve-button{font-size:10px;padding:8px 11px;min-height:31px;border-color:var(--line-strong);border-radius:7px}
 .snooze-panel{padding:12px 16px;border-block-end:1px solid var(--line)}
 .snooze-panel label{display:block;margin-block-end:6px;font-size:12px}
-.snooze-panel input{border:1px solid var(--line);border-radius:7px;padding:8px;max-inline-size:100%}
+.snooze-panel input{border:1px solid var(--line-strong);border-radius:7px;padding:8px;max-inline-size:100%;background:var(--surface);color:var(--ink);font:inherit;font-size:11px}
 #conversation-snooze-time{margin:0;font-size:12px}
 .thread-scroll{flex:1;overflow:auto;padding:30px 30px 10px;background:var(--paper)}
 .thread-message{max-width:760px;margin:0 0 30px}
@@ -125,7 +125,7 @@
 
 
 /* Team routing keeps the existing customer pane and its mobile toggle. */
-.routing-panel{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}.routing-panel h3{font-size:13px;margin:0 0 12px}.routing-panel label{display:block;font-size:11px;color:var(--muted);margin:14px 0 7px}.routing-panel select{width:100%;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);padding:8px;font:inherit;font-size:11px;color:var(--ink)}.routing-panel .button{font-size:11px;width:100%;margin-top:12px}.routing-panel .text-button{display:block;font-size:11px;margin-top:10px;color:var(--accent-ink);border:0;background:transparent;padding:0;line-height:1.6}.routing-panel .field-help{font-size:11px;line-height:1.8;color:var(--muted)}.routing-error{font-size:11px;line-height:1.7;padding:10px;border-radius:7px;color:var(--error-ink);background:var(--error-bg)}.assignment-entry{font-size:10px;line-height:1.7;padding:12px 0;border-bottom:1px solid var(--line)}.assignment-entry strong{font-size:10px}.assignment-entry p{margin:6px 0;overflow-wrap:anywhere}.assignment-entry time{color:var(--muted)}
+.routing-panel{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}.routing-panel h3{font-size:13px;margin:0 0 12px}.routing-panel label{display:block;font-size:11px;color:var(--muted);margin:14px 0 7px}.routing-panel select,.routing-panel input{width:100%;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);padding:8px;font:inherit;font-size:11px;color:var(--ink)}.routing-panel .button{font-size:11px;width:100%;margin-top:12px}.routing-panel .text-button{display:block;font-size:11px;margin-top:10px;color:var(--accent-ink);border:0;background:transparent;padding:0;line-height:1.6}.routing-panel .field-help{font-size:11px;line-height:1.8;color:var(--muted)}.routing-error{font-size:11px;line-height:1.7;padding:10px;border-radius:7px;color:var(--error-ink);background:var(--error-bg)}.assignment-entry{font-size:10px;line-height:1.7;padding:12px 0;border-bottom:1px solid var(--line)}.assignment-entry strong{font-size:10px}.assignment-entry p{margin:6px 0;overflow-wrap:anywhere}.assignment-entry time{color:var(--muted)}
 
 .customer-panel>header{justify-content:space-between;gap:12px}.customer-backdrop{display:none}
 .customer-panel .case-retention { margin: 0; padding-block: 20px; scroll-margin-block-start: 100px; }

@@ -17,6 +17,10 @@ route.post('/password/forgot', 'Actions/Password/SendPasswordResetEmailAction').
 route.post('/password/verify-token', 'Actions/Password/VerifyResetTokenAction').rateLimit(10, 'minute')
 route.post('/password/reset', 'Actions/Password/PasswordResetAction').rateLimit(5, 'minute')
 route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth')
+// Dashboard appearance (#127): a plain form POST from workspace settings that
+// stores a cookie and redirects back. No session needed; SaveThemeAction checks
+// the request came from one of our own pages instead of a CSRF token.
+route.post('/theme', 'Actions/Account/SaveThemeAction').skipCsrf().rateLimit(30, 'minute')
 route.get('/support/site-messenger', 'Actions/Support/SiteMessengerConfigAction').rateLimit(60, 'minute')
 
 route.get('/support/me', supportAction('me', 'GET')).middleware('auth')

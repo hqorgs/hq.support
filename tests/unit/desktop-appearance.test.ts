@@ -12,11 +12,13 @@ import {
   paletteFor,
   selectedLook,
   selectedTheme,
+  selectAppearanceMode,
   selectTheme,
   themeMessageType,
   themeOptions,
   themeSwatches,
 } from '../../resources/native/desktop/appearance'
+import { useMobileTheme } from '../../resources/native/mobile-theme'
 
 /**
  * The Craft host as appearance.ts reaches it (desktop-sync reads
@@ -205,5 +207,45 @@ describe('legible in every theme (#127)', () => {
       }
     }
     expect(misses).toEqual([])
+  })
+})
+
+describe('phone tabs (#127)', () => {
+  afterEach(() => { delete (globalThis as Record<string, unknown>).craft })
+
+  it('repaints a tab when it comes back into view after another tab saved a theme', () => {
+    const { store } = stubHost()
+    let appear: (() => unknown) | undefined
+    let stopped = false
+    ;(globalThis as Record<string, any>).craft.navigation = {
+      onAppear: (listener: () => unknown) => {
+        appear = listener
+        return () => { stopped = true }
+      },
+    }
+    const inbox = useMobileTheme()
+    const stop = inbox.follow()
+    expect(inbox.look().appearanceMode).toBe('system')
+
+    // The Settings tab is another bundle: it writes the shared storage, and no
+    // in-process listener of this tab hears it. selectAppearanceMode and
+    // selectTheme save without telling this bundle's listeners.
+    selectAppearanceMode('dark')
+    selectTheme('dark', 'abyssal-trench')
+    expect(store).not.toEqual({})
+
+    expect(inbox.look().appearanceMode).toBe('system')
+    appear?.()
+    expect(inbox.look().appearanceMode).toBe('dark')
+    expect(inbox.scheme()).toBe('dark')
+    expect(inbox.look().dark).toBe('abyssal-trench')
+    stop()
+    expect(stopped).toBe(true)
+  })
+
+  it('follows without a navigation host', () => {
+    stubHost()
+    const stop = useMobileTheme().follow()
+    expect(() => stop()).not.toThrow()
   })
 })

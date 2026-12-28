@@ -177,6 +177,7 @@ onMount(() => {
             <text class="text-sm" :style="ui().secondary">Inbox zero. No matching conversations.</text>
           </view>
         @else
+          <view>
           @foreach(filteredConversations() as conv)
             <view class="px-4 py-3 border-b" :style="selectedId() === conv.id ? { ...ui().line, ...ui().selected } : ui().line">
               <a class="flex-row items-center justify-between min-h-[44px]" accessibilityRole="button" :accessibilityLabel="conversationLabel(conv)" :accessibilityState="{ expanded: selectedId() === conv.id }" @click="selectedId.set(selectedId() === conv.id ? '' : conv.id)">
@@ -194,7 +195,7 @@ onMount(() => {
               @if(selectedId() === conv.id)
                 <view class="mt-2.5 pt-2.5 border-t gap-2" :style="ui().line">
                   <text class="text-xs" :style="ui().text" :text="conv.preview || 'No preview available.'"></text>
-                  <text-input class="px-3 py-2.5 text-sm border rounded-lg" :style="ui().field" placeholder="Quick reply..." accessibilityLabel="Reply to customer" :value="replyText()" @change="replyText.set(readEventText($event))"></text-input>
+                  <text-input class="px-3 py-2.5 text-sm border rounded-lg" :style="ui().field" placeholder="Quick reply..." accessibilityLabel="Reply to customer" :value="replyText()" @input="replyText.set(readEventText($event))"></text-input>
                   <a class="self-end items-center justify-center min-h-[44px] px-4 rounded-lg" :style="replyText().trim() && !sending() ? ui().primary : ui().chip" accessibilityRole="button" :accessibilityState="{ disabled: !replyText().trim() || sending() }" @click="quickReply(conv.id)">
                     <text class="text-xs font-semibold" :style="replyText().trim() && !sending() ? ui().onPrimary : ui().secondary" :text="sending() ? 'Sending...' : 'Send Reply'"></text>
                   </a>
@@ -202,6 +203,7 @@ onMount(() => {
               @endif
             </view>
           @endforeach
+          </view>
         @endif
       </view>
     @endif

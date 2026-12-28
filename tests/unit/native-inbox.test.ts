@@ -1,4 +1,5 @@
 import type { SupportConversation } from '../../resources/native/support-client'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'bun:test'
 import { conversationLabel, filterConversations } from '../../resources/native/inbox-filters'
 import { normalizeConversation } from '../../resources/native/support-client'
@@ -59,5 +60,31 @@ describe('native inbox filters (#127)', () => {
   it('announces unread state to screen readers, not only with a dot', () => {
     expect(conversationLabel(inbox[0]!)).toBe('2 unread, Refund request, from Ada, open')
     expect(conversationLabel(inbox[3]!)).toBe('Invoice copy, from Ada, resolved')
+  })
+})
+
+describe('native text fields (#127)', () => {
+  // stx maps @change to onValueChange, which a native text field never sends:
+  // typing only reaches the screen through @input (onChangeText).
+  it('binds every phone text field with @input', () => {
+    for (const screen of ['Inbox', 'Settings']) {
+      const source = readFileSync(`resources/native/mobile/${screen}.stx`, 'utf8')
+      const fields = source.match(/<text-input\b[^>]*>/g) ?? []
+      expect(fields.length).toBeGreaterThan(0)
+      for (const field of fields) {
+        expect(field).toContain('@input=')
+        expect(field).not.toContain('@change=')
+      }
+    }
+  })
+
+  it('keeps the connect fields verbatim', () => {
+    const source = readFileSync('resources/native/mobile/Settings.stx', 'utf8')
+    const field = (label: string) => source.match(new RegExp(`<text-input\\b[^>]*accessibilityLabel="${label}"[^>]*>`))?.[0] ?? ''
+    expect(field('HQ.support URL')).toContain('type="url"')
+    for (const label of ['Project slug', 'API key']) {
+      expect(field(label)).toContain('autoCapitalize="none"')
+      expect(field(label)).toContain('autoCorrect="off"')
+    }
   })
 })

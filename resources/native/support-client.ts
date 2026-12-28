@@ -33,6 +33,10 @@ export interface SupportConversation {
   priority: string
   updatedAt: string
   preview: string
+  /** Customer messages the agent has not read yet. */
+  unreadCount: number
+  /** Present only when the workspace routes conversations to people. */
+  assigneeId: string
 }
 
 export interface SupportUsageMeter {
@@ -294,6 +298,8 @@ export function normalizeConversation(raw: Record<string, unknown>): SupportConv
     priority: String(raw.priority ?? 'normal').toLowerCase(),
     updatedAt: String(raw.updated_at ?? raw.updatedAt ?? raw.created_at ?? ''),
     preview: String(raw.last_message_preview ?? raw.preview ?? raw.body ?? ''),
+    unreadCount: Math.max(0, Number(raw.unread_count ?? raw.unreadCount ?? 0) || 0),
+    assigneeId: raw.assignee_id == null || raw.assignee_id === '' || raw.assignee_id === '0' || raw.assignee_id === 'null' ? '' : String(raw.assignee_id),
   }
 }
 

@@ -57,9 +57,11 @@ import {
   sidebarIconModeOptions,
   themeOptions,
   themeSwatches,
+  activeScheme,
+  themeMessageType,
 } from './appearance'
 
-const scheme = state(desktopScheme())
+const systemScheme = state(desktopScheme())
 const lightThemeId = state(selectedTheme('light'))
 const darkThemeId = state(selectedTheme('dark'))
 const lightThemes = themeOptions('light')
@@ -69,6 +71,8 @@ const iconModeOptions = sidebarIconModeOptions
 const lightSwatches = themeSwatches('light')
 const darkSwatches = themeSwatches('dark')
 const appearanceMode = state(selectedAppearanceMode())
+// A Light or Dark pin applies to this window too, not only to the main one.
+const scheme = derived(() => activeScheme(appearanceMode(), systemScheme()))
 const extendedPalette = state(selectedExtendedPalette())
 const shortcutHintMode = state(selectedShortcutHintMode())
 const tintWindow = state(selectedTintWindow())
@@ -355,7 +359,7 @@ onMount(() => {
   void getLaunchAtLogin().then(val => launchAtLogin.set(val))
   void getDesktopUpdateStatus().then(val => updateStatus.set(val))
   const stopScheme = onDesktopScheme((next) => {
-    scheme.set(next)
+    systemScheme.set(next)
     lightThemeId.set(selectedTheme('light'))
     darkThemeId.set(selectedTheme('dark'))
   })
@@ -363,7 +367,8 @@ onMount(() => {
   const stopMessages = onDesktopMessage((msg) => {
     if (msg.type === 'hq:settings-pane' && typeof msg.pane === 'string' && msg.pane)
       currentPane.set(msg.pane)
-    if (msg.type === 'hqsupport:theme') {
+    if (msg.type === themeMessageType) {
+      appearanceMode.set(selectedAppearanceMode())
       lightThemeId.set(selectedTheme('light'))
       darkThemeId.set(selectedTheme('dark'))
     }
@@ -671,7 +676,7 @@ onMount(() => {
 
     <SettingsGroup header="Keyboard Shortcuts">
       <SettingsRow label="Switch sections" description="Jump directly between Overview, Inbox, Channels, and Quotas." setting="shortcut-sections" keywords="keyboard shortcut cmd">
-        <Text class="text-[12px] font-semibold" :style="theme().secondary" :text="'⌘1 – ⌘4'" />
+        <Text class="text-[12px] font-semibold" :style="theme().secondary" :text="'⌘1 to ⌘4'" />
       </SettingsRow>
       <SettingsRow label="Quick workspace switcher" description="Open the searchable workspace switcher in the top-left sidebar." setting="shortcut-switcher" keywords="keyboard shortcut switch workspace">
         <Text class="text-[12px] font-semibold" :style="theme().secondary" :text="'⌘K'" />
@@ -748,7 +753,7 @@ onMount(() => {
   </SettingsPane>
 
   <SettingsPane id="themes" title="Themes" keywords="themes palette colors light dark swatch rex">
-    <SettingsGroup :header="scheme() === 'light' ? 'Light Mode — Active' : 'Light Mode'" footer="Choose any of the 14 Rex light palettes. HQ.support opens with Coastal Linen.">
+    <SettingsGroup :header="scheme() === 'light' ? 'Light Mode (Active)' : 'Light Mode'" footer="Choose any of the 14 Rex light palettes. HQ.support opens with Coastal Linen.">
       <View class="flex-col gap-[10px] p-[12px]">
         <ScrollView horizontal class="pb-[4px]">
           <View class="flex-row gap-[10px] items-start">
@@ -796,7 +801,7 @@ onMount(() => {
       </SettingsRow>
     </SettingsGroup>
 
-    <SettingsGroup :header="scheme() === 'dark' ? 'Dark Mode — Active' : 'Dark Mode'" footer="Choose any of the 27 Rex dark palettes. HQ.support opens with Petrol Lagoon.">
+    <SettingsGroup :header="scheme() === 'dark' ? 'Dark Mode (Active)' : 'Dark Mode'" footer="Choose any of the 27 Rex dark palettes. HQ.support opens with Petrol Lagoon.">
       <View class="flex-col gap-[10px] p-[12px]">
         <ScrollView horizontal class="pb-[4px]">
           <View class="flex-row gap-[10px] items-start">

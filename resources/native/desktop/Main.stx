@@ -33,9 +33,14 @@ import {
   setNativeAppMenus,
   sourceLabel,
 } from '../desktop-sync'
-import { desktopTheme, selectedSidebarIconMode, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconFrameStyle, sidebarIconScreenStyle } from './appearance'
+import type { AssignmentFilter } from '../inbox-filters'
+import { ASSIGNMENT_FILTERS, conversationLabel, filterConversations } from '../inbox-filters'
+import { activeScheme, desktopTheme, selectedAppearanceMode, selectedSidebarIconMode, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconFrameStyle, sidebarIconScreenStyle, themeMessageType } from './appearance'
 
-const scheme = state(desktopScheme())
+const systemScheme = state(desktopScheme())
+const appearanceMode = state(selectedAppearanceMode())
+// A Light or Dark pin from Settings wins over the system appearance.
+const scheme = derived(() => activeScheme(appearanceMode(), systemScheme()))
 const commandHeld = state(false)
 const lightThemeId = state(selectedTheme('light'))
 const darkThemeId = state(selectedTheme('dark'))
@@ -47,28 +52,7 @@ const theme = derived(() => {
 
 type Section = 'overview' | 'inbox' | 'channels' | 'quotas' | 'settings'
 
-interface SectionTheme {
-  canvasFrom: string
-  canvasVia: string
-  canvasTo: string
-  accent: string
-  badgeText: string
-}
-
-const SECTION_THEMES: Record<Section, SectionTheme> = {
-  overview: { canvasFrom: '#0f766e', canvasVia: '#0d4a46', canvasTo: '#042321', accent: '#0d9488', badgeText: '#0d4a46' },
-  inbox: { canvasFrom: '#1d4ed8', canvasVia: '#1e3a8a', canvasTo: '#0c1a4b', accent: '#2563eb', badgeText: '#1e3a8a' },
-  channels: { canvasFrom: '#6d28d9', canvasVia: '#4c1d95', canvasTo: '#220d4a', accent: '#7c3aed', badgeText: '#4c1d95' },
-  quotas: { canvasFrom: '#b45309', canvasVia: '#78350f', canvasTo: '#381706', accent: '#d97706', badgeText: '#78350f' },
-  settings: { canvasFrom: '#be123c', canvasVia: '#881337', canvasTo: '#3b0718', accent: '#e11d48', badgeText: '#881337' },
-}
-
 const activeSection = state<Section>('overview')
-const activeTheme = derived(() => SECTION_THEMES[activeSection()])
-const rootCanvasStyle = derived(() => {
-  const t = activeTheme()
-  return `gradient-direction: to-br; gradient-from: ${t.canvasFrom}; gradient-via: ${t.canvasVia}; gradient-to: ${t.canvasTo}`
-})
 const profile = state<SupportProfile | null>(activeProfile())
 const profiles = state<SupportProfile[]>(loadProfiles().profiles)
 const loading = state(false)
@@ -79,6 +63,8 @@ const usage = state<SupportUsageMeter[]>([])
 const counts = state({ total: 0, open: 0, pending: 0, closed: 0 })
 
 const statusFilter = state<'open' | 'pending' | 'closed' | 'all'>('open')
+const assignmentFilter = state<AssignmentFilter>('anyone')
+const unreadOnly = state(false)
 const searchQuery = state('')
 const selectedConv = state<SupportConversation | null>(null)
 const replyText = state('')
@@ -139,21 +125,14 @@ const inboxLabel = derived(() => {
   return 'ACTIVE QUEUE'
 })
 
-const filteredConversations = derived(() => {
-  const f = statusFilter()
-  const q = searchQuery().trim().toLowerCase()
-  return conversations().filter((c) => {
-    if (f === 'open' && c.status !== 'open')
-      return false
-    if (f === 'pending' && c.status !== 'pending' && c.status !== 'snoozed')
-      return false
-    if (f === 'closed' && c.status !== 'closed' && c.status !== 'resolved')
-      return false
-    if (q && !`${c.subject} ${c.customerName} ${c.customerEmail} ${c.preview}`.toLowerCase().includes(q))
-      return false
-    return true
-  })
-})
+const filteredConversations = derived(() => filterConversations(conversations(), {
+  status: statusFilter(),
+  assignment: assignmentFilter(),
+  unreadOnly: unreadOnly(),
+  query: searchQuery(),
+}))
+const unreadTotal = derived(() => conversations().filter(c => c.unreadCount > 0).length)
+const canSendReply = derived(() => Boolean(selectedConv()) && replyText().trim().length > 0 && !sendingReply())
 
 const channelStats = derived(() => {
   const map = new Map<string, { name: string, count: number }>()
@@ -234,10 +213,21 @@ async function refresh(): Promise<void> {
   }
 }
 
+/** Moves the selection up or down the visible list, for Cmd+Up and Cmd+Down. */
+function selectRelativeConversation(step: number): void {
+  const list = filteredConversations()
+  if (list.length === 0)
+    return
+  const at = list.findIndex(c => c.id === selectedConv()?.id)
+  const next = at < 0 ? (step > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + step))
+  selectedConv.set(list[next] ?? null)
+  replyNotice.set('')
+}
+
 async function submitReply(): Promise<void> {
   const current = profile()
   const conv = selectedConv()
-  if (!current || !conv)
+  if (!current || !conv || !canSendReply())
     return
   sendingReply.set(true)
   replyNotice.set('')
@@ -425,6 +415,10 @@ onMount(() => {
         { id: 'nav-channels', label: 'Channels', shortcut: 'cmd+3', icon: 'bubble.left.and.bubble.right.fill' },
         { id: 'nav-quotas', label: 'Quotas', shortcut: 'cmd+4', icon: 'gauge.with.dots.needle.67percent' },
         { separator: true },
+        { id: 'prev-conversation', label: 'Previous Conversation', shortcut: 'cmd+up', icon: 'chevron.up' },
+        { id: 'next-conversation', label: 'Next Conversation', shortcut: 'cmd+down', icon: 'chevron.down' },
+        { id: 'send-reply', label: 'Send Reply', shortcut: 'cmd+return', icon: 'paperplane.fill' },
+        { separator: true },
         { id: 'switcher', label: 'Switch Workspace…', shortcut: 'cmd+k', icon: 'tray.2.fill' },
         { id: 'refresh', label: 'Refresh Data', shortcut: 'cmd+r', icon: 'arrow.clockwise' },
         { id: 'open-web', label: 'Open Web Dashboard', shortcut: 'cmd+shift+o', icon: 'safari' },
@@ -462,15 +456,23 @@ onMount(() => {
       switcherOpen.set(false)
       activeSection.set('quotas')
     }
+    else if (id === 'prev-conversation' || id === 'next-conversation') {
+      switcherOpen.set(false)
+      activeSection.set('inbox')
+      selectRelativeConversation(id === 'next-conversation' ? 1 : -1)
+    }
+    else if (id === 'send-reply')
+      void submitReply()
   })
   const stopModifiers = onDesktopCommandKey(held => commandHeld.set(held))
   const stopScheme = onDesktopScheme((next) => {
-    scheme.set(next)
+    systemScheme.set(next)
     lightThemeId.set(selectedTheme('light'))
     darkThemeId.set(selectedTheme('dark'))
   })
   const stopMessages = onDesktopMessage((msg) => {
-    if (msg.type === 'hqsupport:theme') {
+    if (msg.type === themeMessageType) {
+      appearanceMode.set(selectedAppearanceMode())
       lightThemeId.set(selectedTheme('light'))
       darkThemeId.set(selectedTheme('dark'))
       iconMode.set(selectedSidebarIconMode())
@@ -969,7 +971,7 @@ onMount(() => {
       <View class="flex-row items-center gap-[8px]">
         <Text :if="fetchedAt()" class="text-[11px]" :style="theme().secondary" :text="'Synced ' + fetchedAt()" />
         <Pressable :if="profile()" class="flex-row items-center justify-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" :style="theme().line" @click="refresh()">
-          <Icon symbol="arrow.clockwise" class="w-[12px] h-[12px]" :style="'color: ' + activeTheme().accent" />
+          <Icon symbol="arrow.clockwise" class="w-[12px] h-[12px]" :style="theme().link" />
           <Text class="text-[12px] font-medium text-center" :style="theme().text" :text="loading() ? 'Syncing...' : 'Refresh'" />
         </Pressable>
         <Pressable class="flex-row items-center justify-center gap-[6px] h-[28px] px-[12px] rounded-[8px] border" :style="theme().line" @click="openExternalUrl(profile()?.url || DEFAULT_SUPPORT_URL)">
@@ -979,7 +981,7 @@ onMount(() => {
       </View>
     </View>
 
-    <!-- INBOX SECTION (Royal Blue Accent — Master-Detail + Reply Composer) -->
+    <!-- INBOX SECTION: list, conversation detail and reply composer -->
     <View :if="activeSection() === 'inbox'" class="flex-1 flex-col min-h-0">
       <View class="px-[20px] py-[12px] flex-row items-center justify-between gap-[12px] border-b shrink-0" :style="theme().line">
         <View class="flex-row items-center gap-[6px]">
@@ -996,35 +998,66 @@ onMount(() => {
             <Text class="text-[12px] font-semibold text-center" :style="statusFilter() === 'all' ? theme().onPrimary : theme().text" :text="'All'" />
           </Pressable>
         </View>
-        <View class="flex-row items-center gap-[6px] w-[256px] h-[30px] px-[10px] rounded-[8px] border" :style="theme().card">
+        <View class="flex-row items-center gap-[6px] w-[256px] h-[30px] px-[10px] rounded-[8px] border" :style="theme().field">
           <Icon symbol="magnifyingglass" class="w-[12px] h-[12px]" :style="theme().secondary" />
-          <TextInput class="flex-1 h-[20px] text-[12px]" :bordered="false" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
-          <Pressable :if="searchQuery().length > 0" class="w-[16px] h-[16px] rounded-full items-center justify-center" style="background-color: #80808028" @click="searchQuery.set('')">
+          <TextInput testID="inbox-search" accessibilityLabel="Search conversations" class="flex-1 h-[20px] text-[12px]" :style="theme().text" :bordered="false" placeholder="Search customer or subject..." :value="searchQuery()" @input="searchQuery.set(readEventText($event))" />
+          <Pressable :if="searchQuery().length > 0" accessibilityLabel="Clear search" class="w-[16px] h-[16px] rounded-full items-center justify-center" :style="theme().button" @click="searchQuery.set('')">
             <Icon symbol="xmark" class="w-[8px] h-[8px]" :style="theme().secondary" />
           </Pressable>
         </View>
+      </View>
+
+      <View class="px-[20px] py-[8px] flex-row items-center justify-between gap-[12px] border-b shrink-0" :style="theme().line">
+        <View class="flex-row items-center gap-[4px]" accessibilityLabel="Assignment">
+          <Pressable
+            :for="opt in ASSIGNMENT_FILTERS"
+            :key="opt.value"
+            :testID="'assignment-' + opt.value"
+            :accessibilityLabel="'Show ' + opt.label.toLowerCase() + ' conversations'"
+            class="px-[10px] h-[24px] rounded-[6px] items-center justify-center"
+            :style="assignmentFilter() === opt.value ? theme().selection : theme().plain"
+            @click="assignmentFilter.set(opt.value)"
+          >
+            <Text class="text-[11px] font-medium text-center" :style="assignmentFilter() === opt.value ? theme().text : theme().secondary" :text="opt.label" />
+          </Pressable>
+        </View>
+        <Pressable
+          testID="unread-only"
+          :accessibilityLabel="unreadOnly() ? 'Show all conversations' : 'Show unread conversations only'"
+          class="flex-row items-center gap-[6px] px-[10px] h-[24px] rounded-[6px]"
+          :style="unreadOnly() ? theme().selection : theme().plain"
+          @click="unreadOnly.set(!unreadOnly())"
+        >
+          <View class="w-[7px] h-[7px] rounded-full" :style="unreadTotal() > 0 ? { backgroundColor: theme().accentSolid } : theme().dotMuted" />
+          <Text class="text-[11px] font-medium" :style="unreadOnly() ? theme().text : theme().secondary" :text="'Unread (' + formatCount(unreadTotal()) + ')'" />
+        </Pressable>
       </View>
 
       <View class="flex-1 flex-row min-h-0">
         <ScrollView class="flex-1">
           <View class="flex-col p-[12px] gap-[4px]">
             <View :if="filteredConversations().length === 0" class="items-center justify-center py-[48px] gap-[6px]">
-              <Icon symbol="tray.full.fill" class="w-[28px] h-[28px]" style="color: #2563eb" />
+              <Icon symbol="tray.full.fill" class="w-[28px] h-[28px]" :style="theme().link" />
               <Text class="text-[14px] font-semibold text-center" :style="theme().text" :text="profile() ? 'Inbox zero for this filter' : 'Connect HQ.support in Settings'" />
             </View>
             <Pressable
               :for="conv in filteredConversations()"
               :key="conv.id"
-              class="flex-row items-center justify-between px-[12px] py-[10px] rounded-[10px]"
-              :style="selectedConv()?.id === conv.id ? 'background-color: #2563eb1c' : 'background-color: transparent'"
+              :testID="'conversation-' + conv.id"
+              :accessibilityLabel="conversationLabel(conv)"
+              class="flex-row items-center justify-between gap-[8px] px-[12px] py-[10px] rounded-[10px]"
+              :style="selectedConv()?.id === conv.id ? theme().selection : theme().plain"
               @click="selectedConv.set(conv); replyNotice.set('')"
             >
+              <View class="w-[8px] items-center justify-center shrink-0">
+                <View :if="conv.unreadCount > 0" class="w-[7px] h-[7px] rounded-full" :style="{ backgroundColor: theme().accentSolid }" />
+              </View>
               <View class="flex-col flex-1 min-w-0 pr-[12px] gap-[2px]">
-                <Text class="text-[13px] font-semibold" :style="theme().text" :numberOfLines="1" :text="conv.subject" />
+                <Text class="text-[13px]" :class="conv.unreadCount > 0 ? 'font-bold' : 'font-medium'" :style="theme().text" :numberOfLines="1" :text="conv.subject" />
                 <Text class="text-[11px]" :style="theme().secondary" :numberOfLines="1" :text="conv.customerName + (conv.preview ? (' · ' + conv.preview) : '')" />
               </View>
               <View class="flex-col items-end shrink-0 gap-[2px]">
-                <Text class="text-[11px] font-semibold" style="color: #2563eb" :text="conv.channel" />
+                <Text class="text-[11px] font-semibold" :style="theme().link" :text="conv.channel" />
                 <Text class="text-[10px]" :style="theme().secondary" :text="formatRelativeTime(conv.updatedAt)" />
               </View>
             </Pressable>
@@ -1043,8 +1076,8 @@ onMount(() => {
             <View class="flex-col gap-[14px] p-[18px]">
               <View class="flex-row items-center justify-between">
                 <View class="flex-row items-center gap-[6px]">
-                  <View class="h-[22px] px-[9px] rounded-full items-center justify-center" style="background-color: #2563eb1e">
-                    <Text class="text-[11px] font-bold text-center" style="color: #2563eb" :text="selStatus()" />
+                  <View class="h-[22px] px-[9px] rounded-full items-center justify-center" :style="theme().tint">
+                    <Text class="text-[11px] font-bold text-center" :style="theme().link" :text="selStatus()" />
                   </View>
                   <View class="h-[22px] px-[9px] rounded-full items-center justify-center" :style="{ backgroundColor: theme().terminalBackground }">
                     <Text class="text-[11px] font-medium text-center" :style="theme().secondary" :text="selChannel() + ' · ' + selPriority()" />
@@ -1066,11 +1099,12 @@ onMount(() => {
 
               <View class="flex-col gap-[8px] pt-[6px] border-t" :style="theme().line">
                 <Text class="text-[11px] font-semibold" :style="theme().secondary" :text="'SEND REPLY'" />
-                <TextInput class="h-[72px] p-[10px] rounded-[10px] border text-[13px]" :style="theme().field" placeholder="Write your reply to this customer..." :value="replyText()" @input="replyText.set(readEventText($event))" />
-                <View class="flex-row items-center justify-between">
-                  <Text class="text-[11px]" style="color: #2563eb" :text="replyNotice()" />
-                  <Pressable class="h-[32px] px-[16px] rounded-full items-center justify-center" style="background-color: #2563eb" @click="submitReply()">
-                    <Text class="text-[12px] font-semibold text-center" style="color: #ffffff" :text="sendingReply() ? 'Sending...' : 'Send Reply'" />
+                <TextInput testID="reply-composer" accessibilityLabel="Reply to customer" class="h-[72px] p-[10px] rounded-[10px] border text-[13px]" :style="theme().field" placeholder="Write your reply to this customer..." :value="replyText()" @input="replyText.set(readEventText($event))" />
+                <View class="flex-row items-center justify-between gap-[8px]">
+                  <Text class="flex-1 text-[11px]" :style="replyNotice() === 'Reply sent.' ? theme().good : theme().alert" :text="replyNotice()" />
+                  <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘↩'" />
+                  <Pressable testID="send-reply" accessibilityLabel="Send reply" class="h-[32px] px-[16px] rounded-full items-center justify-center" :style="canSendReply() ? theme().primary : theme().button" @click="submitReply()">
+                    <Text class="text-[12px] font-semibold text-center" :style="canSendReply() ? theme().onPrimary : theme().secondary" :text="sendingReply() ? 'Sending...' : 'Send Reply'" />
                   </Pressable>
                 </View>
               </View>
@@ -1080,7 +1114,7 @@ onMount(() => {
       </View>
     </View>
 
-    <!-- CHANNELS SECTION (Royal Violet Accent) -->
+    <!-- CHANNELS SECTION -->
     <ScrollView :if="activeSection() === 'channels'" class="flex-1">
       <View class="flex-col gap-[14px] p-[24px]">
         <View class="flex-col gap-[10px] p-[18px] rounded-[12px] border" :style="theme().card">
@@ -1089,17 +1123,17 @@ onMount(() => {
           <View :for="row in channelStats()" :key="row.name" class="flex-col gap-[5px] py-[6px]">
             <View class="flex-row items-center justify-between">
               <Text class="text-[13px] font-semibold" :style="theme().text" :text="row.name" />
-              <Text class="text-[12px] font-semibold" style="color: #7c3aed" :text="formatCount(row.count) + ' conversations'" />
+              <Text class="text-[12px] font-semibold" :style="theme().link" :text="formatCount(row.count) + ' conversations'" />
             </View>
             <View class="h-[6px] rounded-full overflow-hidden" :style="{ backgroundColor: theme().terminalBackground }">
-              <View class="h-[6px] rounded-full" :style="'background-color: #7c3aed; width: ' + row.pct + '%'" />
+              <View class="h-[6px] rounded-full" :style="{ backgroundColor: theme().accentSolid, width: row.pct + '%' }" />
             </View>
           </View>
         </View>
       </View>
     </ScrollView>
 
-    <!-- QUOTAS SECTION (Warm Amber Accent) -->
+    <!-- QUOTAS SECTION -->
     <ScrollView :if="activeSection() === 'quotas'" class="flex-1">
       <View class="flex-col gap-[16px] p-[24px]">
         <!-- Workspace Telemetry Summary Strip -->
@@ -1111,14 +1145,14 @@ onMount(() => {
           </View>
           <View class="flex-1 flex-col gap-[4px] p-[16px] rounded-[12px] border" :style="theme().card">
             <Text class="text-[10px] font-bold tracking-wider" :style="theme().secondary" :text="'INBOX VOLUME'" />
-            <Text class="text-[16px] font-bold" style="color: #d97706" :text="formatCount(counts().total) + (counts().total === 1 ? ' thread' : ' threads')" />
+            <Text class="text-[16px] font-bold" :style="theme().text" :text="formatCount(counts().total) + (counts().total === 1 ? ' thread' : ' threads')" />
             <Text class="text-[11px]" :style="theme().secondary" :text="formatCount(counts().open) + ' open · ' + formatCount(counts().pending) + ' pending · ' + formatCount(counts().closed) + ' closed'" />
           </View>
           <View class="flex-1 flex-col gap-[4px] p-[16px] rounded-[12px] border" :style="theme().card">
             <View class="flex-row items-center justify-between">
               <Text class="text-[10px] font-bold tracking-wider" :style="theme().secondary" :text="'SYNC SCHEDULE'" />
               <Pressable @click="openSettings('general')">
-                <Text class="text-[11px] font-semibold" style="color: #d97706" :text="'Configure'" />
+                <Text class="text-[11px] font-semibold" :style="theme().link" :text="'Configure'" />
               </Pressable>
             </View>
             <Text class="text-[16px] font-bold" :style="theme().text" :text="refreshIntervalLabel()" />
@@ -1132,10 +1166,10 @@ onMount(() => {
           <View :for="m in usage()" :key="m.label" class="flex-col gap-[6px] py-[8px] border-t" :style="theme().line">
             <View class="flex-row items-center justify-between">
               <Text class="text-[13px] font-semibold" :style="theme().text" :text="m.label" />
-              <Text class="text-[12px] font-semibold" style="color: #d97706" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)" />
+              <Text class="text-[12px] font-semibold" :style="theme().link" :text="m.limit !== null ? (formatCount(m.used) + ' / ' + formatCount(m.limit)) : formatCount(m.used)" />
             </View>
             <View class="h-[7px] rounded-full overflow-hidden" :style="{ backgroundColor: theme().terminalBackground }">
-              <View class="h-[7px] rounded-full" :style="'background-color: #d97706; width: ' + (m.limit ? Math.min(100, Math.max(4, Math.round((m.used / m.limit) * 100))) : 20) + '%'" />
+              <View class="h-[7px] rounded-full" :style="{ backgroundColor: theme().accentSolid, width: (m.limit ? Math.min(100, Math.max(4, Math.round((m.used / m.limit) * 100))) : 20) + '%' }" />
             </View>
           </View>
         </View>
@@ -1150,9 +1184,9 @@ onMount(() => {
             <Text class="text-[14px] font-semibold" :style="theme().text" :text="'Browser Sign-In'" />
             <Text class="text-[12px]" :style="theme().secondary" :text="'Approve HQ.support Desktop in your browser with one click, no keys to copy.'" />
           </View>
-          <Pressable class="flex-row items-center gap-[6px] h-[34px] px-[16px] rounded-full" style="background-color: #0d9488" @click="beginConnect()">
-            <Icon symbol="safari.fill" class="w-[13px] h-[13px]" style="color: #ffffff" />
-            <Text class="text-[12px] font-semibold" style="color: #ffffff" :text="connectCode() ? ('Code: ' + connectCode()) : 'Sign In with Browser'" />
+          <Pressable class="flex-row items-center gap-[6px] h-[34px] px-[16px] rounded-full" :style="theme().primary" @click="beginConnect()">
+            <Icon symbol="safari.fill" class="w-[13px] h-[13px]" :style="theme().onPrimary" />
+            <Text class="text-[12px] font-semibold" :style="theme().onPrimary" :text="connectCode() ? ('Code: ' + connectCode()) : 'Sign In with Browser'" />
           </Pressable>
         </View>
 
@@ -1161,27 +1195,27 @@ onMount(() => {
           <View class="flex-row gap-[12px]">
             <View class="flex-1 flex-col gap-[4px]">
               <Text class="text-[11px] font-medium" :style="theme().secondary" :text="'Host URL'" />
-              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" placeholder="https://hq.support" :value="formUrl()" @input="formUrl.set(readEventText($event))" />
+              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" :style="theme().field" placeholder="https://hq.support" :value="formUrl()" @input="formUrl.set(readEventText($event))" />
             </View>
             <View class="flex-1 flex-col gap-[4px]">
               <Text class="text-[11px] font-medium" :style="theme().secondary" :text="'Project Slug'" />
-              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" placeholder="default" :value="formProject()" @input="formProject.set(readEventText($event))" />
+              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" :style="theme().field" placeholder="default" :value="formProject()" @input="formProject.set(readEventText($event))" />
             </View>
           </View>
           <View class="flex-row gap-[12px]">
             <View class="flex-1 flex-col gap-[4px]">
               <Text class="text-[11px] font-medium" :style="theme().secondary" :text="'API Key'" />
-              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" placeholder="hqs_..." :value="formKey()" @input="formKey.set(readEventText($event))" />
+              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" :style="theme().field" placeholder="hqs_..." :value="formKey()" @input="formKey.set(readEventText($event))" />
             </View>
             <View class="flex-1 flex-col gap-[4px]">
               <Text class="text-[11px] font-medium" :style="theme().secondary" :text="'Display Label (optional)'" />
-              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" placeholder="Support Desk" :value="formName()" @input="formName.set(readEventText($event))" />
+              <TextInput class="h-[34px] px-[10px] rounded-[8px] text-[13px]" :style="theme().field" placeholder="Support Desk" :value="formName()" @input="formName.set(readEventText($event))" />
             </View>
           </View>
           <View class="flex-row items-center justify-between pt-[6px]">
-            <Text class="text-[12px]" style="color: #0d9488" :text="formNotice()" />
-            <Pressable class="h-[34px] px-[18px] rounded-full items-center justify-center" style="background-color: #0d9488" @click="saveManualKey()">
-              <Text class="text-[12px] font-semibold" style="color: #ffffff" :text="'Save & Connect'" />
+            <Text class="text-[12px]" :style="theme().link" :text="formNotice()" />
+            <Pressable class="h-[34px] px-[18px] rounded-full items-center justify-center" :style="theme().primary" @click="saveManualKey()">
+              <Text class="text-[12px] font-semibold" :style="theme().onPrimary" :text="'Save & Connect'" />
             </Pressable>
           </View>
         </View>
@@ -1192,8 +1226,8 @@ onMount(() => {
             <View class="flex-col gap-[2px]">
               <View class="flex-row items-center gap-[8px]">
                 <Text class="text-[13px] font-semibold" :style="theme().text" :text="item.name" />
-                <View :if="profile()?.id === item.id" class="px-[7px] py-[2px] rounded-full" style="background-color: #0d94881e">
-                  <Text class="text-[10px] font-bold" style="color: #0d9488" :text="'ACTIVE'" />
+                <View :if="profile()?.id === item.id" class="px-[7px] py-[2px] rounded-full" :style="theme().tint">
+                  <Text class="text-[10px] font-bold" :style="theme().link" :text="'ACTIVE'" />
                 </View>
               </View>
               <Text class="text-[11px]" :style="theme().secondary" :text="item.project + ' · ' + maskSupportKey(item.readKey)" />
@@ -1202,8 +1236,8 @@ onMount(() => {
               <Pressable :if="profile()?.id !== item.id" class="px-[12px] h-[28px] rounded-[7px] border items-center justify-center" :style="theme().line" @click="chooseProfile(item.id)">
                 <Text class="text-[12px] font-medium" :style="theme().text" :text="'Switch'" />
               </Pressable>
-              <Pressable class="px-[12px] h-[28px] rounded-[7px] items-center justify-center" style="background-color: #0d948818" @click="disconnectProfile(item.id)">
-                <Text class="text-[12px] font-medium" style="color: #0d9488" :text="'Remove'" />
+              <Pressable class="px-[12px] h-[28px] rounded-[7px] items-center justify-center border" :style="theme().button" @click="disconnectProfile(item.id)">
+                <Text class="text-[12px] font-medium" :style="theme().alert" :text="'Remove'" />
               </Pressable>
             </View>
           </View>

@@ -1,3 +1,4 @@
+import type { MetaApiVersion } from '@stacksjs/chat'
 import type { ChatAttachment } from '@stacksjs/types'
 import type { Row } from './database'
 import { fail, text } from './errors'
@@ -33,6 +34,16 @@ export async function providerRead(url: string, authorization: string, dependenc
   return data
 }
 function value(config: Row, field: string, maximum = 1000) { return text(config[field], field, maximum) }
+/** A chat driver's reported outcome; anything it did not name is unknown. */
+function sendOutcome(reported: unknown): ChannelSendOutcome['outcome'] {
+  return reported === 'accepted' || reported === 'rejected' ? reported : 'unknown'
+}
+/** Meta's Graph API version, such as v21.0. The client refuses any other shape. */
+function metaApiVersion(config: Row): MetaApiVersion {
+  const version = value(config, 'apiVersion', 30)
+  if (!/^v\d+\.\d+$/.test(version)) fail(422, 'invalid_api_version', 'Use a Meta Graph API version such as v21.0.')
+  return version as MetaApiVersion
+}
 async function twilio(config: Row, dependencies: ChannelDependencies) {
   const { TwilioDriver } = await import('@stacksjs/sms')
   return new TwilioDriver({ accountSid: value(config, 'accountSid', 100), authToken: value(config, 'authToken'), from: value(config, 'fromNumber', 100) }, undefined, { fetch: dependencies.fetch, maxRetries: 0 })
@@ -109,7 +120,7 @@ const slackProvider: ChannelProvider = {
     const { slack } = await import('@stacksjs/chat')
     const driver = new slack.SlackDriver({ botToken: String(config.botToken), maxRetries: 0 }, { fetch: dependencies.fetch })
     const result = await driver.send({ to: String(config.channelId), content: String(payload.body), data: { threadTs: thread.remote_key } })
-    return { outcome: result.data?.outcome ?? 'unknown', messageId: result.messageId, error: result.success ? undefined : result.message }
+    return { outcome: sendOutcome(result.data?.outcome), messageId: result.messageId, error: result.success ? undefined : result.message }
   },
 }
 const discordProvider: ChannelProvider = {
@@ -133,21 +144,21 @@ const discordProvider: ChannelProvider = {
       data: { allowedMentions: { parse: [] } },
       attachments: payload.discordAttachments,
     })
-    return { outcome: result.data?.outcome ?? 'unknown', messageId: result.messageId, error: result.success ? undefined : result.message }
+    return { outcome: sendOutcome(result.data?.outcome), messageId: result.messageId, error: result.success ? undefined : result.message }
   },
 }
 const metaProvider: ChannelProvider = {
   async probe(channel, config, dependencies) {
     value(config, 'appSecret'); value(config, 'verifyToken')
     const { MetaMessagingClient } = await import('@stacksjs/chat')
-    const identity = await new MetaMessagingClient({ provider: channel.provider === 'messenger' ? 'messenger' : 'instagram', accountId: value(config, 'accountId', 100), apiVersion: value(config, 'apiVersion', 30), accessToken: value(config, 'accessToken') }, dependencies).identity()
+    const identity = await new MetaMessagingClient({ provider: channel.provider === 'messenger' ? 'messenger' : 'instagram', accountId: value(config, 'accountId', 100), apiVersion: metaApiVersion(config), accessToken: value(config, 'accessToken') }, dependencies).identity()
     return { externalId: identity.id, receipt: `meta-account:${identity.id}` }
   },
   async validate(channel, config, thread) { if (Number(thread.last_inbound_at) <= Date.now() - 86400000) fail(409, 'reply_window_closed', 'The standard Meta reply window has closed.') },
   estimate: () => 0,
   async send(channel, config, thread, payload, callbackUrl, dependencies) {
     const { MetaMessagingClient } = await import('@stacksjs/chat')
-    return await new MetaMessagingClient({ provider: channel.provider === 'messenger' ? 'messenger' : 'instagram', accountId: String(config.accountId), apiVersion: String(config.apiVersion), accessToken: String(config.accessToken) }, dependencies).sendText(String(thread.recipient), String(payload.body))
+    return await new MetaMessagingClient({ provider: channel.provider === 'messenger' ? 'messenger' : 'instagram', accountId: String(config.accountId), apiVersion: metaApiVersion(config), accessToken: String(config.accessToken) }, dependencies).sendText(String(thread.recipient), String(payload.body))
   },
 }
 const nativeTextProviders: Record<string, ChannelProvider> = { sms: twilioProvider, whatsapp: twilioProvider, slack: slackProvider, discord: discordProvider, messenger: metaProvider, instagram: metaProvider }

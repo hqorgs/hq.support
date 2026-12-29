@@ -26,7 +26,7 @@ export function importAction(operation: 'list' | 'upload' | 'status' | 'pause' |
         else if (operation === 'upload') {
           const file = request.files.file, preview = request.get('dryRun')
           if (!(file instanceof File)) fail(422, 'import_file_required', 'Upload one JSON migration bundle in the file field.')
-          if (preview !== undefined && ![true, false, 'true', 'false'].includes(preview)) fail(422, 'invalid_preview_option', 'dryRun must be true or false.')
+          if (preview !== undefined && preview !== true && preview !== false && preview !== 'true' && preview !== 'false') fail(422, 'invalid_preview_option', 'dryRun must be true or false.')
           const dryRun = preview === true || preview === 'true'
           result = dryRun ? await previewIntercomBundle(project, principal, file) : await uploadIntercomBundle(project, principal, file)
           status = dryRun ? 200 : 202

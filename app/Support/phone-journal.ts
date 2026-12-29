@@ -1,18 +1,18 @@
-import type { OperationJournal, OperationOutcome, OperationRecord } from '@stacksjs/telephony'
+import type { OperationClaimResult, OperationJournal, OperationOutcome, OperationRecord } from '@stacksjs/telephony'
 import { insert, one, query, workspaceTransaction } from './database'
 
 /** A durable native SQL claim. Pending/uncertain writes never turn into a fresh attempt. */
 export class SqlPhoneJournal implements OperationJournal {
   constructor(private workspaceId: number, private channelId: number) {}
-  async claim(key: string, fingerprint: string) {
+  async claim(key: string, fingerprint: string): Promise<OperationClaimResult> {
     return await workspaceTransaction(this.workspaceId, async () => {
       const existing = await one('SELECT * FROM support_phone_operations WHERE workspace_id = ? AND key = ?', [this.workspaceId, key])
       if (existing) {
         if (Number(existing.channel_id) !== this.channelId) throw new Error('Operation channel mismatch')
-        return { acquired: false, record: { fingerprint: String(existing.fingerprint), ...JSON.parse(String(existing.outcome)) } as OperationRecord }
+        return { acquired: false as const, record: { fingerprint: String(existing.fingerprint), ...JSON.parse(String(existing.outcome)) } as OperationRecord }
       }
       await insert('support_phone_operations', { workspace_id: this.workspaceId, channel_id: this.channelId, key, fingerprint, state: 'pending', outcome: '{"state":"pending"}' })
-      return { acquired: true, record: { fingerprint, state: 'pending' } as OperationRecord }
+      return { acquired: true as const, record: { fingerprint, state: 'pending' as const } }
     })
   }
   /** Internal reconciliation only after a signed call callback plus exact provider resource lookup. */

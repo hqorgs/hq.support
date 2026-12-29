@@ -402,28 +402,11 @@ export async function fetchSupportDashboard(
   }
 }
 
-export async function sendSupportMessage(
-  profile: SupportProfile,
-  conversationId: string,
-  bodyText: string,
-  fetcher: typeof fetch = globalThis.fetch,
-): Promise<boolean> {
-  const text = bodyText.trim()
-  if (!text)
-    throw new Error('Reply message cannot be empty.')
-  const res = await fetcher(`${profile.url}/api/v1/projects/${encodeURIComponent(profile.project)}/conversations/${encodeURIComponent(conversationId)}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${profile.readKey}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ body: text, role: 'agent' }),
-  })
-  const data = await res.json().catch(() => null) as any
-  if (!res.ok)
-    throw new Error(data?.error?.message || data?.error || `Could not send reply (HTTP ${res.status}).`)
-  return true
+/** Where operators read a thread and reply: native apps only hold a read key. */
+export const READ_ONLY_THREAD_NOTE = 'This app connects with a read-only key, so message text stays on the server. Open the web inbox to read this conversation and reply.'
+
+export function webInboxUrl(profile: Pick<SupportProfile, 'url' | 'project'> | null | undefined): string {
+  return `${normalizeSupportHost(profile?.url)}/app`
 }
 
 export function formatRelativeTime(iso: string | null | undefined): string {

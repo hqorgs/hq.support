@@ -2,7 +2,7 @@ import type { SupportConversation } from '../../resources/native/support-client'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'bun:test'
 import { conversationLabel, filterConversations } from '../../resources/native/inbox-filters'
-import { normalizeConversation } from '../../resources/native/support-client'
+import { normalizeConversation, READ_ONLY_THREAD_NOTE, webInboxUrl } from '../../resources/native/support-client'
 
 function conversation(overrides: Partial<SupportConversation>): SupportConversation {
   return {
@@ -67,14 +67,11 @@ describe('native text fields (#127)', () => {
   // stx maps @change to onValueChange, which a native text field never sends:
   // typing only reaches the screen through @input (onChangeText).
   it('binds every phone text field with @input', () => {
-    for (const screen of ['Inbox', 'Settings']) {
-      const source = readFileSync(`resources/native/mobile/${screen}.stx`, 'utf8')
-      const fields = source.match(/<text-input\b[^>]*>/g) ?? []
-      expect(fields.length).toBeGreaterThan(0)
-      for (const field of fields) {
-        expect(field).toContain('@input=')
-        expect(field).not.toContain('@change=')
-      }
+    const fields = ['Inbox', 'Quotas', 'Settings'].flatMap(screen => readFileSync(`resources/native/mobile/${screen}.stx`, 'utf8').match(/<text-input\b[^>]*>/g) ?? [])
+    expect(fields.length).toBeGreaterThan(0)
+    for (const field of fields) {
+      expect(field).toContain('@input=')
+      expect(field).not.toContain('@change=')
     }
   })
 
@@ -86,5 +83,34 @@ describe('native text fields (#127)', () => {
       expect(field(label)).toContain('autoCapitalize="none"')
       expect(field(label)).toContain('autoCorrect="off"')
     }
+  })
+})
+
+describe('native read-only conversations (#127)', () => {
+  // The native apps hold a project read key. The server keeps message text
+  // from read keys and refuses their replies, so the apps must not offer a
+  // composer that can never send: they point to the web inbox instead.
+  const screens = ['resources/native/desktop/Main.stx', 'resources/native/mobile/Inbox.stx']
+
+  it('opens the web inbox on the profile host', () => {
+    expect(webInboxUrl({ url: 'http://localhost:3340/', project: 'p1' })).toBe('http://localhost:3340/app')
+    expect(webInboxUrl({ url: 'hq.support', project: 'p1' })).toBe('https://hq.support/app')
+    expect(webInboxUrl(null)).toBe('https://hq.support/app')
+  })
+
+  it('offers no reply composer on Mac or phone', () => {
+    for (const path of screens) {
+      const source = readFileSync(path, 'utf8')
+      expect(source).not.toContain('sendSupportMessage')
+      expect(source).not.toMatch(/accessibilityLabel="Reply to customer"/)
+      expect(source).toContain('webInboxUrl(')
+    }
+    expect(readFileSync('resources/native/desktop/Main.stx', 'utf8')).not.toContain('\'send-reply\'')
+  })
+
+  it('explains why a conversation shows no message text', () => {
+    for (const path of screens)
+      expect(readFileSync(path, 'utf8')).toContain('READ_ONLY_THREAD_NOTE')
+    expect(READ_ONLY_THREAD_NOTE).toContain('web inbox')
   })
 })

@@ -12,9 +12,9 @@ import {
   formatCount,
   formatRelativeTime,
   openExternalUrl,
-  readEventText,
-  sendSupportMessage,
+  READ_ONLY_THREAD_NOTE,
   triggerHaptic,
+  webInboxUrl,
 } from '../support-client'
 
 const profile = state<SupportProfile | null>(activeProfile())
@@ -27,8 +27,6 @@ const statusFilter = state<StatusFilter>('open')
 const assignmentFilter = state<AssignmentFilter>('anyone')
 const unreadOnly = state(false)
 const selectedId = state('')
-const replyText = state('')
-const sending = state(false)
 
 const STATUS_CHIPS: ReadonlyArray<{ value: StatusFilter, label: string }> = [
   { value: 'open', label: 'Open' },
@@ -76,27 +74,6 @@ async function refresh(): Promise<void> {
   }
   finally {
     loading.set(false)
-  }
-}
-
-async function quickReply(convId: string): Promise<void> {
-  const current = profile()
-  if (!current || sending() || !replyText().trim())
-    return
-  sending.set(true)
-  try {
-    await sendSupportMessage(current, convId, replyText())
-    replyText.set('')
-    selectedId.set('')
-    triggerHaptic('success')
-    await refresh()
-  }
-  catch (err) {
-    errorText.set(err instanceof Error ? err.message : 'Could not send reply.')
-    triggerHaptic('error')
-  }
-  finally {
-    sending.set(false)
   }
 }
 
@@ -194,10 +171,9 @@ onMount(() => {
               </a>
               @if(selectedId() === conv.id)
                 <view class="mt-2.5 pt-2.5 border-t gap-2" :style="ui().line">
-                  <text class="text-xs" :style="ui().text" :text="conv.preview || 'No preview available.'"></text>
-                  <text-input class="px-3 py-2.5 text-sm border rounded-lg" :style="ui().field" placeholder="Quick reply..." accessibilityLabel="Reply to customer" :value="replyText()" @input="replyText.set(readEventText($event))"></text-input>
-                  <a class="self-end items-center justify-center min-h-[44px] px-4 rounded-lg" :style="replyText().trim() && !sending() ? ui().primary : ui().chip" accessibilityRole="button" :accessibilityState="{ disabled: !replyText().trim() || sending() }" @click="quickReply(conv.id)">
-                    <text class="text-xs font-semibold" :style="replyText().trim() && !sending() ? ui().onPrimary : ui().secondary" :text="sending() ? 'Sending...' : 'Send Reply'"></text>
+                  <text class="text-xs" :style="conv.preview ? ui().text : ui().secondary" :text="conv.preview || READ_ONLY_THREAD_NOTE"></text>
+                  <a class="self-end items-center justify-center min-h-[44px] px-4 rounded-lg" :style="ui().primary" accessibilityRole="button" accessibilityLabel="Open in web inbox to read and reply" @click="openExternalUrl(webInboxUrl(profile()))">
+                    <text class="text-xs font-semibold" :style="ui().onPrimary" :text="'Open in Web Inbox'"></text>
                   </a>
                 </view>
               @endif

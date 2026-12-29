@@ -15,11 +15,12 @@ import {
   pollBrowserConnect,
   readEventText,
   removeProfile,
+  READ_ONLY_THREAD_NOTE,
   selectProfile,
-  sendSupportMessage,
   startBrowserConnect,
   syncLocalSupportProjects,
   verifyAndSaveKey,
+  webInboxUrl,
 } from '../support-client'
 import {
   desktopScheme,
@@ -67,9 +68,6 @@ const assignmentFilter = state<AssignmentFilter>('anyone')
 const unreadOnly = state(false)
 const searchQuery = state('')
 const selectedConv = state<SupportConversation | null>(null)
-const replyText = state('')
-const sendingReply = state(false)
-const replyNotice = state('')
 
 const formUrl = state(profile()?.url || DEFAULT_SUPPORT_URL)
 const formProject = state(profile()?.project || 'default')
@@ -132,7 +130,6 @@ const filteredConversations = derived(() => filterConversations(conversations(),
   query: searchQuery(),
 }))
 const unreadTotal = derived(() => conversations().filter(c => c.unreadCount > 0).length)
-const canSendReply = derived(() => Boolean(selectedConv()) && replyText().trim().length > 0 && !sendingReply())
 
 const channelStats = derived(() => {
   const map = new Map<string, { name: string, count: number }>()
@@ -166,7 +163,7 @@ const selCustomer = derived(() => {
 const selStatus = derived(() => (selectedConv()?.status || 'open').toUpperCase())
 const selChannel = derived(() => selectedConv()?.channel || 'web')
 const selPriority = derived(() => selectedConv()?.priority || 'normal')
-const selPreview = derived(() => selectedConv()?.preview || 'No message preview available.')
+const selPreview = derived(() => selectedConv()?.preview || READ_ONLY_THREAD_NOTE)
 const selUpdated = derived(() => formatRelativeTime(selectedConv()?.updatedAt))
 
 function sectionTitle(): string {
@@ -221,28 +218,6 @@ function selectRelativeConversation(step: number): void {
   const at = list.findIndex(c => c.id === selectedConv()?.id)
   const next = at < 0 ? (step > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + step))
   selectedConv.set(list[next] ?? null)
-  replyNotice.set('')
-}
-
-async function submitReply(): Promise<void> {
-  const current = profile()
-  const conv = selectedConv()
-  if (!current || !conv || !canSendReply())
-    return
-  sendingReply.set(true)
-  replyNotice.set('')
-  try {
-    await sendSupportMessage(current, conv.id, replyText())
-    replyText.set('')
-    replyNotice.set('Reply sent.')
-    await refresh()
-  }
-  catch (err) {
-    replyNotice.set(err instanceof Error ? err.message : 'Could not send reply.')
-  }
-  finally {
-    sendingReply.set(false)
-  }
 }
 
 async function saveManualKey(): Promise<void> {
@@ -417,7 +392,7 @@ onMount(() => {
         { separator: true },
         { id: 'prev-conversation', label: 'Previous Conversation', shortcut: 'cmd+up', icon: 'chevron.up' },
         { id: 'next-conversation', label: 'Next Conversation', shortcut: 'cmd+down', icon: 'chevron.down' },
-        { id: 'send-reply', label: 'Send Reply', shortcut: 'cmd+return', icon: 'paperplane.fill' },
+        { id: 'open-inbox-web', label: 'Open in Web Inbox', shortcut: 'cmd+return', icon: 'arrow.up.right.square' },
         { separator: true },
         { id: 'switcher', label: 'Switch Workspace…', shortcut: 'cmd+k', icon: 'tray.2.fill' },
         { id: 'refresh', label: 'Refresh Data', shortcut: 'cmd+r', icon: 'arrow.clockwise' },
@@ -461,8 +436,8 @@ onMount(() => {
       activeSection.set('inbox')
       selectRelativeConversation(id === 'next-conversation' ? 1 : -1)
     }
-    else if (id === 'send-reply')
-      void submitReply()
+    else if (id === 'open-inbox-web')
+      openExternalUrl(webInboxUrl(profile()))
   })
   const stopModifiers = onDesktopCommandKey(held => commandHeld.set(held))
   const stopScheme = onDesktopScheme((next) => {
@@ -722,7 +697,7 @@ onMount(() => {
             </View>
             <View class="flex-col items-center gap-[8px] max-w-[560px]">
               <Text class="text-[30px] font-bold text-center" :style="theme().text" :text="'Welcome to HQ.support'" />
-              <Text class="text-[14px] text-center" :style="theme().secondary" :text="'Triage customer conversations, reply directly, and track support channels natively.'" />
+              <Text class="text-[14px] text-center" :style="theme().secondary" :text="'Triage customer conversations, track support channels natively, and reply from the web inbox.'" />
             </View>
             <View class="flex-row items-center gap-[12px] pt-[4px]">
               <Pressable class="flex-row items-center gap-[8px] h-[40px] px-[20px] rounded-full" :style="theme().primary" @click="beginConnect()">
@@ -774,7 +749,7 @@ onMount(() => {
   <Icon symbol="tray.full.fill" class="w-[16px] h-[16px]" :style="theme().link" />
                 </View>
               </View>
-              <Text class="text-[12px] pt-[12px]" :style="theme().secondary" :text="'Filter open, pending, and closed threads and reply directly from the inspector.'" />
+              <Text class="text-[12px] pt-[12px]" :style="theme().secondary" :text="'Filter open, pending, and closed threads, then open one in the web inbox to reply.'" />
             </Pressable>
 
             <Pressable class="flex-1 flex-col justify-between p-[18px] rounded-[18px] border" :style="theme().card" @click="switcherOpen.set(false); activeSection.set('channels')">
@@ -856,7 +831,7 @@ onMount(() => {
                     <Text class="text-[12px]" :style="theme().secondary" :text="'needs response'" />
                   </View>
                   <View class="h-[24px] px-[12px] rounded-full items-center justify-center" :style="theme().tint">
-                    <Text class="text-[11px] font-semibold text-center" :style="theme().link" :text="'Reply'" />
+                    <Text class="text-[11px] font-semibold text-center" :style="theme().link" :text="'Triage'" />
                   </View>
                 </View>
               </Pressable>
@@ -981,7 +956,7 @@ onMount(() => {
       </View>
     </View>
 
-    <!-- INBOX SECTION: list, conversation detail and reply composer -->
+    <!-- INBOX SECTION: list and conversation summary -->
     <View :if="activeSection() === 'inbox'" class="flex-1 flex-col min-h-0">
       <View class="px-[20px] py-[12px] flex-row items-center justify-between gap-[12px] border-b shrink-0" :style="theme().line">
         <View class="flex-row items-center gap-[6px]">
@@ -1047,7 +1022,7 @@ onMount(() => {
               :accessibilityLabel="conversationLabel(conv)"
               class="flex-row items-center justify-between gap-[8px] px-[12px] py-[10px] rounded-[10px]"
               :style="selectedConv()?.id === conv.id ? theme().selection : theme().plain"
-              @click="selectedConv.set(conv); replyNotice.set('')"
+              @click="selectedConv.set(conv)"
             >
               <View class="w-[8px] items-center justify-center shrink-0">
                 <View :if="conv.unreadCount > 0" class="w-[7px] h-[7px] rounded-full" :style="{ backgroundColor: theme().accentSolid }" />
@@ -1069,7 +1044,7 @@ onMount(() => {
           <View :if="!selectedConv()" class="flex-1 items-center justify-center p-[24px] gap-[8px]">
             <Icon symbol="bubble.left.and.bubble.right" class="w-[26px] h-[26px]" :style="theme().secondary" />
             <Text class="text-[13px] font-semibold text-center" :style="theme().text" :text="'Select a conversation'" />
-            <Text class="text-[12px] text-center" :style="theme().secondary" :text="'Read customer context and send a reply directly from the inspector.'" />
+            <Text class="text-[12px] text-center" :style="theme().secondary" :text="'See who is waiting and open the thread in the web inbox to reply.'" />
           </View>
 
           <ScrollView :if="selectedConv()" class="flex-1">
@@ -1094,19 +1069,14 @@ onMount(() => {
               </View>
 
               <View class="p-[14px] rounded-[12px] border" :style="theme().card">
-                <Text class="text-[13px]" :style="theme().text" :text="selPreview()" />
+                <Text class="text-[13px]" :style="selectedConv()?.preview ? theme().text : theme().secondary" :text="selPreview()" />
               </View>
 
-              <View class="flex-col gap-[8px] pt-[6px] border-t" :style="theme().line">
-                <Text class="text-[11px] font-semibold" :style="theme().secondary" :text="'SEND REPLY'" />
-                <TextInput testID="reply-composer" accessibilityLabel="Reply to customer" class="h-[72px] p-[10px] rounded-[10px] border text-[13px]" :style="theme().field" placeholder="Write your reply to this customer..." :value="replyText()" @input="replyText.set(readEventText($event))" />
-                <View class="flex-row items-center justify-between gap-[8px]">
-                  <Text class="flex-1 text-[11px]" :style="replyNotice() === 'Reply sent.' ? theme().good : theme().alert" :text="replyNotice()" />
-                  <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘↩'" />
-                  <Pressable testID="send-reply" accessibilityLabel="Send reply" class="h-[32px] px-[16px] rounded-full items-center justify-center" :style="canSendReply() ? theme().primary : theme().button" @click="submitReply()">
-                    <Text class="text-[12px] font-semibold text-center" :style="canSendReply() ? theme().onPrimary : theme().secondary" :text="sendingReply() ? 'Sending...' : 'Send Reply'" />
-                  </Pressable>
-                </View>
+              <View class="flex-row items-center justify-end gap-[8px] pt-[10px] border-t" :style="theme().line">
+                <Text :if="commandHeld()" class="text-[10px] font-medium" :style="theme().caption" :text="'⌘↩'" />
+                <Pressable testID="open-inbox-web" accessibilityLabel="Open in web inbox to read and reply" class="flex-row items-center justify-center gap-[6px] h-[32px] px-[16px] rounded-full" :style="theme().primary" @click="openExternalUrl(webInboxUrl(profile()))">
+                  <Text class="text-[12px] font-semibold text-center" :style="theme().onPrimary" :text="'Open in Web Inbox'" />
+                </Pressable>
               </View>
             </View>
           </ScrollView>

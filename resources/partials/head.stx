@@ -1,12 +1,13 @@
 {{-- The head every page shares, included by layouts/default.stx.
 
-  Everything that names the site comes from the app's own config: the title
-  from APP_NAME and the canonical URL from APP_URL (via config/app.ts), so a
-  deploy of an untouched app describes itself rather than anyone else.
+Everything that names the site comes from the app's own config: the title
+from APP_NAME and the canonical URL from APP_URL (via config/app.ts), so a
+deploy of an untouched app describes itself rather than anyone else.
 
-  A page names itself by declaring `pageTitle`, `pageDescription` or
-  `canonicalPath` in its own server script. A page that declares none of
-  them describes the site. --}}
+A page names itself by declaring `pageTitle`, `pageDescription` or
+`canonicalPath` in its own server script, and adds its own stylesheet
+with `pageStylesheet`. A page that declares none of
+them describes the site. --}}
 <script server>
 import { config } from '@stacksjs/config'
 import { themeBarColors, themeStyleTag } from '../../app/Support/web-theme'
@@ -17,6 +18,7 @@ interface InheritedContext {
   canonicalPath?: string
   pageRobots?: string
   pageReferrer?: string
+  pageStylesheet?: string
   operatorTheme?: boolean
   cookies?: Record<string, string | undefined>
 }
@@ -37,6 +39,8 @@ const canonicalUrl = siteUrl && headPath ? `${siteUrl}${headPath}` : ''
 const ogImageUrl = siteUrl ? `${siteUrl}/images/og-card.svg` : '/images/og-card.svg'
 const headRobots = typeof pageRobots !== 'undefined' && pageRobots ? pageRobots : ''
 const headReferrer = typeof pageReferrer !== 'undefined' && pageReferrer ? pageReferrer : ''
+// A page with its own stylesheet (the marketing home) names it here.
+const headStylesheet = typeof pageStylesheet !== 'undefined' && pageStylesheet ? pageStylesheet : ''
 
 // The signed-in operator pages (layouts/console.stx, app/index.stx) wear the
 // Rex theme the operator picked in workspace settings (#127), read from its
@@ -47,6 +51,7 @@ const themeCookies = typeof cookies !== 'undefined' ? cookies : undefined
 const operatorThemeStyle = themedOperator ? themeStyleTag(themeCookies) : ''
 const barColors = themedOperator ? themeBarColors(themeCookies) : { light: '#f8faf8', dark: '#0f1513' }
 </script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="{{ barColors.light }}" media="(prefers-color-scheme: light)">
@@ -62,8 +67,14 @@ const barColors = themedOperator ? themeBarColors(themeCookies) : { light: '#f8f
 @if(headReferrer)
   <meta name="referrer" content="{{ headReferrer }}">
 @endif
+@if(headStylesheet)
+  <link rel="stylesheet" href="{{ headStylesheet }}">
+@endif
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="icon" type="image/svg+xml" href="/images/logos/favicon-dark.svg" media="(prefers-color-scheme: dark)">
+<link
+  rel="icon" type="image/svg+xml" href="/images/logos/favicon-dark.svg"
+  media="(prefers-color-scheme: dark)"
+>
 <meta property="og:site_name" content="{{ appName }}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{ headTitle }}">

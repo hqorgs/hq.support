@@ -466,9 +466,13 @@ export async function relaunchDesktopForUpdate(): Promise<void> {
   catch {}
 }
 
+/**
+ * The scheme the window is drawn in. `craft.appearance` reports it; the
+ * app-wide System, Light or Dark pin lives apart on `craft.desktop.appearance`.
+ */
 export function desktopScheme(): 'light' | 'dark' {
   try {
-    const raw = craftHandle()?.desktop?.appearance?.()
+    const raw = craftHandle()?.appearance?.colorScheme?.()
     if (raw === 'light' || raw === 'dark')
       return raw
   }
@@ -483,7 +487,7 @@ export function desktopScheme(): 'light' | 'dark' {
 
 export function onDesktopScheme(handler: (scheme: 'light' | 'dark') => void): () => void {
   try {
-    const register = craftHandle()?.desktop?.onAppearanceChange
+    const register = craftHandle()?.appearance?.onChange
     if (typeof register === 'function') {
       const stop = register((next: unknown) => {
         if (next === 'light' || next === 'dark')

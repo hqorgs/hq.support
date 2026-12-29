@@ -26,27 +26,48 @@ declare global {
   const downloadCsv: typeof autoImports.downloadCsv
   const createCustomerSatisfaction: typeof autoImports.createCustomerSatisfaction
   const createCustomerTyping: typeof autoImports.createCustomerTyping
+  const escapeHtml: typeof autoImports.escapeHtml
+  const highlight: typeof autoImports.highlight
+  const highlightHtml: typeof autoImports.highlightHtml
+  const highlightCli: typeof autoImports.highlightCli
+  const highlightAs: typeof autoImports.highlightAs
   const createInboxLocale: typeof autoImports.createInboxLocale
   const createInboxPresence: typeof autoImports.createInboxPresence
   const createInboxReplay: typeof autoImports.createInboxReplay
   const createInbox: typeof autoImports.createInbox
   const createIntercomImports: typeof autoImports.createIntercomImports
   const createKnowledge: typeof autoImports.createKnowledge
+  const preloadSupportElements: typeof autoImports.preloadSupportElements
   const createSupport: typeof autoImports.createSupport
   const support: typeof autoImports.support
   const supportLayoutCss: typeof autoImports.supportLayoutCss
+  const typingTimeline: typeof autoImports.typingTimeline
+  const revealTimeline: typeof autoImports.revealTimeline
+  const DESKTOP_LINE_MAX: typeof autoImports.DESKTOP_LINE_MAX
+  const PHONE_LINE_MAX: typeof autoImports.PHONE_LINE_MAX
+  const heroScene: typeof autoImports.heroScene
+  const heroEmbedSnippet: typeof autoImports.heroEmbedSnippet
+  const heroPlatforms: typeof autoImports.heroPlatforms
+  const capabilityTabs: typeof autoImports.capabilityTabs
+  const setupSteps: typeof autoImports.setupSteps
+  const corePillars: typeof autoImports.corePillars
+  const faqs: typeof autoImports.faqs
   const messengerLocale: typeof autoImports.messengerLocale
   const messengerText: typeof autoImports.messengerText
   const messengerDirection: typeof autoImports.messengerDirection
   const messengerDate: typeof autoImports.messengerDate
+  const createPasswordForgot: typeof autoImports.createPasswordForgot
+  const createPasswordReset: typeof autoImports.createPasswordReset
   const createPhone: typeof autoImports.createPhone
   const totalCount: typeof autoImports.totalCount
   const projectReportDownload: typeof autoImports.projectReportDownload
   const createReports: typeof autoImports.createReports
   const createSavedReplyList: typeof autoImports.createSavedReplyList
   const createSavedReplyEditor: typeof autoImports.createSavedReplyEditor
+  const createSecurePost: typeof autoImports.createSecurePost
   const createSupportSettings: typeof autoImports.createSupportSettings
   const connectSiteMessenger: typeof autoImports.connectSiteMessenger
+  const preloadSiteMessenger: typeof autoImports.preloadSiteMessenger
   const routingReasonLabel: typeof autoImports.routingReasonLabel
   const createTeamSettings: typeof autoImports.createTeamSettings
   const createTicketConfiguration: typeof autoImports.createTicketConfiguration

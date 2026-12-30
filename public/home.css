@@ -189,11 +189,7 @@
   font-size: 0.92rem;
   font-weight: 560;
   white-space: nowrap;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.18s ease, background-color 0.18s ease;
-}
-
-.rex-pill:active {
-  transform: scale(0.97);
+  transition: color var(--t-interactive), background-color var(--t-interactive), box-shadow var(--t-interactive), opacity var(--t-interactive), translate var(--t-interactive), scale var(--t-interactive);
 }
 
 .rex-pill--primary {
@@ -204,6 +200,7 @@
 
 .rex-pill--primary:hover {
   background: var(--accent-hover);
+  box-shadow: 0 10px 24px -12px var(--accent-hover);
 }
 
 .rex-pill-disc {
@@ -213,11 +210,7 @@
   height: 34px;
   border-radius: 999px;
   background: var(--pill-disc);
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.rex-pill:hover .rex-pill-disc {
-  transform: translateX(2px);
+  transition: translate var(--t-interactive), background-color var(--t-interactive);
 }
 
 .rex-pill--secondary {
@@ -227,6 +220,7 @@
 
 .rex-pill--secondary:hover {
   background: var(--bento-soft-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bento-ink) 22%, transparent), 0 6px 16px -12px rgba(0, 0, 0, 0.45);
 }
 
 .rex-pill--light {
@@ -241,6 +235,7 @@
 
 .rex-pill--light:hover {
   opacity: 0.92;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5);
 }
 
 .rex-pill--ghost {
@@ -250,6 +245,7 @@
 
 .rex-pill--ghost:hover {
   background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 .rex-link {
@@ -261,11 +257,7 @@
 }
 
 .rex-link i {
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.rex-link:hover i {
-  transform: translateX(3px);
+  transition: translate var(--t-interactive);
 }
 
 /* Hero */
@@ -640,16 +632,17 @@
   background: rgba(255, 255, 255, 0.14);
   color: var(--wall-ink);
   cursor: pointer;
-  transition: background-color 0.18s ease;
+  transition: background-color var(--t-interactive), box-shadow var(--t-interactive), translate var(--t-interactive), scale var(--t-interactive);
 }
 
 .hero-pause-btn:hover {
   background: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 .hero-pause-input:focus-visible ~ .hero-desktop-card .hero-pause-btn {
-  outline: 3px solid #68bcab;
-  outline-offset: 3px;
+  outline: 2px solid #68bcab;
+  outline-offset: 2px;
 }
 
 /* Scoped to the button so the generated icon classes cannot outrank them. */
@@ -964,7 +957,7 @@
   font-weight: 540;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: background-color var(--t-interactive), color var(--t-interactive), scale var(--t-interactive);
 }
 
 .capability-tab:hover {
@@ -1111,7 +1104,7 @@
   font-weight: 540;
   color: var(--term-muted);
   cursor: pointer;
-  transition: color 0.18s ease;
+  transition: color var(--t-interactive);
 }
 
 .setup-trigger:hover {
@@ -1364,6 +1357,11 @@
   font-weight: 540;
   list-style: none;
   cursor: pointer;
+  transition: color var(--t-interactive);
+}
+
+.home-faq-item summary:hover {
+  color: var(--accent-ink);
 }
 
 .home-faq-item summary::-webkit-details-marker {
@@ -1373,7 +1371,11 @@
 .home-faq-item summary i {
   flex: none;
   color: var(--bento-muted);
-  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1), color var(--t-interactive);
+}
+
+.home-faq-item summary:hover i {
+  color: var(--accent-ink);
 }
 
 .home-faq-item[open] summary i {
@@ -1511,6 +1513,33 @@
   }
 }
 
+/* Movement on hover and press, only when reduced motion is not asked for. */
+@media (prefers-reduced-motion: no-preference) {
+  .rex-pill:hover {
+    translate: 0 -1px;
+  }
+
+  .rex-pill:active {
+    translate: 0 0;
+    scale: 0.985;
+  }
+
+  .rex-pill:hover .rex-pill-disc,
+  .rex-link:hover i {
+    translate: 2px 0;
+  }
+
+  .hero-pause-btn:hover {
+    translate: 0 -1px;
+  }
+
+  .hero-pause-btn:active,
+  .capability-tab:active {
+    translate: 0 0;
+    scale: 0.97;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .term-anim,
   .term-line,
@@ -1529,10 +1558,16 @@
   }
 
   .site-body:has(.home-bento) .site-header-wrap,
-  .rex-pill,
   .rex-pill-disc,
-  .rex-link i,
-  .home-faq-item summary i {
+  .rex-link i {
     transition: none;
+  }
+
+  .rex-pill {
+    transition: color var(--t-interactive), background-color var(--t-interactive), box-shadow var(--t-interactive), opacity var(--t-interactive);
+  }
+
+  .home-faq-item summary i {
+    transition: color var(--t-interactive);
   }
 }

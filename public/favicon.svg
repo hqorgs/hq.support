@@ -1,20 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <defs>
-    <linearGradient id="hq-plate" x1="8" y1="5" x2="56" y2="57" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#22a892"/>
-      <stop offset="52%" stop-color="#126d60"/>
-      <stop offset="100%" stop-color="#09443b"/>
-    </linearGradient>
-    <radialGradient id="hq-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(47 16) rotate(135) scale(36)">
-      <stop offset="0%" stop-color="#8ffbe4" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#8ffbe4" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="url(#hq-plate)"/>
-  <path d="M32 6C47.46 6 59 15.85 59 29C59 42.15 47.46 52 32 52C27.95 52 24.08 51.31 20.58 50.06C16.95 53.35 12.1 56.15 7.45 57.15C5.95 57.47 4.75 56.1 5.38 54.68C6.95 51.18 8.35 47.82 8.95 44.32C6.42 40.05 5 34.72 5 29C5 15.85 16.54 6 32 6Z" fill="url(#hq-glow)"/>
-  <path d="M32 6.9C46.95 6.9 58.1 16.36 58.1 29C58.1 41.64 46.95 51.1 32 51.1C28.08 51.1 24.33 50.43 20.93 49.21L20.32 48.99L19.84 49.42C16.36 52.57 11.71 55.26 7.26 56.22C6.54 56.37 5.97 55.72 6.27 55.04C7.83 51.56 9.21 48.21 9.84 44.47L9.92 44.03L9.69 43.65C7.25 39.53 5.9 34.43 5.9 29C5.9 16.36 17.05 6.9 32 6.9Z" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.3"/>
-  <rect x="17.5" y="20.5" width="29" height="6.2" rx="3.1" fill="#ffffff"/>
-  <rect x="17.5" y="31.3" width="17" height="6.2" rx="3.1" fill="#ffffff" fill-opacity="0.9"/>
-  <circle cx="42.5" cy="34.4" r="6.8" fill="#7cf7dc" fill-opacity="0.24"/>
-  <circle cx="42.5" cy="34.4" r="3.9" fill="#8ffbe4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64">
+  <title>HQ.support</title>
+  <rect width="1024" height="1024" rx="228" fill="#126d60"/>
+  <path d="M336 240H464V503C496 462 543 440 604 440C701 440 768 506 768 620V784H640V632C640 573 609 541 556 541C500 541 464 580 464 630V784H336Z" fill="#ffffff"/>
 </svg>

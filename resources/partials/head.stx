@@ -71,10 +71,6 @@ const barColors = themedOperator ? themeBarColors(themeCookies) : { light: '#f8f
   <link rel="stylesheet" href="{{ headStylesheet }}">
 @endif
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link
-  rel="icon" type="image/svg+xml" href="/images/logos/favicon-dark.svg"
-  media="(prefers-color-scheme: dark)"
->
 <meta property="og:site_name" content="{{ appName }}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{ headTitle }}">

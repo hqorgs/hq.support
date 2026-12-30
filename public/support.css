@@ -229,7 +229,7 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
 }
 .brand-mark svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .site-header nav { font-size: 13.5px; font-weight: 520; }
-.site-header nav a { position: relative; color: var(--muted); padding: 6px 2px; }
+.site-header nav a { position: relative; color: var(--muted); padding: 6px 2px; transition: color var(--t-interactive); }
 .site-header nav a:hover { color: var(--accent-ink); }
 .site-header nav a[aria-current="page"] { color: var(--accent-ink); font-weight: 620; }
 .site-header nav a[aria-current="page"]::after {
@@ -264,19 +264,20 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
   font-weight: 560;
   white-space: nowrap;
   min-height: 44px;
+  transition: color var(--t-interactive), background-color var(--t-interactive), border-color var(--t-interactive), box-shadow var(--t-interactive), filter var(--t-interactive), translate var(--t-interactive), scale var(--t-interactive);
 }
 .button-dark { background: var(--dark-btn); color: var(--dark-btn-ink); }
-.button-dark:hover { background: var(--dark-btn-hover); }
+.button-dark:hover:not(:disabled, [aria-disabled="true"]) { background: var(--dark-btn-hover); box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45); }
 .button-outline { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
-.button-outline:hover { background: var(--surface-soft); border-color: var(--accent-border); }
+.button-outline:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface-soft); border-color: var(--accent-border); box-shadow: 0 6px 16px -12px rgba(0, 0, 0, 0.4); }
 .button-ghost { background: transparent; color: var(--accent-ink); padding-inline: 10px; }
-.button-ghost:hover { background: var(--accent-soft); }
+.button-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-border); }
 .button-teal {
   background: linear-gradient(180deg, var(--accent-btn-top) 0%, var(--accent-btn-bot) 100%);
   color: var(--accent-on, #ffffff);
   box-shadow: 0 6px 18px rgba(14, 92, 80, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
-.button-teal:hover { background: var(--accent-hover); }
+.button-teal:hover:not(:disabled, [aria-disabled="true"]) { background: var(--accent-hover); box-shadow: 0 10px 26px rgba(14, 92, 80, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 
 /* Hero Stage */
 .hero-stage {
@@ -313,7 +314,7 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
   font-weight: 580;
   margin-bottom: 22px;
 }
-.hero-pill:hover { border-color: var(--accent); }
+.hero-pill:hover { border-color: var(--accent); background: var(--accent-soft); }
 .hero-pill-dot {
   width: 7px;
   height: 7px;
@@ -417,6 +418,13 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  transition: color var(--t-interactive), background-color var(--t-interactive), box-shadow var(--t-interactive), scale var(--t-interactive);
+}
+.install-tab:not(.is-active):hover,
+.install-tabs button:not(.is-active):hover,
+.billing-toggle button:not(.is-active):hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
 }
 .install-tab.is-active,
 .install-tabs button.is-active,
@@ -992,7 +1000,7 @@ h1, h2, h3 { font-weight: 580; letter-spacing: -0.04em; }
   color: #0b332c;
   box-shadow: 0 8px 22px rgba(4, 20, 17, 0.28);
 }
-.button-banner-primary:hover { background: #ffffff; }
+.button-banner-primary:hover { background: #ffffff; box-shadow: 0 12px 28px rgba(4, 20, 17, 0.36); }
 .button-banner-secondary {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(143, 251, 228, 0.3);
@@ -1541,4 +1549,12 @@ i[class*=i-hugeicons] { display: inline-block; width: 1.2em; height: 1.2em; vert
 .secret-result .auth-back { font-size: 11px; }
 @media (max-width: 1023px) {
   .settings-integration { border-inline-start: 0; border-top: 1px solid var(--line); padding-inline-start: 0; padding-top: 35px; }
+}
+
+/* Buttons lift on hover and settle with a press, tabs press, only when
+   reduced motion is not asked for. */
+@media (prefers-reduced-motion: no-preference) {
+  .button:hover:not(:disabled, [aria-disabled="true"]), .copy-btn:hover:not(:disabled, [aria-disabled="true"]) { translate: 0 -1px; }
+  .button:active:not(:disabled, [aria-disabled="true"]), .copy-btn:active:not(:disabled, [aria-disabled="true"]) { translate: 0 0; scale: 0.985; }
+  .install-tab:active, .install-tabs button:active, .billing-toggle button:active { scale: 0.97; }
 }

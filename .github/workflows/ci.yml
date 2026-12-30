@@ -112,6 +112,8 @@ jobs:
           APP_URL: https://hq.support
           APP_DOMAIN: hq.support
           SITE_URL: https://hq.support
+      - name: Validate hover, press and focus on every control
+        run: bun run interactions:validate
       - name: Qualify homepage Messenger with native support HTTP
         timeout-minutes: 4
         env:

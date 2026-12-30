@@ -50,6 +50,7 @@
     "typecheck:clean": "bunx --bun rimraf storage/framework/.cache/typescript",
     "types:check": "bun run typecheck",
     "types:fix": "./buddy types:fix",
+    "interactions:validate": "bun scripts/validate-interactions.ts",
     "test": "./buddy test",
     "test:ui": "./buddy test:ui",
     "test:coverage": "./buddy test:coverage",

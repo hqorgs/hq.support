@@ -55,38 +55,39 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `@stacksjs/datetime` | `CarbonInterval`, `CarbonPeriod`, `DateTime`, `now` |
 | `auto-imports/functions.ts` | `AI_PROMPT_PRESETS`, `AUTH_DEFAULT_MESSAGES`, `BUILDER_BLOCK_CATALOG`, `BUILDER_HISTORY_LIMIT`, `BUILDER_PALETTE_PRESETS` |
 | `auto-imports/functions.ts` | `DASHBOARD_LOADER_DELAY`, `DASHBOARD_ONBOARDING_SHORTCUTS`, `DASHBOARD_SHORTCUT_GROUPS`, `DESKTOP_LINE_MAX` |
-| `auto-imports/functions.ts` | `DashboardApiEnvironmentError`, `DashboardApiError`, `LARGEST_PAGE`, `MARKDOWN_MARKS`, `MARKDOWN_PREVIEW_POLICY` |
-| `auto-imports/functions.ts` | `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NO_WRITES`, `PASSWORD_CHANGE_PAGE`, `PHONE_LINE_MAX` |
-| `auto-imports/functions.ts` | `addProject`, `afterSignIn`, `applicationSearchPages`, `applyMarkdown`, `applyMigrationOperations`, `askBuddy` |
-| `auto-imports/functions.ts` | `assignLocation`, `authGuard`, `authMessage`, `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses` |
-| `auto-imports/functions.ts` | `badgeShowsDot`, `blockIconFor`, `blockLabelFor`, `buildStarterTemplate`, `buttonIconOnlySizeClasses`, `buttonSizeClasses` |
-| `auto-imports/functions.ts` | `buttonStateToggles`, `buttonVariantClasses`, `buttonVariantToggles`, `capabilityTabs`, `clearAllToasts`, `clearBuddyChat` |
-| `auto-imports/functions.ts` | `clearDashboardClientCaches`, `cloneBuilderDocument`, `closeTerminalSession`, `compareTableValues`, `compileClientStxPreview` |
-| `auto-imports/functions.ts` | `connectSiteMessenger`, `copyToClipboard`, `corePillars`, `count`, `createAutomations`, `createBuilderHistory` |
-| `auto-imports/functions.ts` | `createClientBlock`, `createCommerceResource`, `createCustomerSatisfaction`, `createCustomerTyping`, `createDashboardResource` |
-| `auto-imports/functions.ts` | `createDashboardShortcutHandler`, `createDashboardSidebarOrder`, `createDefaultClientBlockProps`, `createHoneypot` |
-| `auto-imports/functions.ts` | `createInbox`, `createInboxLocale`, `createInboxPresence`, `createInboxReplay`, `createIntercomImports`, `createKnowledge` |
-| `auto-imports/functions.ts` | `createModelRecord`, `createPasswordForgot`, `createPasswordReset`, `createPhone`, `createRecoveryDestination` |
-| `auto-imports/functions.ts` | `createRecoveryPolicy`, `createReports`, `createResource`, `createSavedReplyEditor`, `createSavedReplyList` |
-| `auto-imports/functions.ts` | `createSecurePost`, `createSupport`, `createSupportAuth`, `createSupportConnect`, `createSupportConsole`, `createSupportPhone` |
-| `auto-imports/functions.ts` | `createSupportSettings`, `createTeamSettings`, `createTicketConfiguration`, `createTicketSharing`, `createTickets` |
-| `auto-imports/functions.ts` | `createUsage`, `dashboardApi`, `dashboardDownload`, `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream` |
-| `auto-imports/functions.ts` | `decideRelease`, `decrement`, `del`, `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords` |
-| `auto-imports/functions.ts` | `describeAuthError`, `dismissToast`, `downloadCsv`, `downloadDashboardInboxAttachment`, `encodeCsv` |
-| `auto-imports/functions.ts` | `ensureCraftNativeSidebarMarker`, `errorGroupParams`, `escapeDashboardCsvCell`, `escapeHtml`, `faqs`, `fetchAuditOperations` |
-| `auto-imports/functions.ts` | `fetchBillingOverview`, `fetchBlogPost`, `fetchBlogPosts`, `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail` |
-| `auto-imports/functions.ts` | `fetchCapturedMailMessage`, `fetchChangeOperations`, `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox` |
-| `auto-imports/functions.ts` | `fetchDashboardInboxBody`, `fetchDashboardQueries`, `fetchDashboardQuery`, `fetchDashboardStats`, `fetchDeployScript` |
-| `auto-imports/functions.ts` | `fetchDeployment`, `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics` |
-| `auto-imports/functions.ts` | `fetchGlobalSearch`, `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats` |
-| `auto-imports/functions.ts` | `fetchJobs`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations`, `fetchModelCapabilities` |
-| `auto-imports/functions.ts` | `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord`, `fetchModelRelated` |
-| `auto-imports/functions.ts` | `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects` |
-| `auto-imports/functions.ts` | `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations`, `fetchRemoteRegistry` |
-| `auto-imports/functions.ts` | `fetchSalesAnalytics`, `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics`, `fieldInputs` |
-| `auto-imports/functions.ts` | `fieldText`, `filterDashboardShortcutGroups`, `filterProjects`, `fontClassFor`, `fontStyleFor`, `formErrorMessages` |
-| `auto-imports/functions.ts` | `formatTableCsvValue`, `get`, `goToProject`, `heroEmbedSnippet`, `heroPlatforms`, `heroScene`, `highlight`, `highlightAs` |
-| `auto-imports/functions.ts` | `highlightCli`, `highlightHtml`, `increment`, `inputType`, `insertBuilderBlockAfter`, `inviteUser`, `isCraftNative`, `isDark` |
+| `auto-imports/functions.ts` | `DashboardApiEnvironmentError`, `DashboardApiError`, `DashboardConnectionError`, `LARGEST_PAGE`, `MARKDOWN_MARKS` |
+| `auto-imports/functions.ts` | `MARKDOWN_PREVIEW_POLICY`, `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NO_WRITES` |
+| `auto-imports/functions.ts` | `PASSWORD_CHANGE_PAGE`, `PHONE_LINE_MAX`, `addProject`, `afterSignIn`, `applicationSearchPages`, `applyMarkdown` |
+| `auto-imports/functions.ts` | `applyMigrationOperations`, `askBuddy`, `assignLocation`, `authGuard`, `authMessage`, `badgeClassToggles`, `badgeClasses` |
+| `auto-imports/functions.ts` | `badgeDotClassToggles`, `badgeDotClasses`, `badgeShowsDot`, `blockIconFor`, `blockLabelFor`, `buildStarterTemplate` |
+| `auto-imports/functions.ts` | `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses`, `buttonVariantToggles` |
+| `auto-imports/functions.ts` | `capabilityTabs`, `clearAllToasts`, `clearBuddyChat`, `clearDashboardClientCaches`, `cloneBuilderDocument` |
+| `auto-imports/functions.ts` | `closeTerminalSession`, `compareTableValues`, `compileClientStxPreview`, `connectSiteMessenger`, `copyToClipboard` |
+| `auto-imports/functions.ts` | `corePillars`, `count`, `createAutomations`, `createBuilderHistory`, `createClientBlock`, `createCommerceResource` |
+| `auto-imports/functions.ts` | `createCustomerSatisfaction`, `createCustomerTyping`, `createDashboardResource`, `createDashboardShortcutHandler` |
+| `auto-imports/functions.ts` | `createDashboardSidebarOrder`, `createDefaultClientBlockProps`, `createHoneypot`, `createInbox`, `createInboxLocale` |
+| `auto-imports/functions.ts` | `createInboxPresence`, `createInboxReplay`, `createIntercomImports`, `createKnowledge`, `createModelRecord` |
+| `auto-imports/functions.ts` | `createPasswordForgot`, `createPasswordReset`, `createPhone`, `createRecoveryDestination`, `createRecoveryPolicy` |
+| `auto-imports/functions.ts` | `createReports`, `createResource`, `createSavedReplyEditor`, `createSavedReplyList`, `createSecurePost`, `createSupport` |
+| `auto-imports/functions.ts` | `createSupportAuth`, `createSupportConnect`, `createSupportConsole`, `createSupportPhone`, `createSupportSettings` |
+| `auto-imports/functions.ts` | `createTeamSettings`, `createTicketConfiguration`, `createTicketSharing`, `createTickets`, `createUsage`, `dashboardApi` |
+| `auto-imports/functions.ts` | `dashboardDownload`, `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream`, `decideRelease`, `decrement`, `del` |
+| `auto-imports/functions.ts` | `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords`, `describeAuthError`, `dismissToast` |
+| `auto-imports/functions.ts` | `downloadCsv`, `downloadDashboardInboxAttachment`, `encodeCsv`, `ensureCraftNativeSidebarMarker`, `errorGroupParams` |
+| `auto-imports/functions.ts` | `escapeDashboardCsvCell`, `escapeHtml`, `faqs`, `fetchAuditOperations`, `fetchBillingOverview`, `fetchBlogPost` |
+| `auto-imports/functions.ts` | `fetchBlogPosts`, `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail`, `fetchCapturedMailMessage` |
+| `auto-imports/functions.ts` | `fetchChangeOperations`, `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox`, `fetchDashboardInboxBody` |
+| `auto-imports/functions.ts` | `fetchDashboardQueries`, `fetchDashboardQuery`, `fetchDashboardStats`, `fetchDeployScript`, `fetchDeployment` |
+| `auto-imports/functions.ts` | `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics`, `fetchGlobalSearch` |
+| `auto-imports/functions.ts` | `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats`, `fetchJobs` |
+| `auto-imports/functions.ts` | `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations`, `fetchModelCapabilities`, `fetchModelCreateForm` |
+| `auto-imports/functions.ts` | `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord`, `fetchModelRelated`, `fetchNotificationDeliveries` |
+| `auto-imports/functions.ts` | `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects`, `fetchQueueStats` |
+| `auto-imports/functions.ts` | `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations`, `fetchRemoteRegistry`, `fetchSalesAnalytics` |
+| `auto-imports/functions.ts` | `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics`, `fieldInputs`, `fieldText` |
+| `auto-imports/functions.ts` | `filterDashboardShortcutGroups`, `filterProjects`, `fontClassFor`, `fontStyleFor`, `formErrorMessages`, `formatTableCsvValue` |
+| `auto-imports/functions.ts` | `get`, `goToProject`, `heroEmbedSnippet`, `heroPlatforms`, `heroScene`, `highlight`, `highlightAs`, `highlightCli` |
+| `auto-imports/functions.ts` | `highlightHtml`, `increment`, `inputType`, `insertBuilderBlockAfter`, `inviteUser`, `isCraftNative`, `isDark` |
 | `auto-imports/functions.ts` | `isEditableKeyboardTarget`, `isLoginResponse`, `isShortcutEditableTarget`, `isTwoFactorChallenge`, `keepAlive`, `localDay` |
 | `auto-imports/functions.ts` | `localizeAuthHref`, `mapDashboardInboxEntry`, `markdownPreviewDocument`, `matchesDashboardShortcut` |
 | `auto-imports/functions.ts` | `matchesTableColumnFilter`, `messengerDate`, `messengerDirection`, `messengerLocale`, `messengerText`, `midSentence` |

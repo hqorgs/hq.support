@@ -1565,3 +1565,22 @@ i[class*=i-hugeicons] { display: inline-block; width: 1.2em; height: 1.2em; vert
   .button:active:not(:disabled, [aria-disabled="true"]), .copy-btn:active:not(:disabled, [aria-disabled="true"]) { translate: 0 0; scale: 0.985; }
   .install-tab:active, .install-tabs button:active, .billing-toggle button:active { scale: 0.97; }
 }
+
+/* Dashboard text controls. Breadcrumbs, toolbar links, error-panel links and
+   the quiet text buttons had no hover state at all, so a pointer got nothing
+   back. Links keep their underline at 40% and fill it on hover; text buttons
+   ease an underline in. Neither moves, so nothing shifts the layout. */
+.console-link, .console-error a, .inbox-error a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+.console-link:hover, .console-error a:hover, .inbox-error a:hover { text-decoration-color: currentColor; }
+.text-button, .auth-back {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: transparent;
+}
+.text-button:hover:not(:disabled, [aria-disabled="true"]), .auth-back:hover:not(:disabled, [aria-disabled="true"]) { text-decoration-color: currentColor; }

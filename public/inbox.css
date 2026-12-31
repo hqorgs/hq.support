@@ -78,7 +78,7 @@
 .welcome-pane form .button{width:100%}
 .inbox-error{margin:14px 25px 0;padding:12px 16px;background:var(--error-bg);border:1px solid color-mix(in oklab, var(--error-ink) 30%, var(--line));color:var(--error-ink);font-size:11px;line-height:1.6;border-radius:8px}
 .inbox-error p{margin:0}
-.inbox-error a{display:inline-block;text-decoration:underline;margin-top:6px}
+.inbox-error a{display:inline-block;margin-top:6px}
 .thread-notice{font-size:10px;color:var(--muted);margin:14px 27px 0}
 .customer-panel{min-width:0;border-inline-start:1px solid var(--line);background:var(--surface);overflow:auto;position:relative}
 .customer-panel>header{height:87px;display:flex;align-items:center;padding:24px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--line);font-weight:550}
@@ -142,3 +142,6 @@
 .inbox-body{background:var(--paper);color:var(--ink)}
 .composer-meta{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .composer-meta kbd{font-family:'Geist Mono',ui-monospace,monospace;font-size:9px;padding:1px 5px;border-radius:4px;border:1px solid var(--line-strong);background:var(--surface-soft);color:var(--muted)}
+/* Hover states: the rail logo dims like every HQ wordmark, and an unselected filter takes a soft pill. */
+.rail-logo:hover{opacity:.85}
+.inbox-filters button:not(.selected):hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}

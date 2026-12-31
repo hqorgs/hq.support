@@ -120,3 +120,34 @@ describe('the homepage controls', () => {
     expect(motion(home, 'reduce')).toContain('.rex-pill { transition: color var(--t-interactive), background-color var(--t-interactive), box-shadow var(--t-interactive), opacity var(--t-interactive); }')
   })
 })
+
+describe('the dashboard controls', () => {
+  const consoleCss = readFileSync(new URL('../../public/console.css', import.meta.url), 'utf8')
+  const inbox = readFileSync(new URL('../../public/inbox.css', import.meta.url), 'utf8')
+
+  it('breadcrumbs, toolbar links and error-panel links fill their underline on hover', () => {
+    expect(rule(support, '.console-link, .console-error a, .inbox-error a')).toContain('text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);')
+    expect(rule(support, '.console-link:hover, .console-error a:hover, .inbox-error a:hover')).toContain('text-decoration-color: currentColor;')
+    // A later sheet's text-decoration shorthand would reset the colour and undo the hover.
+    expect(flat(consoleCss)).not.toMatch(/\.console-link\{[^}]*text-decoration:/)
+    expect(flat(inbox)).not.toMatch(/\.inbox-error a\{[^}]*text-decoration:/)
+  })
+
+  it('quiet text buttons ease an underline in, and a disabled one does not', () => {
+    expect(rule(support, '.text-button, .auth-back')).toContain('text-decoration-color: transparent;')
+    expect(rule(support, '.text-button:hover:not(:disabled, [aria-disabled="true"]), .auth-back:hover:not(:disabled, [aria-disabled="true"])')).toContain('text-decoration-color: currentColor;')
+  })
+
+  it('the rail logo dims and an unselected inbox filter takes a pill', () => {
+    expect(flat(inbox)).toContain('.rail-logo:hover{opacity:.85}')
+    expect(flat(inbox)).toContain('.inbox-filters button:not(.selected):hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}')
+  })
+
+  it('theme cards ease on the shared token, gain a fill, and press only with motion allowed', () => {
+    const css = flat(consoleCss)
+    expect(css).toContain('transition:border-color var(--t-interactive),background-color var(--t-interactive),box-shadow var(--t-interactive),scale var(--t-interactive)}')
+    expect(css).toContain('.theme-card:hover{border-color:var(--accent-border);background:color-mix(in srgb,var(--ink) 4%,var(--surface));box-shadow:0 6px 18px -12px rgba(0,0,0,.45)}')
+    expect(css).toContain('@media (prefers-reduced-motion: no-preference){.theme-card:active{scale:.97}}')
+    expect(css).not.toMatch(/\.theme-card\{[^}]*transition:border-color \.15s ease/)
+  })
+})

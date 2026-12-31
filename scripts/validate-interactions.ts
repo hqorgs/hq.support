@@ -1,35 +1,49 @@
 /**
  * Interaction contract, measured in a real browser.
  *
- * Loads every route from the built site (dist/, or BASE_URL when set) in
- * headless Chrome, in light and in dark, and walks every visible link and
- * control. For each one it reads what the browser actually computed rather than
+ * Loads every route through the production serve path (`buddy serve`, or
+ * BASE_URL when set) in headless Chrome, in light and in dark, and walks every
+ * visible link and control. For each one it reads what the browser actually computed rather than
  * what a stylesheet says:
  *
  *   - transition   colour and fill ease over 150ms ease-in-out, the shared
- *                  --t-interactive timing
+ *                  --t-interactive timing. Crosswind's ease-in-out utility is
+ *                  Tailwind's cubic-bezier(0.4, 0, 0.2, 1), so that passes too
  *   - hover        :hover forced through DevTools changes something visible on
  *                  the element or its first descendants
  *   - ghost        a hover that only swaps border-color reads as a snap, not a
  *                  state, so it is reported on its own
- *   - focus        :focus-visible forced draws an outline or a ring
+ *   - focus        :focus-visible forced draws an outline or a ring, and an
+ *                  outline reaches 3:1 against the background behind it
  *   - disabled     a disabled control does not lift or change on hover
  *
  * Elements are grouped by tag and class list, so a table of fifty identical row
- * links is one line. Exit code 1 when any group fails.
+ * links is one line. Exit code 1 when any group fails, and when a route shows no
+ * control at all: an empty page measures nothing and would pass silently.
+ *
+ * Why the serve path and not dist/: production runs `buddy serve` on the
+ * source, and pages only the server renders ship from the static build as an
+ * inert template and an empty body. In ReportsHQ, measuring dist passed the
+ * auth pages with nothing on them while the live site showed links that did
+ * not answer a hover.
+ *
+ * The /app pages render without a session and fetch their data in the browser.
+ * To walk them signed in, COOKIE takes `name=value` pairs separated by `;`:
+ *
+ *   BASE_URL=http://127.0.0.1:3000 COOKIE='auth-token=...' ROUTES=/app,/app/tickets bun scripts/validate-interactions.ts
  *
  *   bun run build && bun run interactions:validate
  *   BASE_URL=http://127.0.0.1:3000 bun scripts/validate-interactions.ts
  */
+import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 /** One page of each kind: home, marketing, auth, account, dashboard, errors. */
-const DEFAULT_ROUTES = ['/', '/pricing', '/login', '/register', '/forgot-password', '/help', '/help/getting-started', '/help/messenger', '/404']
+const DEFAULT_ROUTES = ['/', '/pricing', '/help', '/help/getting-started', '/help/messenger', '/help/stacks', '/login', '/register', '/forgot-password', '/password/reset/sample-token', '/cli/connect', '/app', '/app/tickets', '/app/knowledge', '/app/automations', '/app/reports', '/app/customer-satisfaction', '/app/phone', '/app/usage', '/app/settings', '/app/team-settings', '/app/ticket-settings', '/404']
 const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',').map(route => route.trim()).filter(Boolean) : DEFAULT_ROUTES
 const THEMES = ['light', 'dark'] as const
-const DIST = resolve(process.env.DIST || 'dist')
 const VERBOSE = process.argv.includes('--verbose')
 
 interface Group {
@@ -43,6 +57,7 @@ interface Group {
   disabled: boolean
   current: boolean
   label: boolean
+  ring?: { ratio: number, ring: string, back: string }
 }
 
 interface Pending {
@@ -94,29 +109,6 @@ function chromePath(): string {
   ].find(candidate => candidate && existsSync(candidate))
   if (!found) throw new Error('Chrome was not found. Set CHROME_PATH.')
   return found
-}
-
-const SSR_OUTPUT = resolve('.output')
-
-/** A built page: dist/*.html from a static build, or the SSR build's compiled JSON. */
-function pageResponse(route: string): Response | undefined {
-  const clean = route.replace(/\/$/, '') || '/index'
-  const html = [`${clean}.html`, `${clean}/index.html`]
-    .map(candidate => resolve(DIST, `.${candidate}`))
-    .find(candidate => candidate.startsWith(DIST) && existsSync(candidate))
-  if (html) return new Response(Bun.file(html))
-  const name = clean === '/index' ? 'index' : clean.slice(1).replaceAll('/', '-')
-  const compiled = resolve(SSR_OUTPUT, 'server/pages', `${name}.compiled.json`)
-  if (!existsSync(compiled)) return undefined
-  const page = JSON.parse(readFileSync(compiled, 'utf8')) as { html?: string }
-  return new Response(page.html || '', { headers: { 'content-type': 'text/html; charset=utf-8' } })
-}
-
-function assetFile(path: string): string | undefined {
-  for (const root of [DIST, resolve(SSR_OUTPUT, 'public')]) {
-    const file = resolve(root, `.${path}`)
-    if (file.startsWith(`${root}/`) && existsSync(file)) return file
-  }
 }
 
 // Tags every visible control and returns its index, signature and transition.
@@ -171,6 +163,33 @@ const SNAPSHOT = (i: number): string => `(() => {
   return nodes.map(read)
 })()`
 
+// The focused ring against what sits behind it: WCAG 1.4.11 asks 3:1 of a
+// focus indicator. The outline is drawn outside the element, so the backdrop
+// is the nearest ancestor background, translucent layers composited down to
+// the page canvas. Background images are not read.
+const RING = (i: number, theme: string): string => `(() => {
+  const el = document.querySelector('[data-ix="${i}"]')
+  if (!el) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const over = (top, under) => [0, 1, 2].map(k => top[k] * top[3] + under[k] * (1 - top[3])).concat(1)
+  const layers = []
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const c = rgba(getComputedStyle(node).backgroundColor)
+    if (c[3] > 0) layers.push(c)
+    if (c[3] >= 1) break
+  }
+  let back = '${theme}' === 'dark' ? [18, 18, 18, 1] : [255, 255, 255, 1]
+  for (const layer of layers.reverse()) back = over(layer, back)
+  const ring = over(rgba(getComputedStyle(el).outlineColor), back)
+  const lum = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+  const [hi, lo] = [lum(ring), lum(back)].sort((a, b) => b - a)
+  const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('')
+  return { ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100, ring: hex(ring), back: hex(back) }
+})()`
+
 function diff(before: Array<Record<string, string>>, after: Array<Record<string, string>>, focus = false): string[] {
   const changed = new Set<string>()
   before.forEach((node, index) => {
@@ -182,25 +201,43 @@ function diff(before: Array<Record<string, string>>, after: Array<Record<string,
   return [...changed]
 }
 
+/**
+ * `buddy serve` on a free port, as production runs it and as
+ * scripts/validate-serve.ts does: started in its own process group so the
+ * whole tree goes down with it, and ready only once it answers a request,
+ * not merely once the port is open.
+ */
+async function startServe(): Promise<{ origin: string, stop: () => void }> {
+  const port = 14000 + Math.floor(Math.random() * 900)
+  const proc = spawn('bun', ['node_modules/@stacksjs/buddy/dist/cli.js', 'serve', '--port', String(port)], {
+    cwd: process.cwd(),
+    detached: true,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, APP_ENV: process.env.APP_ENV || 'development' },
+  })
+  let stderr = ''
+  proc.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-8192) })
+  const stop = (): void => {
+    try { if (proc.pid) process.kill(-proc.pid, 'SIGKILL') }
+    catch { proc.kill('SIGKILL') }
+  }
+  const origin = `http://127.0.0.1:${port}`
+  for (const deadline = Date.now() + 120_000; Date.now() < deadline;) {
+    if (proc.exitCode !== null) break
+    try {
+      await (await fetch(`${origin}/`, { signal: AbortSignal.timeout(10_000) })).arrayBuffer()
+      return { origin, stop }
+    }
+    catch { await Bun.sleep(500) }
+  }
+  stop()
+  throw new Error(`buddy serve did not answer on port ${port}.\n${stderr.split('\n').slice(-15).join('\n')}`)
+}
+
 async function main(): Promise<void> {
   const base = process.env.BASE_URL
-  let server: ReturnType<typeof Bun.serve> | undefined
-  if (!base) {
-    if (!existsSync(DIST) && !existsSync(SSR_OUTPUT))
-      throw new Error(`No built site at ${DIST} or ${SSR_OUTPUT}. Run bun run build, or set BASE_URL.`)
-    server = Bun.serve({
-      hostname: '127.0.0.1',
-      port: 0,
-      fetch(request) {
-        const path = decodeURIComponent(new URL(request.url).pathname)
-        const page = pageResponse(path)
-        if (page) return page
-        const file = assetFile(path)
-        return file ? new Response(Bun.file(file)) : new Response('Not found', { status: 404 })
-      },
-    })
-  }
-  const origin = base || `http://127.0.0.1:${server!.port}`
+  const served = base ? undefined : await startServe()
+  const origin = base || served!.origin
 
   const profile = mkdtempSync(join(tmpdir(), 'hq-interactions-'))
   const chrome = Bun.spawn([chromePath(), '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', 'about:blank'], { stdout: 'ignore', stderr: 'ignore' })
@@ -225,6 +262,10 @@ async function main(): Promise<void> {
     await cdp.send('DOM.enable')
     await cdp.send('CSS.enable')
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+    for (const pair of (process.env.COOKIE ?? '').split(';').map(part => part.trim()).filter(Boolean)) {
+      const at = pair.indexOf('=')
+      await cdp.send('Network.setCookie', { name: pair.slice(0, at), value: pair.slice(at + 1), url: origin })
+    }
 
     for (const route of ROUTES) {
       for (const theme of THEMES) {
@@ -238,6 +279,10 @@ async function main(): Promise<void> {
         // A theme the page stored for itself would beat the emulated scheme.
         await cdp.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`)
         const items = await cdp.evaluate<Array<{ i: number, key: string, sample: string, transition: string, timing: string, disabled: boolean, current: boolean, label: boolean }>>(COLLECT)
+        if (!items.length) {
+          failures.push(`${route} [${theme}]: measured no controls; the page did not render, or rendered empty`)
+          continue
+        }
         // Transitions are read above; from here on they would only make the
         // forced states report their starting frame.
         await cdp.evaluate(`(() => { const s = document.createElement('style'); s.textContent = '*, *::before, *::after { transition: none !important; animation-play-state: paused !important; }'; document.head.appendChild(s) })()`)
@@ -256,12 +301,16 @@ async function main(): Promise<void> {
           await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
           const focusChange = diff(before, focused, true)
           const ring = focused[0].outlineStyle !== 'none' && Number.parseFloat(focused[0].outlineWidth) > 0
+          await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] })
+          const seen = ring && !item.label ? await cdp.evaluate<{ ratio: number, ring: string, back: string } | null>(RING(item.i, theme)) : null
+          await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
           const focus = item.label || ring || focusChange.includes('boxShadow') || focusChange.some(p => p.startsWith('outline'))
           const group = groups.get(item.key) || { key: item.key, count: 0, sample: item.sample, transition: item.transition, timings: new Set<string>(), hoverChange: [], focus, disabled: item.disabled, current: item.current, label: item.label }
           // A group passes when any member shows it: the first of a row of
           // tabs is often the selected one, which rightly does not change.
           group.hoverChange = [...new Set([...group.hoverChange, ...diff(before, hovered)])]
           group.focus = group.focus && focus
+          if (seen && (!group.ring || seen.ratio < group.ring.ratio)) group.ring = seen
           group.transition = group.transition || item.transition
           if (item.timing) group.timings.add(item.timing)
           group.count++
@@ -276,11 +325,12 @@ async function main(): Promise<void> {
           }
           else {
             if (!group.transition) problems.push('no transition')
-            const off = [...group.timings].filter(t => !/^150ms (ease-in-out|cubic-bezier\(0\.42, 0, 0\.58, 1\))$/.test(t))
+            const off = [...group.timings].filter(t => !/^150ms (ease-in-out|cubic-bezier\(0\.42, 0, 0\.58, 1\)|cubic-bezier\(0\.4, 0, 0\.2, 1\))$/.test(t))
             if (off.length) problems.push(`eases over ${off.join(' / ')}, not 150ms ease-in-out`)
             if (!group.hoverChange.length && !group.current) problems.push('hover changes nothing')
             else if (!group.current && group.hoverChange.every(p => p === 'borderTopColor')) problems.push('hover only swaps border-color')
             if (!group.focus) problems.push('no focus-visible ring')
+            else if (group.ring && group.ring.ratio < 3) problems.push(`focus ring ${group.ring.ring} on ${group.ring.back} is ${group.ring.ratio}:1, under 3:1`)
           }
           const line = `${route} [${theme}] ${group.key} x${group.count} "${group.sample}"`
           if (problems.length) failures.push(`${line}: ${problems.join('; ')}`)
@@ -292,7 +342,7 @@ async function main(): Promise<void> {
   }
   finally {
     chrome.kill()
-    server?.stop(true)
+    served?.stop()
     rmSync(profile, { recursive: true, force: true })
   }
 
